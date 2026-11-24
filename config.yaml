@@ -1,0 +1,47 @@
+# quando_web configuration file
+# Grid layout and button definitions for the remote controller UI.
+#
+# Orientation modes:
+#   portrait     - always show in portrait mode, ignore rotation
+#   landscape    - always show in landscape mode (DEFAULT)
+#   separate     - two independent layouts; swap on orientation change
+orientation: landscape
+
+landscape:  # Default layout for landscape mode
+  rows:
+    - buttons:
+        - label: "A"
+          color: "#3498db"
+          action:
+            type: key
+            key: A
+        - label: "B"
+          color: "#e74c3c"
+          action:
+            type: key
+            key: B
+    - buttons:
+        - label: "↑"
+          color: "#2ecc71"
+          action:
+            type: key
+            key: Up
+        - label: "←"
+          color: "#f39c12"
+          action:
+            type: key
+            key: Left
+        - label: "↓"
+          color: "#9b59b6"
+          action:
+            type: key
+            key: Down
+    - buttons:
+        - label: "Space"
+          color: "#1abc9c"
+          action:
+            type: key
+            key: Space
+
+portrait:  # Only used when orientation == "separate"
+  rows: []
