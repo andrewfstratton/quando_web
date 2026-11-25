@@ -1,10 +1,10 @@
 # Tasks: Remote Input Controller Server
 
 ## Phase 1: Project Setup & Config Schema (4 hours)
-- [ ] T01 Initialize Go module (`go mod init quando_web`) and add dependencies (robotgo, gorilla/websocket, gopkg.in/yaml.v3)
-- [ ] T02 Create directory structure per design.md package layout
-- [ ] T03 Define `config.yaml` schema with orientation + rows/btns; write a parser in `internal/controller/config.go`
-- [ ] T04 Implement log file writer at `%LOCALAPPDATA%\quando\log.txt` with `[YYYY-MM-DD HH:MM]` timestamp format
+- [x] T01 Initialize Go module (`go mod init quando_web`) and add dependencies (robotgo, gorilla/websocket, gopkg.in/yaml.v3)
+- [x] T02 Create directory structure per design.md package layout
+- [x] T03 Define `config.yaml` schema with orientation + rows/btns; write a parser in `internal/controller/config.go`
+- [x] T04 Implement log file writer at `%LOCALAPPDATA%\quando\log.txt` with `[YYYY-MM-DD HH:MM]` timestamp format
 
 ## Phase 2: Core Server & WebSocket Hub (6 hours)
 - [ ] T10 Write HTTP server in `cmd/server/main.go`: bind port 80, fallback to 8080 if `bind failed`
