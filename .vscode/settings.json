@@ -1,0 +1,8 @@
+{
+  "go.buildFlags": [
+    "-tags=win"
+  ],
+  "go.toolsEnvVars": {
+    "GOFLAGS": "-tags=win"
+  }
+}

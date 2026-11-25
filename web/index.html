@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Quando Controller</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+</head>
+<body>
+  <main>
+    <h1>Quando Controller</h1>
+    <div id="server-url">{{SERVER_URL}}</div>
+    <div id="qrcode" aria-label="Controller page QR code"></div>
+  </main>
+  <script>
+    const serverUrl = "{{SERVER_URL}}";
+    if (window.QRCode) {
+      new QRCode(document.getElementById("qrcode"), serverUrl);
+    }
+  </script>
+</body>
+</html>
