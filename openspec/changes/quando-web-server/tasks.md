@@ -19,9 +19,10 @@
 - [x] T23 Implement disconnect cleanup in `cleanup.go`: snapshot held combos → walk decrements → send physical releases for zero-count keys
 
 ## Phase 4: Tray Icon & Logging Integration (3 hours)
-- [ ] T30 Add systray library; create icon with menu: Show Log / Open Web Page / Quit
-- [ ] T31 Update tray status text to show connected device count in real time
-- [ ] T32 "Show Log" → open `%LOCALAPPDATA%\quando\log.txt` in default editor; "Open Web Page" → launch browser on `http://localhost:<port>`
+- [x] T30 Add systray library; create icon with menu: Show Log / Open Web Page / Quit
+- [x] T31 Update tray status text to show connected device count in real time
+- [x] T32 "Show Log" → open `%LOCALAPPDATA%\quando\log.txt` in default editor; "Open Web Page" → launch browser on `http://localhost:<port>`
+- [x] T33 Wire tray Quit to close WebSocket clients, run disconnect cleanup, and gracefully stop the HTTP server
 
 ## Phase 5: HTML Controller UI (10 hours)
 - [ ] T40 Build responsive grid layout with dynamic columns per row (N buttons = N equal-width slots); support portrait/landscape/separate orientation modes

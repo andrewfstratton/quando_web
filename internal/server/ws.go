@@ -2,7 +2,9 @@ package server
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
+	"net"
 	"net/http"
 	"sync"
 	"sync/atomic"
@@ -43,6 +45,7 @@ type Hub struct {
 	mu       sync.Mutex
 	devices  map[*websocket.Conn]struct{}
 	count    atomic.Int32
+	empty    *sync.Cond
 	dispatch func(*websocket.Conn, Message)
 	cleanup  func(*websocket.Conn)
 }
@@ -53,11 +56,13 @@ var upgrader = websocket.Upgrader{
 
 // NewHub creates a WebSocket device hub.
 func NewHub(dispatch func(*websocket.Conn, Message), cleanup func(*websocket.Conn)) *Hub {
-	return &Hub{
+	hub := &Hub{
 		devices:  make(map[*websocket.Conn]struct{}),
 		dispatch: dispatch,
 		cleanup:  cleanup,
 	}
+	hub.empty = sync.NewCond(&hub.mu)
+	return hub
 }
 
 // SetDispatch sets the hub's message dispatcher.
@@ -74,18 +79,19 @@ func (h *Hub) ServeWS(w http.ResponseWriter, r *http.Request) {
 
 	h.mu.Lock()
 	h.devices[conn] = struct{}{}
-	h.mu.Unlock()
 	h.count.Add(1)
+	h.mu.Unlock()
 
 	defer func() {
-		h.mu.Lock()
-		delete(h.devices, conn)
-		h.mu.Unlock()
-		h.count.Add(-1)
 		if h.cleanup != nil {
 			h.cleanup(conn)
 		}
-		conn.Close()
+		_ = conn.Close()
+		h.mu.Lock()
+		delete(h.devices, conn)
+		h.count.Add(-1)
+		h.empty.Broadcast()
+		h.mu.Unlock()
 	}()
 
 	for {
@@ -108,6 +114,30 @@ func (h *Hub) ServeWS(w http.ResponseWriter, r *http.Request) {
 // Connected returns the current device count.
 func (h *Hub) Connected() int {
 	return int(h.count.Load())
+}
+
+// CloseAll disconnects active WebSocket clients and waits for their cleanup.
+func (h *Hub) CloseAll() error {
+	h.mu.Lock()
+	connections := make([]*websocket.Conn, 0, len(h.devices))
+	for conn := range h.devices {
+		connections = append(connections, conn)
+	}
+	h.mu.Unlock()
+
+	var result error
+	for _, conn := range connections {
+		if err := conn.Close(); err != nil && !errors.Is(err, net.ErrClosed) {
+			result = errors.Join(result, fmt.Errorf("close WebSocket connection: %w", err))
+		}
+	}
+
+	h.mu.Lock()
+	for len(h.devices) > 0 {
+		h.empty.Wait()
+	}
+	h.mu.Unlock()
+	return result
 }
 
 // Dispatch routes one decoded browser message to the input package.

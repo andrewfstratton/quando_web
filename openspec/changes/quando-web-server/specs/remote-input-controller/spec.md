@@ -63,6 +63,7 @@ Steps execute in order. The server MUST track modifier state across steps within
 
 ### SR-8: System Tray & Logging
 - The server MUST run as a background process with a Windows system tray icon providing menu items: "Show Log", "Open Web Page", "Quit".
+- Selecting "Quit" MUST close active WebSocket clients (running disconnect cleanup) and gracefully stop the HTTP server and application.
 - A status indicator on the tray menu MUST show the count of currently connected devices.
 - Log entries MUST follow format `[YYYY-MM-DD HH:MM] <message>` and be written to `%LOCALAPPDATA%\quando\log.txt`.
 - The server MUST NOT auto-start on Windows login; it runs only when launched manually.
