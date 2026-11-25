@@ -14,9 +14,9 @@
 
 ## Phase 3: Input Simulation & Modifier Ref Counting (8 hours)
 - [x] T20 Implement `simulator.go`: thin wrappers around robotgo calls (`KeyToggle`, `TypeString`, `MouseMove`, `MoveRel`, `MouseClick`)
-- [ ] T21 Build combo tracker in `combo.go` with per-device held-combo table and modifier refcounts
-- [ ] T22 Wire press/release/sequence actions through the combo tracker — modifiers increment on press, decrement on release; only physical release when refcount hits zero
-- [ ] T23 Implement disconnect cleanup in `cleanup.go`: snapshot held combos → walk decrements → send physical releases for zero-count keys
+- [x] T21 Build combo tracker in `combo.go` with per-device held-combo table and modifier refcounts
+- [x] T22 Wire press/release/sequence actions through the combo tracker — modifiers increment on press, decrement on release; only physical release when refcount hits zero
+- [x] T23 Implement disconnect cleanup in `cleanup.go`: snapshot held combos → walk decrements → send physical releases for zero-count keys
 
 ## Phase 4: Tray Icon & Logging Integration (3 hours)
 - [ ] T30 Add systray library; create icon with menu: Show Log / Open Web Page / Quit

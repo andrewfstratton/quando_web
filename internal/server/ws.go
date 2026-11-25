@@ -118,9 +118,6 @@ func (h *Hub) Dispatch(conn *websocket.Conn, message Message) {
 	switch message.Action {
 	case "press":
 		err = input.PressCombo(deviceID, message.Key, message.Modifiers)
-		if err == nil {
-			input.TrackHeldCombo(deviceID, input.HeldCombo{Key: message.Key, Modifiers: message.Modifiers})
-		}
 	case "release":
 		err = input.ReleaseCombo(deviceID, message.Key, message.Modifiers)
 	case "type":
@@ -149,11 +146,7 @@ func (h *Hub) Dispatch(conn *websocket.Conn, message Message) {
 func (h *Hub) dispatchStep(deviceID string, step Step) error {
 	switch step.Type {
 	case "press":
-		if err := input.PressCombo(deviceID, step.Key, step.Modifiers); err != nil {
-			return err
-		}
-		input.TrackHeldCombo(deviceID, input.HeldCombo{Key: step.Key, Modifiers: step.Modifiers})
-		return nil
+		return input.PressCombo(deviceID, step.Key, step.Modifiers)
 	case "release":
 		return input.ReleaseCombo(deviceID, step.Key, step.Modifiers)
 	case "type":
