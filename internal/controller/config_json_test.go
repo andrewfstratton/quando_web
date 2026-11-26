@@ -1,0 +1,49 @@
+package controller
+
+import (
+	"encoding/json"
+	"testing"
+)
+
+func TestConfigJSONUsesLowercaseKeys(t *testing.T) {
+	cfg := &Config{
+		Orientation: "landscape",
+		Landscape: Layout{Rows: []Row{{Buttons: []Button{{
+			Label:  "A",
+			Action: Action{Type: "key", Key: "A"},
+		}}}}},
+	}
+
+	data, err := json.Marshal(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var got struct {
+		Orientation string `json:"orientation"`
+		Landscape   struct {
+			Rows []struct {
+				Buttons []struct {
+					Label  string `json:"label"`
+					Action struct {
+						Type string `json:"type"`
+						Key  string `json:"key"`
+					} `json:"action"`
+				} `json:"buttons"`
+			} `json:"rows"`
+		} `json:"landscape"`
+	}
+	if err := json.Unmarshal(data, &got); err != nil {
+		t.Fatal(err)
+	}
+	if got.Orientation != "landscape" {
+		t.Fatalf("orientation = %q, want landscape", got.Orientation)
+	}
+	if len(got.Landscape.Rows) != 1 || len(got.Landscape.Rows[0].Buttons) != 1 {
+		t.Fatalf("expected one landscape row with one button, got %s", data)
+	}
+	button := got.Landscape.Rows[0].Buttons[0]
+	if button.Label != "A" || button.Action.Type != "key" || button.Action.Key != "A" {
+		t.Fatalf("unexpected serialized button: %+v", button)
+	}
+}

@@ -1,0 +1,291 @@
+/* ========== Reset & Base ========== */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  background: #1a1a2e;
+  color: #e0e0e0;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* ========== QR Code Section ========== */
+
+#qr-section {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 16px;
+  flex-shrink: 0;
+  background: #16213e;
+  border-bottom: 1px solid #0f3460;
+}
+
+#qr-section h1 {
+  margin: 0;
+  font-size: 1.2rem;
+  color: #e94560;
+}
+
+#server-url {
+  font-size: 0.85rem;
+  color: #a0a0c0;
+  word-break: break-all;
+  text-align: center;
+}
+
+#qrcode {
+  display: flex;
+  justify-content: center;
+  max-width: 100%;
+  background: #fff;
+  padding: 12px;
+  border-radius: 8px;
+}
+
+#qrcode img,
+#qrcode canvas,
+#qrcode table {
+  border: none;
+  border-radius: 0;
+  background: #fff;
+}
+
+/* ========== Controller Grid ========== */
+
+#controller {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+}
+
+/* Status bar */
+
+#status-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 6px 12px;
+  font-size: 0.8rem;
+  background: #16213e;
+  border-bottom: 1px solid #0f3460;
+  flex-shrink: 0;
+}
+
+#status-indicator {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #e74c3c;
+  transition: background 0.3s;
+}
+
+#status-indicator.connected {
+  background: #2ecc71;
+}
+
+#status-text {
+  color: #a0a0c0;
+}
+
+/* Layout container */
+
+#layout-container {
+  flex: 1;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+/* ========== Grid Layouts ========== */
+
+.grid {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px;
+  flex: 1;
+  overflow: hidden;
+  min-height: 0;
+}
+
+.grid-row {
+  display: grid;
+  gap: 4px;
+  flex: 1;
+  min-height: 0;
+}
+
+/* Buttons must allow shrinking */
+.btn {
+  min-height: 0;
+}
+
+/* Separate mode: two layouts side by side */
+#layout-container.separate {
+  flex-direction: row;
+}
+
+#layout-container.separate .grid {
+  flex: 1;
+  overflow-y: auto;
+}
+
+/* ========== Buttons ========== */
+
+.btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 8px;
+  font-size: 1rem;
+  font-weight: 600;
+  color: #fff;
+  cursor: pointer;
+  user-select: none;
+  transition: filter 0.1s, box-shadow 0.15s;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  min-height: 48px;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+  position: relative;
+  overflow: hidden;
+}
+
+.btn:active,
+.btn.pressed {
+  filter: brightness(1.2);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.4), inset 0 2px 4px rgba(0, 0, 0, 0.2);
+}
+
+/* Glow animation for long-press */
+.btn.glow {
+  animation: glow-pulse 0.8s ease-in-out infinite alternate;
+}
+
+@keyframes glow-pulse {
+  from {
+    box-shadow: 0 0 8px var(--glow-color, rgba(255, 255, 255, 0.4)),
+                0 0 16px var(--glow-color, rgba(255, 255, 255, 0.2));
+  }
+  to {
+    box-shadow: 0 0 16px var(--glow-color, rgba(255, 255, 255, 0.6)),
+                0 0 32px var(--glow-color, rgba(255, 255, 255, 0.3));
+  }
+}
+
+/* ========== Loading Overlay ========== */
+
+#loading-overlay {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(26, 26, 46, 0.9);
+  z-index: 100;
+  transition: opacity 0.3s;
+}
+
+#loading-overlay.hidden {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.spinner {
+  width: 40px;
+  height: 40px;
+  border: 3px solid #0f3460;
+  border-top-color: #e94560;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ========== Error Toast ========== */
+
+#error-toast {
+  position: fixed;
+  bottom: 16px;
+  left: 50%;
+  transform: translateX(-50%) translateY(calc(100% + 16px));
+  opacity: 0;
+  pointer-events: none;
+  background: #e74c3c;
+  color: #fff;
+  padding: 8px 16px;
+  border-radius: 4px;
+  font-size: 0.85rem;
+  z-index: 200;
+  transition: transform 0.3s ease, opacity 0.3s ease;
+  max-width: 90vw;
+  text-align: center;
+}
+
+#error-toast.visible {
+  transform: translateX(-50%) translateY(0);
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* ========== Landscape (default) ========== */
+
+@media (orientation: landscape) {
+  #layout-container {
+    flex-direction: row;
+  }
+  #layout-container .grid {
+    flex: 1;
+    overflow-y: auto;
+  }
+}
+
+/* ========== Small screens ========== */
+
+@media (max-width: 400px) {
+  .btn {
+    font-size: 0.85rem;
+    border-radius: 6px;
+  }
+  #qr-section {
+    padding: 12px;
+  }
+  #qr-section h1 {
+    font-size: 1rem;
+  }
+}
+
+/* ========== Large screens / desktop ========== */
+
+@media (min-width: 1024px) {
+  .btn {
+    font-size: 1.1rem;
+    border-radius: 10px;
+  }
+  #controller {
+    max-width: 1200px;
+    margin: 0 auto;
+  }
+}

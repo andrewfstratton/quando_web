@@ -44,4 +44,20 @@ landscape:  # Default layout for landscape mode
             key: Space
 
 portrait:  # Only used when orientation == "separate"
-  rows: []
+  rows:
+    - buttons:
+        - label: "A"
+          color: "#3498db"
+          action:
+            type: key
+            key: A
+        - label: "B"
+          color: "#e74c3c"
+          action:
+            type: key
+            key: B
+        - label: "Space"
+          color: "#1abc9c"
+          action:
+            type: key
+            key: Space

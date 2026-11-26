@@ -25,11 +25,11 @@
 - [x] T33 Wire tray Quit to close WebSocket clients, run disconnect cleanup, and gracefully stop the HTTP server
 
 ## Phase 5: HTML Controller UI (10 hours)
-- [ ] T40 Build responsive grid layout with dynamic columns per row (N buttons = N equal-width slots); support portrait/landscape/separate orientation modes
-- [ ] T41 Render each button with label, background color from config; apply one of 8 preset LEGO-style colors or a user-specified custom hex
-- [ ] T42 Implement press+glow visual feedback: highlight on touch-down, brighter glow after long-press threshold (threshold configurable per button)
-- [ ] T43 Add drag-off handling: `touchend` outside the originating button's bounding box releases held keys but does NOT fire a type action for pending strings
-- [ ] T44 Wire WebSocket client logic with auto-reconnect on disconnect; send button events as JSON messages matching protocol spec
+- [x] T40 Build responsive grid layout with dynamic columns per row (N buttons = N equal-width slots); support portrait/landscape/separate orientation modes
+- [x] T41 Render each button with label, background color from config; apply one of 8 preset LEGO-style colors or a user-specified custom hex
+- [x] T42 Implement press+glow visual feedback: highlight on touch-down, brighter glow after long-press threshold (threshold configurable per button)
+- [x] T43 Add drag-off handling: `touchend` outside the originating button's bounding box releases held keys but does NOT fire a type action for pending strings
+- [x] T44 Wire WebSocket client logic with auto-reconnect on disconnect; send button events as JSON messages matching protocol spec
 
 ## Phase 6: Integration, Testing & Polish (4 hours)
 - [ ] T50 End-to-end test: scan QR → tap buttons → verify inputs land on Windows desktop

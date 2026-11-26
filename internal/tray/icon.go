@@ -28,6 +28,8 @@ func Run(port string, hub Hub, onQuit func()) {
 func onReady(port string, hub Hub, onQuit func()) func() {
 	return func() {
 		mShowLog := systray.AddMenuItem("Show Log", "Open log file")
+		mLogViewer := systray.AddMenuItem("Log Viewer", "Open browser log viewer")
+		systray.AddSeparator()
 		mOpenWeb := systray.AddMenuItem("Open Web Page", fmt.Sprintf("Launch http://localhost:%s", port))
 		systray.AddSeparator()
 		mQuit := systray.AddMenuItem("Quit", "Stop quando_web")
@@ -52,6 +54,8 @@ func onReady(port string, hub Hub, onQuit func()) func() {
 				updateStatus()
 			case <-mShowLog.ClickedCh:
 				showLog()
+			case <-mLogViewer.ClickedCh:
+				openLogViewer(port)
 			case <-mOpenWeb.ClickedCh:
 				openWeb(port)
 			case <-mQuit.ClickedCh:
@@ -81,6 +85,14 @@ func openWeb(port string) {
 	url := "http://localhost:" + port
 	if err := exec.Command("cmd", "/c", "start", url).Start(); err != nil {
 		logger.Error("open web page failed: " + err.Error())
+	}
+}
+
+// openLogViewer launches the default browser at localhost:<port>/log.
+func openLogViewer(port string) {
+	url := "http://localhost:" + port + "/log"
+	if err := exec.Command("cmd", "/c", "start", url).Start(); err != nil {
+		logger.Error("open log viewer failed: " + err.Error())
 	}
 }
 

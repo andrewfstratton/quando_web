@@ -26,7 +26,7 @@ func Log(msg string) {
 			return // cannot log; nothing else to do
 		}
 	}
-	entry := fmt.Sprintf("[%s] %s\n", time.Now().Format("2006-01-02 15:04"), msg)
+	entry := fmt.Sprintf("[%s] %s\r\n", time.Now().Format("2006-01-02 15:04"), msg)
 	if _, werr := file.WriteString(entry); werr != nil {
 		file.Close()
 		file = nil // next call retries opening

@@ -1,0 +1,1 @@
+go run -tags=win ./cmd/server

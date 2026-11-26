@@ -13,29 +13,29 @@ import (
 
 // Config is the top-level structure parsed from config.yaml.
 type Config struct {
-	Orientation string `yaml:"orientation"` // portrait | landscape | separate
-	Portrait    Layout `yaml:"portrait"`
-	Landscape   Layout `yaml:"landscape"`
+	Orientation string `yaml:"orientation" json:"orientation"` // portrait | landscape | separate
+	Portrait    Layout `yaml:"portrait" json:"portrait"`
+	Landscape   Layout `yaml:"landscape" json:"landscape"`
 }
 
 // Layout holds an ordered list of rows for one orientation.
 type Layout struct {
-	Rows []Row `yaml:"rows"`
+	Rows []Row `yaml:"rows" json:"rows"`
 }
 
 // Row is a horizontal band of buttons. The number of buttons determines the
 // column count rendered on the client (N buttons = N equal-width slots).
 type Row struct {
-	Buttons []Button `yaml:"buttons"`
+	Buttons []Button `yaml:"buttons" json:"buttons"`
 }
 
 // Button describes one controller button: its label, colour and the action it
 // triggers when pressed by a device.
 type Button struct {
-	Label     string `yaml:"label"`
-	Color     string `yaml:"color"`
-	Action    Action `yaml:"action"`
-	Threshold int    `yaml:"threshold"` // optional long-press glow threshold in ms (client side)
+	Label     string `yaml:"label" json:"label"`
+	Color     string `yaml:"color" json:"color"`
+	Action    Action `yaml:"action" json:"action"`
+	Threshold int    `yaml:"threshold" json:"threshold"` // optional long-press glow threshold in ms (client side)
 }
 
 // Action describes what a button does. type is one of:
@@ -47,30 +47,30 @@ type Button struct {
 //	move      - tap-to-fire: send a single "move" message
 //	goto      - tap-to-fire: send a single "goto" message
 type Action struct {
-	Type      string   `yaml:"type"` // key | sequence | type | click | move | goto
-	Key       string   `yaml:"key"`
-	Modifiers []string `yaml:"modifiers"`
-	Text      string   `yaml:"text"`
-	Button    string   `yaml:"button"`
-	DX        int      `yaml:"dx"`
-	DY        int      `yaml:"dy"`
-	X         int      `yaml:"x"`
-	Y         int      `yaml:"y"`
-	Steps     []Step   `yaml:"steps"`
+	Type      string   `yaml:"type" json:"type"` // key | sequence | type | click | move | goto
+	Key       string   `yaml:"key" json:"key"`
+	Modifiers []string `yaml:"modifiers" json:"modifiers"`
+	Text      string   `yaml:"text" json:"text"`
+	Button    string   `yaml:"button" json:"button"`
+	DX        int      `yaml:"dx" json:"dx"`
+	DY        int      `yaml:"dy" json:"dy"`
+	X         int      `yaml:"x" json:"x"`
+	Y         int      `yaml:"y" json:"y"`
+	Steps     []Step   `yaml:"steps" json:"steps"`
 }
 
 // Step is one sub-action inside a sequence. Its type matches the WS action names
 // (press, release, type, click, move, goto) so the server can dispatch it directly.
 type Step struct {
-	Type      string   `yaml:"type"` // press | release | type | click | move | goto
-	Key       string   `yaml:"key"`
-	Modifiers []string `yaml:"modifiers"`
-	Text      string   `yaml:"text"`
-	Button    string   `yaml:"button"`
-	DX        int      `yaml:"dx"`
-	DY        int      `yaml:"dy"`
-	X         int      `yaml:"x"`
-	Y         int      `yaml:"y"`
+	Type      string   `yaml:"type" json:"type"` // press | release | type | click | move | goto
+	Key       string   `yaml:"key" json:"key"`
+	Modifiers []string `yaml:"modifiers" json:"modifiers"`
+	Text      string   `yaml:"text" json:"text"`
+	Button    string   `yaml:"button" json:"button"`
+	DX        int      `yaml:"dx" json:"dx"`
+	DY        int      `yaml:"dy" json:"dy"`
+	X         int      `yaml:"x" json:"x"`
+	Y         int      `yaml:"y" json:"y"`
 }
 
 // Load reads and parses the YAML file at path. A missing or malformed file is

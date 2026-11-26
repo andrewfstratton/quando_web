@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Quando Log</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; overflow: hidden; font-family: "Cascadia Code", "Consolas", "Courier New", monospace; background: #0d1117; color: #c9d1d9; }
+    #toolbar { display: flex; gap: 8px; padding: 8px 12px; background: #161b22; border-bottom: 1px solid #30363d; align-items: center; }
+    #toolbar button { background: #21262d; color: #c9d1d9; border: 1px solid #30363d; padding: 4px 12px; border-radius: 6px; cursor: pointer; font-size: 0.8rem; }
+    #toolbar button:hover { background: #30363d; }
+    #toolbar button.active { background: #1f6feb; border-color: #1f6feb; color: #fff; }
+    #log { flex: 1; overflow-y: auto; padding: 8px 12px; font-size: 0.82rem; line-height: 1.5; white-space: pre-wrap; word-break: break-all; }
+    .line { padding: 1px 0; }
+    .line.INFO { color: #58a6ff; }
+    .line.WARN { color: #d29922; }
+    .line.ERROR { color: #f85149; }
+    .line.DEBUG { color: #8b949e; }
+    .line { color: #c9d1d9; }
+    #status { font-size: 0.75rem; color: #8b949e; margin-left: auto; }
+  </style>
+</head>
+<body>
+  <div id="toolbar">
+    <button id="btn-autoscroll" class="active" onclick="toggleAutoScroll()">Auto-scroll</button>
+    <button onclick="clearLog()">Clear</button>
+    <button onclick="exportLog()">Export</button>
+    <span id="status"></span>
+  </div>
+  <div id="log"></div>
+
+  <script>
+    let autoScroll = true;
+    let lastOffset = 0;
+    let polling = false;
+
+    function toggleAutoScroll() {
+      autoScroll = !autoScroll;
+      document.getElementById("btn-autoscroll").classList.toggle("active", autoScroll);
+    }
+
+    function clearLog() {
+      lastOffset = 0;
+      document.getElementById("log").innerHTML = "";
+    }
+
+    function exportLog() {
+      const lines = Array.from(document.querySelectorAll("#log .line"))
+        .map(function(line) { return line.textContent.replace(/\r$/, ""); });
+      const text = lines.join("\r\n");
+      const blob = new Blob([text], { type: "text/plain" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "quando-log-" + new Date().toISOString().slice(0, 10) + ".txt";
+      a.click();
+      URL.revokeObjectURL(a.href);
+    }
+
+    async function pollLog() {
+      if (polling) return;
+      polling = true;
+      try {
+        const resp = await fetch("/log/tail?offset=" + lastOffset);
+        if (!resp.ok) { polling = false; return; }
+        const data = await resp.json();
+        lastOffset = data.offset;
+        if (data.lines.length > 0) {
+          const logEl = document.getElementById("log");
+          data.lines.forEach(function(line) {
+            const div = document.createElement("div");
+            div.className = "line";
+            div.textContent = line;
+            logEl.appendChild(div);
+          });
+          if (autoScroll) logEl.scrollTop = logEl.scrollHeight;
+        }
+        document.getElementById("status").textContent = "Updated " + new Date().toLocaleTimeString();
+      } catch(e) {
+        document.getElementById("status").textContent = "Error: " + e.message;
+      }
+      polling = false;
+    }
+
+    // Initial load
+    pollLog();
+    // Poll every 1 second
+    setInterval(pollLog, 1000);
+  </script>
+</body>
+</html>
