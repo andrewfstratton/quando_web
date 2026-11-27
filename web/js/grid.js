@@ -255,11 +255,26 @@ const GRID = (function () {
 
   // ── WebSocket error handling ───────────────────────────────
 
-  function setupWSHandlers() {
+  function setupWSHandlers(renderedConfig) {
     if (!window._wsClient) return;
+
+    let refreshStarted = false;
+    const checkConfigAfterConnect = async () => {
+      if (!renderedConfig || refreshStarted) return;
+      const currentConfig = await fetchLayout();
+      if (
+        !refreshStarted &&
+        currentConfig &&
+        JSON.stringify(currentConfig) !== JSON.stringify(renderedConfig)
+      ) {
+        refreshStarted = true;
+        window.location.reload();
+      }
+    };
 
     window._wsClient.onmessage = (data) => {
       if (data.action === "config_changed") {
+        refreshStarted = true;
         window.location.reload();
         return;
       }
@@ -270,6 +285,7 @@ const GRID = (function () {
 
     window._wsClient.onopen = () => {
       updateStatus("connected");
+      void checkConfigAfterConnect();
     };
 
     window._wsClient.onclose = () => {
@@ -279,6 +295,7 @@ const GRID = (function () {
     const socket = window._wsClient.ws;
     if (window._wsClient.connected) {
       updateStatus("connected");
+      void checkConfigAfterConnect();
     } else if (!socket || socket.readyState !== WebSocket.CONNECTING) {
       updateStatus("disconnected");
     }
@@ -324,7 +341,7 @@ const GRID = (function () {
       setupEventListeners();
 
       // Setup WebSocket
-      setupWSHandlers();
+      setupWSHandlers(activeConfig);
 
       // Listen for orientation changes
       const orientationMedia = window.matchMedia("(orientation: landscape)");

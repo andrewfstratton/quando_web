@@ -73,6 +73,7 @@ Steps execute in order. The server MUST track modifier state across steps within
 - After applying a valid change, the server MUST update the configuration served to new clients and through `/api/config`.
 - The server MUST send a `config_changed` notification over WebSocket to connected clients after applying a valid change.
 - A client receiving `config_changed` MUST reload its page and render the latest active configuration without requiring manual refresh.
+- After each WebSocket connection or reconnection, a client MUST compare its rendered configuration with `/api/config` and reload if they differ.
 - If a changed configuration is invalid, the server MUST keep the last valid configuration active, log the error, and not notify clients to reload.
 
 #### Scenario: Valid configuration change
