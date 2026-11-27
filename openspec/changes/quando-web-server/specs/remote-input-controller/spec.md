@@ -68,6 +68,22 @@ Steps execute in order. The server MUST track modifier state across steps within
 - Log entries MUST follow format `[YYYY-MM-DD HH:MM] <message>` and be written to `%LOCALAPPDATA%\quando\log.txt`.
 - The server MUST NOT auto-start on Windows login; it runs only when launched manually.
 
+### SR-9: Runtime Configuration Reload
+- The server MUST detect changes to `config.yaml` and apply valid configurations without restarting the server process.
+- After applying a valid change, the server MUST update the configuration served to new clients and through `/api/config`.
+- The server MUST send a `config_changed` notification over WebSocket to connected clients after applying a valid change.
+- A client receiving `config_changed` MUST reload its page and render the latest active configuration without requiring manual refresh.
+- If a changed configuration is invalid, the server MUST keep the last valid configuration active, log the error, and not notify clients to reload.
+
+#### Scenario: Valid configuration change
+- **WHEN** a valid change to `config.yaml` is detected while the server is running
+- **THEN** the server applies the new configuration without restarting
+- **AND** connected clients receive `config_changed` and reload to display it
+
+#### Scenario: Invalid configuration change
+- **WHEN** a change to `config.yaml` cannot be parsed
+- **THEN** the server keeps the last valid configuration active, logs the error, and does not notify clients to reload
+
 ## Out of Scope (Deferred)
 - Multiple simultaneous controller layouts per server instance
 - Accept/reject connection flow between devices  

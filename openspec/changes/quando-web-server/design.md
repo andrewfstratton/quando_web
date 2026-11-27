@@ -53,7 +53,7 @@ quando_web/
 │   │
 │   ├── controller/
 │   │   ├── device.go                # Per-device state (held keys, modifiers)
-│   │   └── config.go                # Load YAML grid layout at startup
+│   │   └── config.go                # Load and reload YAML grid layout
 │   │
 │   └── tray/
 │       └── icon.go                  # System tray menu + status updates
@@ -136,11 +136,19 @@ landscape:                      # always present (default layout)
               - type: release; key: Shift
 ```
 
+### 7. Runtime Configuration Reload
+- Monitor `config.yaml` while the server is running. Parse a changed file into a new configuration before replacing the active configuration.
+- Serve the active configuration through `/api/config` and inject it into newly loaded client pages.
+- After a valid configuration is activated, broadcast `{"action":"config_changed"}` to connected clients over WebSocket.
+- On `config_changed`, clients reload the current page; initialization fetches and renders the latest configuration.
+- If parsing fails, retain the last valid configuration, log the error, and do not send a reload notification.
+
 ## Error Handling
 
 - robotgo failures → `{error: true, message: "..."}` sent back over WebSocket to originating device
 - Port bind failure (neither 80 nor 8080 available) → log error + exit with code 1
-- YAML config parse failure → use built-in default grid; log warning
+- YAML config parse failure at startup → use built-in default grid; log warning
+- YAML config parse failure during runtime reload → retain the last valid configuration; log the error and do not notify clients
 - WebSocket close on unexpected disconnect → run cleanup routine
 
 ## Security Considerations

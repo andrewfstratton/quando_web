@@ -18,6 +18,7 @@ The existing [quando](https://github.com/andrewfstratton/quando) project provide
 - Go server running on Windows with HTTP + WebSocket on a single port (80 → fallback 8080)
 - Browser-based controller page accessible over local Wi-Fi
 - Grid of configurable colored buttons supporting key press/release, sequences, and typed strings
+- Runtime reload of valid `config.yaml` changes, with connected clients notified to reload
 - System tray icon for management (show log, open web page, quit, connected device count)
 - Log file at `%LOCALAPPDATA%\quando\log.txt` with timestamped entries
 - Auto-release all held inputs on device disconnect via reference counting
@@ -41,6 +42,7 @@ The existing [quando](https://github.com/andrewfstratton/quando) project provide
 4. Dragging off a held key releases it; dragging off during type cancels pending output
 5. Disconnecting a device auto-releases all its held keys via reference counting
 6. System tray icon shows connected count and allows log/webpage access
+7. Valid configuration edits take effect without restarting the server, and connected clients reload automatically
 
 ## Open Questions
 - None — all design decisions resolved during specification phase
