@@ -83,6 +83,7 @@ func run() error {
 		w.Header().Set("Cache-Control", "no-store")
 		_, _ = w.Write(content)
 	})
+	mux.HandleFunc("/log/clear", clearLogHandler)
 	mux.HandleFunc("/log/tail", func(w http.ResponseWriter, r *http.Request) {
 		offsetStr := r.URL.Query().Get("offset")
 		offset := 0
@@ -146,6 +147,20 @@ func run() error {
 
 	go tray.Run(port, hub, requestStop)
 	return serveUntilStopped(httpServer, listener, stopped, hub.CloseAll)
+}
+
+func clearLogHandler(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		w.Header().Set("Allow", http.MethodPost)
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	if err := logger.Clear(); err != nil {
+		logger.Error("clear log: " + err.Error())
+		http.Error(w, "log clear failed", http.StatusInternalServerError)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func registerStaticFiles(mux *http.ServeMux, webDir string) {

@@ -57,6 +57,36 @@ func Close() {
 	}
 }
 
+// Clear truncates the log file and reopens the append handle used by Log.
+func Clear() error {
+	mu.Lock()
+	defer mu.Unlock()
+	if file != nil {
+		if err := file.Close(); err != nil {
+			file = nil
+			return fmt.Errorf("close log file before clearing: %w", err)
+		}
+		file = nil
+	}
+
+	path := Path()
+	if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
+		return fmt.Errorf("create log dir: %w", err)
+	}
+	truncated, err := os.OpenFile(path, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0644)
+	if err != nil {
+		return fmt.Errorf("truncate log file: %w", err)
+	}
+	if err := truncated.Close(); err != nil {
+		return fmt.Errorf("close truncated log file: %w", err)
+	}
+	file, err = openFile()
+	if err != nil {
+		return err
+	}
+	return nil
+}
+
 // logDir returns %LOCALAPPDATA%\quando, creating it if necessary. Falls back to
 // os.TempDir() when LOCALAPPDATA is unset (non-Windows / testing).
 func logDir() string {

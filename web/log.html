@@ -34,15 +34,24 @@
     let autoScroll = true;
     let lastOffset = 0;
     let polling = false;
+    let logGeneration = 0;
 
     function toggleAutoScroll() {
       autoScroll = !autoScroll;
       document.getElementById("btn-autoscroll").classList.toggle("active", autoScroll);
     }
 
-    function clearLog() {
-      lastOffset = 0;
-      document.getElementById("log").innerHTML = "";
+    async function clearLog() {
+      try {
+        const resp = await fetch("/log/clear", { method: "POST" });
+        if (!resp.ok) throw new Error("Clear failed (" + resp.status + ")");
+        logGeneration++;
+        lastOffset = 0;
+        document.getElementById("log").textContent = "";
+        document.getElementById("status").textContent = "Log cleared";
+      } catch(e) {
+        document.getElementById("status").textContent = "Error: " + e.message;
+      }
     }
 
     function exportLog() {
@@ -60,10 +69,12 @@
     async function pollLog() {
       if (polling) return;
       polling = true;
+      const generation = logGeneration;
       try {
         const resp = await fetch("/log/tail?offset=" + lastOffset);
         if (!resp.ok) { polling = false; return; }
         const data = await resp.json();
+        if (generation !== logGeneration) return;
         lastOffset = data.offset;
         if (data.lines.length > 0) {
           const logEl = document.getElementById("log");
@@ -78,8 +89,9 @@
         document.getElementById("status").textContent = "Updated " + new Date().toLocaleTimeString();
       } catch(e) {
         document.getElementById("status").textContent = "Error: " + e.message;
+      } finally {
+        polling = false;
       }
-      polling = false;
     }
 
     // Initial load
