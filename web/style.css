@@ -95,16 +95,6 @@ body {
   min-height: 0;
 }
 
-/* Separate mode: two layouts side by side */
-#layout-container.separate {
-  flex-direction: row;
-}
-
-#layout-container.separate .grid {
-  flex: 1;
-  overflow-y: auto;
-}
-
 /* ========== Buttons ========== */
 
 .btn {

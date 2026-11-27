@@ -56,23 +56,29 @@ const GRID = (function () {
     const layoutContainer = document.getElementById("layout-container");
     if (!layoutContainer) return;
 
-    if (config.orientation === "separate") {
-      layoutContainer.classList.add("separate");
+    layoutContainer.replaceChildren();
 
-      if (config.landscape && config.landscape.rows.length > 0) {
-        renderGrid(config.landscape.rows, layoutContainer, "landscape");
-      }
-      if (config.portrait && config.portrait.rows.length > 0) {
-        renderGrid(config.portrait.rows, layoutContainer, "portrait");
-      }
-    } else {
-      const usePortrait = config.orientation === "portrait" &&
-        config.portrait && config.portrait.rows.length > 0;
-      const layout = usePortrait
-        ? config.portrait
-        : config.landscape || config.portrait;
-      renderGrid(layout ? layout.rows : [], layoutContainer, usePortrait ? "portrait" : "landscape");
+    if (config.orientation === "auto") {
+      const preferredOrientation = window.matchMedia("(orientation: portrait)").matches
+        ? "portrait"
+        : "landscape";
+      const fallbackOrientation = preferredOrientation === "portrait" ? "landscape" : "portrait";
+      const preferredLayout = config[preferredOrientation];
+      const fallbackLayout = config[fallbackOrientation];
+      const orientation = preferredLayout && preferredLayout.rows.length > 0
+        ? preferredOrientation
+        : fallbackOrientation;
+      const layout = orientation === preferredOrientation ? preferredLayout : fallbackLayout;
+      renderGrid(layout ? layout.rows : [], layoutContainer, orientation);
+      return;
     }
+
+    const usePortrait = config.orientation === "portrait" &&
+      config.portrait && config.portrait.rows.length > 0;
+    const layout = usePortrait
+      ? config.portrait
+      : config.landscape || config.portrait;
+    renderGrid(layout ? layout.rows : [], layoutContainer, usePortrait ? "portrait" : "landscape");
   }
 
   // ── Drag-off detection ─────────────────────────────────────
@@ -297,14 +303,9 @@ const GRID = (function () {
   // ── Orientation handling ───────────────────────────────────
 
   function handleOrientationChange(config) {
-    if (config.orientation !== "separate") return;
-
-    const container = document.getElementById("layout-container");
-    if (!container) return;
-
-    const isLandscape = window.matchMedia("(orientation: landscape)").matches;
-    // In separate mode, both grids are always shown side by side
-    // No swap needed — both layouts are visible
+    if (config && config.orientation === "auto") {
+      renderLayouts(config);
+    }
   }
 
   // ── Public API ─────────────────────────────────────────────
@@ -313,11 +314,10 @@ const GRID = (function () {
     async init() {
       // Try to get layout from server
       const config = await fetchLayout();
-      if (config) {
-        renderLayouts(config);
-      } else if (typeof layoutConfig !== "undefined") {
+      const activeConfig = config || (typeof layoutConfig !== "undefined" ? layoutConfig : null);
+      if (activeConfig) {
         // Fallback to server-injected config
-        renderLayouts(layoutConfig);
+        renderLayouts(activeConfig);
       }
 
       // Setup event listeners
@@ -329,7 +329,7 @@ const GRID = (function () {
       // Listen for orientation changes
       const orientationMedia = window.matchMedia("(orientation: landscape)");
       const onOrientationChange = () => {
-        handleOrientationChange(config || layoutConfig);
+        handleOrientationChange(activeConfig);
       };
       if (orientationMedia.addEventListener) {
         orientationMedia.addEventListener("change", onOrientationChange);

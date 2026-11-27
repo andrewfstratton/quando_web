@@ -25,7 +25,7 @@
 - [x] T33 Wire tray Quit to close WebSocket clients, run disconnect cleanup, and gracefully stop the HTTP server
 
 ## Phase 5: HTML Controller UI (10 hours)
-- [x] T40 Build responsive grid layout with dynamic columns per row (N buttons = N equal-width slots); support portrait/landscape/separate orientation modes
+- [x] T40 Build responsive grid layout with dynamic columns per row (N buttons = N equal-width slots); support portrait/landscape/auto orientation modes
 - [x] T41 Render each button with label, background color from config; apply one of 8 preset LEGO-style colors or a user-specified custom hex
 - [x] T42 Implement press+glow visual feedback: highlight on touch-down, brighter glow after long-press threshold (threshold configurable per button)
 - [x] T43 Add drag-off handling: `touchend` outside the originating button's bounding box releases held keys but does NOT fire a type action for pending strings

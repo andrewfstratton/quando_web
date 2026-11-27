@@ -13,7 +13,7 @@ import (
 
 // Config is the top-level structure parsed from config.yaml.
 type Config struct {
-	Orientation string `yaml:"orientation" json:"orientation"` // portrait | landscape | separate
+	Orientation string `yaml:"orientation" json:"orientation"` // portrait | landscape | auto
 	Portrait    Layout `yaml:"portrait" json:"portrait"`
 	Landscape   Layout `yaml:"landscape" json:"landscape"`
 }
@@ -90,7 +90,7 @@ func Load(path string) (*Config, error) {
 		cfg.Orientation = "landscape"
 	}
 	switch cfg.Orientation {
-	case "portrait", "landscape", "separate":
+	case "portrait", "landscape", "auto":
 		// valid
 	default:
 		cfg.Orientation = "landscape"
@@ -99,9 +99,8 @@ func Load(path string) (*Config, error) {
 	return &cfg, nil
 }
 
-// Layout returns the rows for the active orientation. When orientation is
-// "separate" both layouts are returned to the client; otherwise only the
-// matching layout (falling back to landscape) is used.
+// ActiveLayout returns rows for the configured orientation, defaulting to
+// landscape for auto mode.
 func (c *Config) ActiveLayout() []Row {
 	switch c.Orientation {
 	case "portrait":
@@ -109,13 +108,13 @@ func (c *Config) ActiveLayout() []Row {
 			return c.Portrait.Rows
 		}
 		return c.Landscape.Rows
-	default: // landscape or separate (landscape is the default layout)
+	default: // landscape or change (landscape is the default layout)
 		return c.Landscape.Rows
 	}
 }
 
 // AllLayouts returns both layouts so the client can swap on rotation in
-// "separate" mode.
+// "change" mode.
 func (c *Config) AllLayouts() map[string][]Row {
 	out := make(map[string][]Row, 2)
 	out["landscape"] = c.Landscape.Rows

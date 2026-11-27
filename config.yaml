@@ -4,8 +4,8 @@
 # Orientation modes:
 #   portrait     - always show in portrait mode, ignore rotation
 #   landscape    - always show in landscape mode (DEFAULT)
-#   separate     - two independent layouts; swap on orientation change
-orientation: portrait
+#   auto         - choose the layout matching the device orientation
+orientation: auto
 
 landscape:  # Default layout for landscape mode
   rows:
@@ -44,20 +44,19 @@ landscape:  # Default layout for landscape mode
             type: key
             key: Space
 
-portrait:  # Only used when orientation == "separate"
+portrait:  # Used by auto orientation
   rows:
     - buttons:
-        - label: "A"
+        - label: "@shef"
           color: "#3498db"
           action:
-            type: key
-            key: Tab
-            modifiers: [Alt]
-        - label: "B"
+            type: type
+            text: "a.stratton@sheffield.ac.uk"
+        - label: "@gmail"
           color: "#e74c3c"
           action:
-            type: key
-            key: B
+            type: type
+            text: "andrewfstratton@gmail.com"
         - label: "Space"
           color: "#1abc9c"
           action:

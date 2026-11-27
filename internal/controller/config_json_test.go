@@ -2,8 +2,25 @@ package controller
 
 import (
 	"encoding/json"
+	"os"
+	"path/filepath"
 	"testing"
 )
+
+func TestLoadAcceptsAutoOrientation(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.yaml")
+	if err := os.WriteFile(path, []byte("orientation: auto\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+
+	cfg, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Orientation != "auto" {
+		t.Fatalf("orientation = %q, want auto", cfg.Orientation)
+	}
+}
 
 func TestConfigJSONUsesLowercaseKeys(t *testing.T) {
 	cfg := &Config{

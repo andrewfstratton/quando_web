@@ -58,7 +58,7 @@ Steps execute in order. The server MUST track modifier state across steps within
 
 ### SR-7: Grid Configuration
 - The controller page renders a dynamic grid of buttons. Column count per row is determined by button count (N buttons = N equal-width slots).
-- Orientation mode MUST be configurable between three options: `portrait` (fixed), `landscape` (fixed, **default**), or `separate` (two independent layouts swap on rotation).
+- Orientation mode MUST be configurable between three options: `portrait` (fixed), `landscape` (fixed, **default**), or `auto` (show the layout matching the device orientation).
 - Configuration lives in a YAML file (`config.yaml`) containing rows of button definitions with label, color, and action metadata.
 
 ### SR-8: System Tray & Logging

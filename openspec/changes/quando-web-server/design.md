@@ -115,8 +115,8 @@ The server processes steps sequentially, maintaining modifier state across them.
 
 ### 6. Configuration File Format (YAML)
 ```yaml
-orientation: landscape          # portrait | landscape | separate
-portrait:                       # only used when orientation == "separate"
+orientation: landscape          # portrait | landscape | auto
+portrait:                       # used when orientation == "auto"
   rows: ...
 landscape:                      # always present (default layout)
   rows:
