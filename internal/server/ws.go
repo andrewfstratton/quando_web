@@ -45,6 +45,7 @@ type Step struct {
 // Hub tracks connected WebSocket devices.
 type Hub struct {
 	mu       sync.Mutex
+	writerMu sync.Mutex
 	devices  map[*websocket.Conn]struct{}
 	count    atomic.Int32
 	empty    *sync.Cond
@@ -116,6 +117,22 @@ func (h *Hub) ServeWS(w http.ResponseWriter, r *http.Request) {
 // Connected returns the current device count.
 func (h *Hub) Connected() int {
 	return int(h.count.Load())
+}
+
+// Broadcast sends a JSON message to every connected WebSocket client.
+func (h *Hub) Broadcast(message any) {
+	h.mu.Lock()
+	connections := make([]*websocket.Conn, 0, len(h.devices))
+	for conn := range h.devices {
+		connections = append(connections, conn)
+	}
+	h.mu.Unlock()
+
+	h.writerMu.Lock()
+	defer h.writerMu.Unlock()
+	for _, conn := range connections {
+		_ = conn.WriteJSON(message)
+	}
 }
 
 // CloseAll disconnects active WebSocket clients and waits for their cleanup.
@@ -199,5 +216,7 @@ func (h *Hub) dispatchStep(deviceID string, step Step) error {
 }
 
 func (h *Hub) WriteError(conn *websocket.Conn, message string) {
+	h.writerMu.Lock()
+	defer h.writerMu.Unlock()
 	_ = conn.WriteJSON(map[string]any{"error": true, "message": message})
 }

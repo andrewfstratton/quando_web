@@ -5,7 +5,7 @@
 #   portrait     - always show in portrait mode, ignore rotation
 #   landscape    - always show in landscape mode (DEFAULT)
 #   separate     - two independent layouts; swap on orientation change
-orientation: landscape
+orientation: portrait
 
 landscape:  # Default layout for landscape mode
   rows:
@@ -16,7 +16,7 @@ landscape:  # Default layout for landscape mode
             type: key
             key: Tab
             modifiers: [Alt]
-        - label: "B"
+        - label: "C"
           color: "#e74c3c"
           action:
             type: key

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -10,6 +11,7 @@ import (
 	"strings"
 	"sync"
 	"syscall"
+	"time"
 
 	"github.com/gorilla/websocket"
 	"quando_web/internal/controller"
@@ -58,6 +60,7 @@ func run() error {
 	hub.SetDispatch(hub.Dispatch)
 
 	configJSON, _ := json.Marshal(cfg)
+	var configMu sync.RWMutex
 	webui.RegisterPageHandlers(mux, "web", func(r *http.Request) string {
 		return controllerURL(r, port)
 	}, configJSON)
@@ -66,8 +69,13 @@ func run() error {
 	mux.HandleFunc("/api/config", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		w.Header().Set("Cache-Control", "no-cache")
+		configMu.RLock()
+		defer configMu.RUnlock()
 		_, _ = w.Write(configJSON)
 	})
+
+	stopped := make(chan struct{})
+	go monitorConfig("config.yaml", hub, stopped, &configMu, &configJSON)
 
 	registerStaticFiles(mux, "web")
 
@@ -127,7 +135,6 @@ func run() error {
 	httpServer := &http.Server{Handler: mux}
 	logger.Info("HTTP server listening on port " + port)
 
-	stopped := make(chan struct{})
 	var stopOnce sync.Once
 	requestStop := func() {
 		stopOnce.Do(func() { close(stopped) })
@@ -161,6 +168,51 @@ func clearLogHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+func monitorConfig(path string, hub *server.Hub, stopped <-chan struct{}, configMu *sync.RWMutex, configJSON *[]byte) {
+	lastAccepted, err := os.ReadFile(path)
+	if err != nil {
+		lastAccepted = nil
+	}
+
+	ticker := time.NewTicker(500 * time.Millisecond)
+	defer ticker.Stop()
+
+	for {
+		select {
+		case <-stopped:
+			return
+		case <-ticker.C:
+			data, err := os.ReadFile(path)
+			if err != nil {
+				logger.Warn("config reload failed: " + err.Error())
+				continue
+			}
+			if bytes.Equal(data, lastAccepted) {
+				continue
+			}
+
+			cfg, err := controller.Load(path)
+			if err != nil {
+				logger.Warn("config reload failed; retaining last valid configuration: " + err.Error())
+				continue
+			}
+			updatedJSON, err := json.Marshal(cfg)
+			if err != nil {
+				logger.Error("config reload serialization failed: " + err.Error())
+				continue
+			}
+
+			configMu.Lock()
+			*configJSON = updatedJSON
+			configMu.Unlock()
+			lastAccepted = data
+
+			logger.Info("config reload applied")
+			hub.Broadcast(map[string]any{"action": "config_changed"})
+		}
+	}
 }
 
 func registerStaticFiles(mux *http.ServeMux, webDir string) {

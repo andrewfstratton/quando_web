@@ -253,6 +253,10 @@ const GRID = (function () {
     if (!window._wsClient) return;
 
     window._wsClient.onmessage = (data) => {
+      if (data.action === "config_changed") {
+        window.location.reload();
+        return;
+      }
       if (data.error) {
         showError(data.message || "Unknown error");
       }
