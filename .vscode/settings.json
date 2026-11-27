@@ -3,6 +3,7 @@
     "-tags=win"
   ],
   "go.toolsEnvVars": {
+    "CGO_ENABLED": "0",
     "GOFLAGS": "-tags=win"
   }
 }
