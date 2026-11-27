@@ -17,6 +17,7 @@ import (
 	"quando_web/internal/logger"
 	"quando_web/internal/server"
 	"quando_web/internal/tray"
+	"quando_web/internal/webui"
 )
 
 func main() {
@@ -56,25 +57,10 @@ func run() error {
 	}()
 	hub.SetDispatch(hub.Dispatch)
 
-	// Inject layout config JSON into the HTML template.
 	configJSON, _ := json.Marshal(cfg)
-	configPlaceholder := `{{CONFIG_JSON}}`
-	configScript := `<script>window.layoutConfig=` + string(configJSON) + `;</script>`
-
-	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
-		content, err := os.ReadFile("web/index.html")
-		if err != nil {
-			logger.Error("read index.html: " + err.Error())
-			http.Error(w, "controller page unavailable", http.StatusNotFound)
-			return
-		}
-		url := controllerURL(r, port)
-		html := strings.ReplaceAll(string(content), "{{SERVER_URL}}", url)
-		html = strings.ReplaceAll(html, configPlaceholder, configScript)
-		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		w.Header().Set("Cache-Control", "no-store")
-		_, _ = w.Write([]byte(html))
-	})
+	webui.RegisterPageHandlers(mux, "web", func(r *http.Request) string {
+		return controllerURL(r, port)
+	}, configJSON)
 
 	// Serve layout configuration as JSON for dynamic grid rendering.
 	mux.HandleFunc("/api/config", func(w http.ResponseWriter, r *http.Request) {

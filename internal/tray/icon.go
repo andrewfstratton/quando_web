@@ -1,5 +1,5 @@
 // Package tray creates a Windows system-tray icon with menu items for
-// managing the quando_web server: Show Log, Open Web Page, Quit.
+// managing the quando_web server: Show Log, Open Web Page, Open Client Page, Quit.
 // The status text updates in real time with the connected device count.
 package tray
 
@@ -30,7 +30,8 @@ func onReady(port string, hub Hub, onQuit func()) func() {
 		mShowLog := systray.AddMenuItem("Show Log", "Open log file")
 		mLogViewer := systray.AddMenuItem("Log Viewer", "Open browser log viewer")
 		systray.AddSeparator()
-		mOpenWeb := systray.AddMenuItem("Open Web Page", fmt.Sprintf("Launch http://localhost:%s", port))
+		mOpenWeb := systray.AddMenuItem("Open Web Page", fmt.Sprintf("Launch http://localhost:%s/", port))
+		mOpenClient := systray.AddMenuItem("Open Client Page", fmt.Sprintf("Launch http://localhost:%s/client", port))
 		systray.AddSeparator()
 		mQuit := systray.AddMenuItem("Quit", "Stop quando_web")
 
@@ -58,6 +59,8 @@ func onReady(port string, hub Hub, onQuit func()) func() {
 				openLogViewer(port)
 			case <-mOpenWeb.ClickedCh:
 				openWeb(port)
+			case <-mOpenClient.ClickedCh:
+				openClientPage(port)
 			case <-mQuit.ClickedCh:
 				systray.Quit()
 				if onQuit != nil {
@@ -82,10 +85,22 @@ func showLog() {
 
 // openWeb launches the default browser at localhost:<port>.
 func openWeb(port string) {
-	url := "http://localhost:" + port
+	url := webPageURL(port, "/")
 	if err := exec.Command("cmd", "/c", "start", url).Start(); err != nil {
 		logger.Error("open web page failed: " + err.Error())
 	}
+}
+
+// openClientPage launches the default browser at localhost:<port>/client.
+func openClientPage(port string) {
+	url := webPageURL(port, "/client")
+	if err := exec.Command("cmd", "/c", "start", url).Start(); err != nil {
+		logger.Error("open client page failed: " + err.Error())
+	}
+}
+
+func webPageURL(port, path string) string {
+	return fmt.Sprintf("http://localhost:%s%s", port, path)
 }
 
 // openLogViewer launches the default browser at localhost:<port>/log.

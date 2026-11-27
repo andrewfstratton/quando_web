@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Quando Server</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; }
+    body {
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      background: #0d1117;
+      color: #c9d1d9;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 14px 20px;
+      background: #161b22;
+      border-bottom: 1px solid #30363d;
+    }
+    h1 { margin: 0; font-size: 1.15rem; }
+    a { color: #58a6ff; }
+    main {
+      display: grid;
+      grid-template-columns: minmax(220px, 280px) minmax(0, 1fr);
+      gap: 16px;
+      flex: 1;
+      min-height: 0;
+      padding: 16px;
+    }
+    section {
+      min-width: 0;
+      min-height: 0;
+      overflow: hidden;
+      border: 1px solid #30363d;
+      border-radius: 8px;
+      background: #161b22;
+    }
+    #server-info { padding: 16px; }
+    #server-info h2, #log-heading { margin: 0 0 12px; font-size: 0.95rem; }
+    #server-url { overflow-wrap: anywhere; color: #8b949e; }
+    #qrcode {
+      display: flex;
+      justify-content: center;
+      width: fit-content;
+      max-width: 100%;
+      margin: 16px auto;
+      padding: 10px;
+      border-radius: 6px;
+      background: #fff;
+    }
+    #qrcode img, #qrcode canvas { max-width: 100%; }
+    #log-panel { display: flex; flex-direction: column; padding: 12px; }
+    #log-heading { flex: 0 0 auto; }
+    #log-viewer { width: 100%; flex: 1; min-height: 0; border: 0; background: #0d1117; }
+    @media (max-width: 700px) {
+      main { grid-template-columns: 1fr; grid-template-rows: auto minmax(280px, 1fr); }
+      #qrcode { margin: 12px auto; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Quando Server</h1>
+    <a href="/client">Open client controller</a>
+  </header>
+  <main>
+    <section id="server-info" aria-labelledby="server-heading">
+      <h2 id="server-heading">Remote access</h2>
+      <div id="server-url">{{SERVER_URL}}</div>
+      <div id="qrcode" aria-label="Client controller QR code"></div>
+    </section>
+    <section id="log-panel" aria-labelledby="log-heading">
+      <h2 id="log-heading">Server log</h2>
+      <iframe id="log-viewer" src="/log" title="Live server log"></iframe>
+    </section>
+  </main>
+  <script>
+    const clientUrl = {{CLIENT_URL_JSON}};
+    if (window.QRCode) {
+      new QRCode(document.getElementById("qrcode"), {
+        text: clientUrl,
+        width: 180,
+        height: 180,
+        correctLevel: QRCode.CorrectLevel.M
+      });
+    }
+  </script>
+</body>
+</html>
