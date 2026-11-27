@@ -2,7 +2,7 @@
 
 ## Why
 
-The current controller page combines server discovery details with client controls, so remote users see administration-oriented content and server operators lack one place to monitor the service. Separate the operator dashboard from the controller while keeping remote access simple.
+The current controller page is to be for server users to monitor the service and also show the url for remote access.  The client control page is for remote use to show the client interface and some logs/errors.
 
 ## What Changes
 
