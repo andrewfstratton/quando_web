@@ -6,7 +6,7 @@ import (
 	"net/http"
 )
 
-// LANAddresses returns the IPv4 addresses that can be used for local-network discovery.
+// LANAddresses returns local IPv4 addresses, preferring the default-route address.
 func LANAddresses() ([]string, error) {
 	addresses, err := net.InterfaceAddrs()
 	if err != nil {
@@ -27,7 +27,36 @@ func LANAddresses() ([]string, error) {
 	if len(ips) == 0 {
 		return nil, fmt.Errorf("no LAN IPv4 address found")
 	}
+	if preferred := defaultRouteIPv4(); preferred != "" {
+		prioritized := make([]string, 0, len(ips))
+		prioritized = append(prioritized, preferred)
+		for _, ip := range ips {
+			if ip != preferred {
+				prioritized = append(prioritized, ip)
+			}
+		}
+		ips = prioritized
+	}
 	return ips, nil
+}
+
+func defaultRouteIPv4() string {
+	// A UDP dial selects the system route without sending a packet.
+	conn, err := net.Dial("udp4", "1.1.1.1:53")
+	if err != nil {
+		return ""
+	}
+	defer conn.Close()
+
+	localAddr, ok := conn.LocalAddr().(*net.UDPAddr)
+	if !ok {
+		return ""
+	}
+	ip := localAddr.IP.To4()
+	if ip == nil || ip.IsLoopback() {
+		return ""
+	}
+	return ip.String()
 }
 
 // Listen starts an HTTP server on port 80, falling back to port 8080.

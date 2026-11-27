@@ -9,8 +9,10 @@ import (
 	"sync"
 	"sync/atomic"
 
-	"github.com/gorilla/websocket"
 	"quando_web/internal/input"
+	"quando_web/internal/logger"
+
+	"github.com/gorilla/websocket"
 )
 
 // Message is a JSON action received from a browser client.
@@ -144,6 +146,10 @@ func (h *Hub) CloseAll() error {
 func (h *Hub) Dispatch(conn *websocket.Conn, message Message) {
 	deviceID := fmt.Sprintf("%p", conn)
 	var err error
+
+	// if message.Action == "press" || message.Action == "release" {
+	logger.Info(fmt.Sprintf("received key action=%s key=%q modifiers=%v", message.Action, message.Key, message.Modifiers))
+	// }
 
 	switch message.Action {
 	case "press":
