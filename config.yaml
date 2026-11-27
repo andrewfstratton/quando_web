@@ -10,11 +10,12 @@ orientation: landscape
 landscape:  # Default layout for landscape mode
   rows:
     - buttons:
-        - label: "A"
+        - label: "Alt Tab"
           color: "#3498db"
           action:
-            type: key
-            key: A
+            type: type
+            key: Tab
+            modifiers: [Alt]
         - label: "B"
           color: "#e74c3c"
           action:
@@ -50,7 +51,8 @@ portrait:  # Only used when orientation == "separate"
           color: "#3498db"
           action:
             type: key
-            key: A
+            key: Tab
+            modifiers: [Alt]
         - label: "B"
           color: "#e74c3c"
           action:

@@ -5,10 +5,7 @@ const GRID = (function () {
   let pressedButton = null;
   let actionType = null;
   let pendingAction = null;
-  let dragThreshold = 20;
-  let dragThresholdTimer = null;
   let glowTimer = null;
-  let dragOff = false;
 
   // ── Layout config ──────────────────────────────────────────
 
@@ -44,7 +41,7 @@ const GRID = (function () {
         el.textContent = btn.label;
         el.style.backgroundColor = btn.color || "#3498db";
         el.dataset.actionType = btn.action.type;
-        el.dataset.config = JSON.stringify(btn);
+        el.dataset.config = JSON.stringify(btn.action);
         el.dataset.threshold = btn.threshold || 0;
         rowElement.appendChild(el);
       });
@@ -101,8 +98,6 @@ const GRID = (function () {
     pressedButton = el;
     actionType = el.dataset.actionType;
     pendingAction = JSON.parse(el.dataset.config);
-    dragOff = false;
-    dragThresholdTimer = null;
     glowTimer = null;
 
     const threshold = parseInt(el.dataset.threshold, 10) || 0;
@@ -124,27 +119,10 @@ const GRID = (function () {
     if (!el || !pressedButton) return;
 
     const outside = isOutsideButton(el, clientX, clientY);
-    if (!outside) {
-      // Pointer returned to button — cancel drag-off state
-      dragOff = false;
-      if (glowTimer) {
-        clearTimeout(glowTimer);
-        glowTimer = null;
-      }
-      return;
-    }
-
-    dragOff = true;
-
     if (actionType === "key") {
-      // Release held key (no action fire for key-type)
       releaseKey(el);
-    } else if (actionType === "sequence" || actionType === "type" || actionType === "click" || actionType === "move" || actionType === "goto") {
-      // Action-type: fire only if pointer didn't leave the button
-      if (!dragOff) {
-        sendAction(actionType, el, pendingAction);
-      }
-      // If dragged off, cancel pending action (don't fire)
+    } else if (!outside && (actionType === "sequence" || actionType === "type" || actionType === "click" || actionType === "move" || actionType === "goto")) {
+      sendAction(actionType, el, pendingAction);
     }
 
     // Clean up
@@ -154,10 +132,8 @@ const GRID = (function () {
     }
     el.classList.remove("glow");
 
-    pressedButton = null;
     actionType = null;
     pendingAction = null;
-    dragOff = false;
   }
 
   // ── Action sending ─────────────────────────────────────────
@@ -228,14 +204,6 @@ const GRID = (function () {
     gridContainer.addEventListener("touchmove", (e) => {
       if (!pressedButton) return;
       e.preventDefault();
-      const touch = e.touches[0];
-      // Update glow timer target
-      if (dragThresholdTimer) clearTimeout(dragThresholdTimer);
-      dragThresholdTimer = setTimeout(() => {
-        if (isOutsideButton(pressedButton, touch.clientX, touch.clientY)) {
-          dragOff = true;
-        }
-      }, 50);
     }, { passive: false });
 
     gridContainer.addEventListener("touchend", (e) => {
@@ -261,16 +229,6 @@ const GRID = (function () {
       e.preventDefault();
       handleButtonPress(el, e.clientX, e.clientY);
       el.classList.add("pressed");
-    });
-
-    gridContainer.addEventListener("mousemove", (e) => {
-      if (!pressedButton) return;
-      if (dragThresholdTimer) clearTimeout(dragThresholdTimer);
-      dragThresholdTimer = setTimeout(() => {
-        if (isOutsideButton(pressedButton, e.clientX, e.clientY)) {
-          dragOff = true;
-        }
-      }, 50);
     });
 
     gridContainer.addEventListener("mouseup", (e) => {
