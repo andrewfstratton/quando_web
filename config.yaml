@@ -57,8 +57,8 @@ portrait:  # Used by auto orientation
           action:
             type: type
             text: "andrewfstratton@gmail.com"
-        - label: "Space"
+        - label: "UK Test"
           color: "#1abc9c"
           action:
-            type: key
-            key: Space
+            type: type
+            text: "!\"£$%^&*()@~'#"

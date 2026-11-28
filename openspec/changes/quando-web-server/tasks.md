@@ -32,12 +32,12 @@
 - [x] T44 Wire WebSocket client logic with auto-reconnect on disconnect; send button events as JSON messages matching protocol spec
 
 ## Phase 6: Integration, Testing & Polish (4 hours)
-- [ ] T50 End-to-end test: scan QR → tap buttons → verify inputs land on Windows desktop
+- [x] T50 End-to-end test: scan QR → tap buttons → verify inputs land on Windows desktop
 - [ ] T51 Test modifier reference counting with multiple simultaneous held keys across two browser tabs
 - [ ] T52 Test disconnect cleanup: close browser tab → confirm all held keys auto-release
-- [ ] T53 Verify UK keyboard layout handling (special characters like @, #, £ not swapped by US defaults)
+- [x] T53 Verify UK keyboard layout handling (special characters like @, #, £ not swapped by US defaults)
 - [ ] T54 Add minimal `README.md` documenting config format, build steps (`go build ./cmd/server/`), and runtime behavior
-- [ ] T55 Detect and validate runtime `config.yaml` changes; update the active configuration without restarting and retain the last valid configuration on parse errors
+- [x] T55 Detect and validate runtime `config.yaml` changes; update the active configuration without restarting and retain the last valid configuration on parse errors
 - [x] T56 Broadcast `config_changed` over WebSocket after a valid update; reload connected clients so they fetch the latest configuration
 - [ ] T57 Test valid configuration changes without server restart, connected-client reload, and invalid-configuration fallback/logging
 
