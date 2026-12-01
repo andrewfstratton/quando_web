@@ -16,7 +16,7 @@ landscape:  # Default layout for landscape mode
             type: key
             key: Tab
             modifiers: [Alt]
-        - label: "C"
+        - label: "B"
           color: "#e74c3c"
           action:
             type: key
@@ -32,11 +32,11 @@ landscape:  # Default layout for landscape mode
           action:
             type: key
             key: Left
-        - label: "↓"
+        - label: "Shift"
           color: "#9b59b6"
           action:
             type: key
-            key: Down
+            key: Shift
     - buttons:
         - label: "Space"
           color: "#1abc9c"

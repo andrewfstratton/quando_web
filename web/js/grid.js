@@ -142,6 +142,20 @@ const GRID = (function () {
     pendingAction = null;
   }
 
+  function finishPress(clientX, clientY) {
+    if (!pressedButton) return;
+    const el = pressedButton;
+    handleDragOff(el, clientX, clientY);
+    el.classList.remove("pressed");
+    pressedButton = null;
+  }
+
+  function releaseIfOutside(clientX, clientY) {
+    if (pressedButton && isOutsideButton(pressedButton, clientX, clientY)) {
+      finishPress(clientX, clientY);
+    }
+  }
+
   // ── Action sending ─────────────────────────────────────────
 
   function sendAction(type, el, config) {
@@ -210,21 +224,19 @@ const GRID = (function () {
     gridContainer.addEventListener("touchmove", (e) => {
       if (!pressedButton) return;
       e.preventDefault();
+      const touch = e.touches[0];
+      if (touch) releaseIfOutside(touch.clientX, touch.clientY);
     }, { passive: false });
 
     gridContainer.addEventListener("touchend", (e) => {
       if (!pressedButton) return;
       const touch = e.changedTouches[0];
-      handleDragOff(pressedButton, touch.clientX, touch.clientY);
-      pressedButton.classList.remove("pressed");
-      pressedButton = null;
+      finishPress(touch.clientX, touch.clientY);
     });
 
     gridContainer.addEventListener("touchcancel", (e) => {
       if (!pressedButton) return;
-      handleDragOff(pressedButton, 0, 0);
-      pressedButton.classList.remove("pressed");
-      pressedButton = null;
+      finishPress(0, 0);
     });
 
     // ── Mouse events ──
@@ -237,11 +249,12 @@ const GRID = (function () {
       el.classList.add("pressed");
     });
 
-    gridContainer.addEventListener("mouseup", (e) => {
-      if (!pressedButton) return;
-      handleDragOff(pressedButton, e.clientX, e.clientY);
-      pressedButton.classList.remove("pressed");
-      pressedButton = null;
+    window.addEventListener("mousemove", (e) => {
+      releaseIfOutside(e.clientX, e.clientY);
+    });
+
+    window.addEventListener("mouseup", (e) => {
+      finishPress(e.clientX, e.clientY);
     });
 
     // ── Prevent context menu on buttons ──
