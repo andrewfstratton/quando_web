@@ -64,3 +64,79 @@ func TestConfigJSONUsesLowercaseKeys(t *testing.T) {
 		t.Fatalf("unexpected serialized button: %+v", button)
 	}
 }
+
+func TestToggleFieldUnmarshals(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.yaml")
+	if err := os.WriteFile(path, []byte(`orientation: landscape
+landscape:
+  rows:
+    - buttons:
+        - label: "Caps"
+          color: "#3498db"
+          toggle: true
+`), 0600); err != nil {
+		t.Fatal(err)
+	}
+
+	cfg, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(cfg.Landscape.Rows) != 1 || len(cfg.Landscape.Rows[0].Buttons) != 1 {
+		t.Fatalf("expected one row with one button")
+	}
+	btn := cfg.Landscape.Rows[0].Buttons[0]
+	if !btn.Toggle {
+		t.Fatalf("toggle = %v, want true", btn.Toggle)
+	}
+	if btn.Label != "Caps" {
+		t.Fatalf("label = %q, want Caps", btn.Label)
+	}
+}
+
+func TestToggleWithTypeIsValid(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.yaml")
+	if err := os.WriteFile(path, []byte(`orientation: landscape
+landscape:
+  rows:
+    - buttons:
+        - label: "Caps"
+          color: "#3498db"
+          toggle: true
+          action:
+            type: key
+            key: CapsLock
+`), 0600); err != nil {
+		t.Fatal(err)
+	}
+
+	cfg, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := cfg.Validate(); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+}
+
+func TestToggleWithoutActionIsInvalid(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.yaml")
+	if err := os.WriteFile(path, []byte(`orientation: landscape
+landscape:
+  rows:
+    - buttons:
+        - label: "Bad"
+          color: "#3498db"
+          toggle: true
+`), 0600); err != nil {
+		t.Fatal(err)
+	}
+
+	cfg, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := cfg.Validate(); err == nil {
+		t.Fatal("expected validation error for toggle without action")
+	}
+}

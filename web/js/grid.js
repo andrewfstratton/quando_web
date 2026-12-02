@@ -7,6 +7,9 @@ const GRID = (function () {
   let pendingAction = null;
   let glowTimer = null;
 
+  // ── Toggle state: maps button element -> boolean (on/off) ──
+  const toggleStates = new Map();
+
   // ── Layout config ──────────────────────────────────────────
 
   async function fetchLayout() {
@@ -43,6 +46,9 @@ const GRID = (function () {
         el.dataset.actionType = btn.action.type;
         el.dataset.config = JSON.stringify(btn.action);
         el.dataset.threshold = btn.threshold || 0;
+        el.dataset.toggle = btn.toggle ? "true" : "false";
+        // Initialize toggle state (default: off)
+        toggleStates.set(el, false);
         rowElement.appendChild(el);
       });
 
@@ -107,8 +113,10 @@ const GRID = (function () {
     glowTimer = null;
 
     const threshold = parseInt(el.dataset.threshold, 10) || 0;
+    const isToggle = el.dataset.toggle === "true";
+    const toggleOn = toggleStates.get(el) || false;
 
-    if (actionType === "key") {
+    if (actionType === "key" && !isToggle) {
       // Hold-to-hold: press immediately
       sendAction("press", el, pendingAction);
       // Schedule glow if threshold > 0
@@ -118,14 +126,32 @@ const GRID = (function () {
         }, threshold);
       }
     }
-    // For action-type buttons, don't fire yet — wait for release or drag-off
+    // For action-type buttons and toggle buttons, don't fire yet — wait for release or drag-off
   }
 
   function handleDragOff(el, clientX, clientY) {
     if (!el || !pressedButton) return;
 
     const outside = isOutsideButton(el, clientX, clientY);
-    if (actionType === "key") {
+    const isToggle = el.dataset.toggle === "true";
+    const toggleOn = toggleStates.get(el) || false;
+
+    if (isToggle && !outside) {
+      // Toggle button: flip state and send appropriate action
+      const newState = !toggleOn;
+      toggleStates.set(el, newState);
+      el.classList.toggle("toggle-on", newState);
+
+      if (newState) {
+        // Button becoming ON: send press action
+        sendAction("press", el, pendingAction);
+      } else {
+        // Button becoming OFF: send release action (except for "type" which does nothing)
+        if (actionType !== "type") {
+          sendAction("release", el, pendingAction);
+        }
+      }
+    } else if (actionType === "key") {
       releaseKey(el);
     } else if (!outside && (actionType === "sequence" || actionType === "type" || actionType === "click" || actionType === "move" || actionType === "goto")) {
       sendAction(actionType, el, pendingAction);

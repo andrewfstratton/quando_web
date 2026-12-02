@@ -122,6 +122,13 @@ body {
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.4), inset 0 2px 4px rgba(0, 0, 0, 0.2);
 }
 
+/* Toggle-on: visually appear pressed to indicate active state */
+
+.btn.toggle-on {
+  filter: brightness(1.2);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.4), inset 0 2px 4px rgba(0, 0, 0, 0.2);
+}
+
 /* Glow animation for long-press */
 .btn.glow {
   animation: glow-pulse 0.8s ease-in-out infinite alternate;

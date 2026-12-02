@@ -36,6 +36,7 @@ type Button struct {
 	Color     string `yaml:"color" json:"color"`
 	Action    Action `yaml:"action" json:"action"`
 	Threshold int    `yaml:"threshold" json:"threshold"` // optional long-press glow threshold in ms (client side)
+	Toggle    bool   `yaml:"toggle" json:"toggle"`       // toggle button: alternates between on/off on each press
 }
 
 // Action describes what a button does. type is one of:
@@ -120,6 +121,31 @@ func (c *Config) AllLayouts() map[string][]Row {
 	out["landscape"] = c.Landscape.Rows
 	out["portrait"] = c.Portrait.Rows
 	return out
+}
+
+// Validate checks the config for logical errors. It returns the first error
+// found or nil if the config is valid.
+func (c *Config) Validate() error {
+	checkButtons := func(btns []Button, context string) error {
+		for i, b := range btns {
+			// toggle buttons must have an action with a type (press/release, type, etc.)
+			if b.Toggle && b.Action.Type == "" {
+				return fmt.Errorf("%s button %d (%q): toggle buttons must specify an action type", context, i+1, b.Label)
+			}
+		}
+		return nil
+	}
+	for _, row := range c.Landscape.Rows {
+		if err := checkButtons(row.Buttons, "landscape row"); err != nil {
+			return err
+		}
+	}
+	for _, row := range c.Portrait.Rows {
+		if err := checkButtons(row.Buttons, "portrait row"); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // Default returns a minimal built-in grid used when config.yaml cannot be

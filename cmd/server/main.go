@@ -38,6 +38,9 @@ func run() error {
 	if err != nil {
 		logger.Warn("config load failed; using built-in defaults: " + err.Error())
 		cfg = controller.Default()
+	} else if err := cfg.Validate(); err != nil {
+		logger.Warn("config validation failed; using built-in defaults: " + err.Error())
+		cfg = controller.Default()
 	}
 
 	listener, port, err := server.Listen(nil)
@@ -196,6 +199,10 @@ func monitorConfig(path string, hub *server.Hub, stopped <-chan struct{}, config
 			cfg, err := controller.Load(path)
 			if err != nil {
 				logger.Warn("config reload failed; retaining last valid configuration: " + err.Error())
+				continue
+			}
+			if err := cfg.Validate(); err != nil {
+				logger.Warn("config reload validation failed; retaining last valid configuration: " + err.Error())
 				continue
 			}
 			updatedJSON, err := json.Marshal(cfg)
