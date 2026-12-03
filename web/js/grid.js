@@ -2,10 +2,8 @@
 // Expects `layoutConfig` to be a global JS object with the server-provided config.
 
 const GRID = (function () {
-  let pressedButton = null;
-  let actionType = null;
-  let pendingAction = null;
-  let glowTimer = null;
+  const activePointers = new Map();
+  const pressedCounts = new Map();
 
   // ── Toggle state: maps button element -> boolean (on/off) ──
   const toggleStates = new Map();
@@ -101,38 +99,35 @@ const GRID = (function () {
 
   // ── Button event handlers ──────────────────────────────────
 
-  function handleButtonPress(el, clientX, clientY) {
-    // Clear any previous press
-    if (pressedButton && pressedButton !== el) {
-      handleDragOff(pressedButton, clientX, clientY);
-    }
-
-    pressedButton = el;
-    actionType = el.dataset.actionType;
-    pendingAction = JSON.parse(el.dataset.config);
-    glowTimer = null;
+  function handleButtonPress(el) {
+    const state = {
+      el,
+      actionType: el.dataset.actionType,
+      pendingAction: JSON.parse(el.dataset.config),
+      glowTimer: null,
+    };
 
     const threshold = parseInt(el.dataset.threshold, 10) || 0;
     const isToggle = el.dataset.toggle === "true";
     const toggleOn = toggleStates.get(el) || false;
 
-    if (actionType === "key" && !isToggle) {
+    if (state.actionType === "key" && !isToggle) {
       // Hold-to-hold: press immediately
-      sendAction("press", el, pendingAction);
+      sendAction("press", el, state.pendingAction);
       // Schedule glow if threshold > 0
       if (threshold > 0) {
-        glowTimer = setTimeout(() => {
+        state.glowTimer = setTimeout(() => {
           el.classList.add("glow");
         }, threshold);
       }
     }
     // For action-type buttons and toggle buttons, don't fire yet — wait for release or drag-off
+    return state;
   }
 
-  function handleDragOff(el, clientX, clientY) {
-    if (!el || !pressedButton) return;
-
-    const outside = isOutsideButton(el, clientX, clientY);
+  function handleDragOff(state, clientX, clientY, cancelled) {
+    const { el, actionType, pendingAction } = state;
+    const outside = cancelled || isOutsideButton(el, clientX, clientY);
     const isToggle = el.dataset.toggle === "true";
     const toggleOn = toggleStates.get(el) || false;
 
@@ -151,34 +146,34 @@ const GRID = (function () {
           sendAction("release", el, pendingAction);
         }
       }
-    } else if (actionType === "key") {
-      releaseKey(el);
+    } else if (actionType === "key" && !isToggle) {
+      sendAction("release", el, pendingAction);
     } else if (!outside && (actionType === "sequence" || actionType === "type" || actionType === "click" || actionType === "move" || actionType === "goto")) {
       sendAction(actionType, el, pendingAction);
     }
 
     // Clean up
-    if (glowTimer) {
-      clearTimeout(glowTimer);
-      glowTimer = null;
+    if (state.glowTimer) {
+      clearTimeout(state.glowTimer);
+      state.glowTimer = null;
     }
     el.classList.remove("glow");
-
-    actionType = null;
-    pendingAction = null;
   }
 
-  function finishPress(clientX, clientY) {
-    if (!pressedButton) return;
-    const el = pressedButton;
-    handleDragOff(el, clientX, clientY);
-    el.classList.remove("pressed");
-    pressedButton = null;
-  }
+  function finishPress(pointerId, clientX, clientY, cancelled) {
+    const state = activePointers.get(pointerId);
+    if (!state) return;
 
-  function releaseIfOutside(clientX, clientY) {
-    if (pressedButton && isOutsideButton(pressedButton, clientX, clientY)) {
-      finishPress(clientX, clientY);
+    activePointers.delete(pointerId);
+    handleDragOff(state, clientX, clientY, cancelled);
+
+    const { el } = state;
+    const pressedCount = (pressedCounts.get(el) || 1) - 1;
+    if (pressedCount === 0) {
+      pressedCounts.delete(el);
+      el.classList.remove("pressed");
+    } else {
+      pressedCounts.set(el, pressedCount);
     }
   }
 
@@ -214,12 +209,6 @@ const GRID = (function () {
     }
   }
 
-  function releaseKey(el) {
-    const config = JSON.parse(el.dataset.config);
-    sendAction("release", el, config);
-    el.classList.remove("pressed");
-  }
-
   // ── Error display ──────────────────────────────────────────
 
   function showError(message) {
@@ -236,51 +225,35 @@ const GRID = (function () {
     const gridContainer = document.getElementById("controller");
     if (!gridContainer) return;
 
-    // ── Touch events ──
-
-    gridContainer.addEventListener("touchstart", (e) => {
+    gridContainer.addEventListener("pointerdown", (e) => {
       const el = e.target.closest(".btn");
-      if (!el) return;
+      if (!el || activePointers.has(e.pointerId)) return;
       e.preventDefault();
-      const touch = e.touches[0];
-      handleButtonPress(el, touch.clientX, touch.clientY);
+      const state = handleButtonPress(el);
+      activePointers.set(e.pointerId, state);
+      pressedCounts.set(el, (pressedCounts.get(el) || 0) + 1);
       el.classList.add("pressed");
-    }, { passive: false });
-
-    gridContainer.addEventListener("touchmove", (e) => {
-      if (!pressedButton) return;
-      e.preventDefault();
-      const touch = e.touches[0];
-      if (touch) releaseIfOutside(touch.clientX, touch.clientY);
-    }, { passive: false });
-
-    gridContainer.addEventListener("touchend", (e) => {
-      if (!pressedButton) return;
-      const touch = e.changedTouches[0];
-      finishPress(touch.clientX, touch.clientY);
+      el.setPointerCapture(e.pointerId);
     });
 
-    gridContainer.addEventListener("touchcancel", (e) => {
-      if (!pressedButton) return;
-      finishPress(0, 0);
+    gridContainer.addEventListener("pointermove", (e) => {
+      const state = activePointers.get(e.pointerId);
+      if (!state) return;
+      if (isOutsideButton(state.el, e.clientX, e.clientY)) {
+        finishPress(e.pointerId, e.clientX, e.clientY);
+      }
     });
 
-    // ── Mouse events ──
-
-    gridContainer.addEventListener("mousedown", (e) => {
-      const el = e.target.closest(".btn");
-      if (!el) return;
-      e.preventDefault();
-      handleButtonPress(el, e.clientX, e.clientY);
-      el.classList.add("pressed");
+    gridContainer.addEventListener("pointerup", (e) => {
+      finishPress(e.pointerId, e.clientX, e.clientY);
     });
 
-    window.addEventListener("mousemove", (e) => {
-      releaseIfOutside(e.clientX, e.clientY);
+    gridContainer.addEventListener("pointercancel", (e) => {
+      finishPress(e.pointerId, 0, 0, true);
     });
 
-    window.addEventListener("mouseup", (e) => {
-      finishPress(e.clientX, e.clientY);
+    gridContainer.addEventListener("lostpointercapture", (e) => {
+      finishPress(e.pointerId, 0, 0, true);
     });
 
     // ── Prevent context menu on buttons ──

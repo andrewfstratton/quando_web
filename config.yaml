@@ -32,9 +32,14 @@ landscape:  # Default layout for landscape mode
           action:
             type: key
             key: a
-        - label: "Shift"
+        - label: "Shift Lock"
           color: "#9b59b6"
           toggle: true
+          action:
+            type: key
+            key: Shift
+        - label: "Shift"
+          color: "#9b59b6"
           action:
             type: key
             key: Shift
