@@ -19,6 +19,7 @@ import (
 type Message struct {
 	Action    string   `json:"action"`
 	Key       string   `json:"key"`
+	Keys      []string `json:"keys"`
 	Modifiers []string `json:"modifiers"`
 	Text      string   `json:"text"`
 	Button    string   `json:"button"`
@@ -33,6 +34,7 @@ type Message struct {
 type Step struct {
 	Type      string   `json:"type"`
 	Key       string   `json:"key"`
+	Keys      []string `json:"keys"`
 	Modifiers []string `json:"modifiers"`
 	Text      string   `json:"text"`
 	Button    string   `json:"button"`
@@ -165,14 +167,14 @@ func (h *Hub) Dispatch(conn *websocket.Conn, message Message) {
 	var err error
 
 	// if message.Action == "press" || message.Action == "release" {
-	logger.Info(fmt.Sprintf("received key action=%s key=%q modifiers=%v", message.Action, message.Key, message.Modifiers))
+	logger.Info(fmt.Sprintf("received key action=%s key=%q keys=%v modifiers=%v", message.Action, message.Key, message.Keys, message.Modifiers))
 	// }
 
 	switch message.Action {
 	case "press":
-		err = input.PressCombo(deviceID, message.Key, message.Modifiers)
+		err = input.PressAction(deviceID, message.Key, message.Keys, message.Modifiers)
 	case "release":
-		err = input.ReleaseCombo(deviceID, message.Key, message.Modifiers)
+		err = input.ReleaseAction(deviceID, message.Key, message.Keys, message.Modifiers)
 	case "type":
 		err = input.TypeString(message.Text)
 	case "click":
@@ -199,9 +201,9 @@ func (h *Hub) Dispatch(conn *websocket.Conn, message Message) {
 func (h *Hub) dispatchStep(deviceID string, step Step) error {
 	switch step.Type {
 	case "press":
-		return input.PressCombo(deviceID, step.Key, step.Modifiers)
+		return input.PressAction(deviceID, step.Key, step.Keys, step.Modifiers)
 	case "release":
-		return input.ReleaseCombo(deviceID, step.Key, step.Modifiers)
+		return input.ReleaseAction(deviceID, step.Key, step.Keys, step.Modifiers)
 	case "type":
 		return input.TypeString(step.Text)
 	case "click":

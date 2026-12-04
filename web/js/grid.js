@@ -129,8 +129,12 @@ const GRID = (function () {
 
     const addActiveModifier = (button) => {
       const buttonConfig = JSON.parse(button.dataset.config);
-      const modifier = buttonConfig.type === "key" ? modifierName(buttonConfig.key) : null;
-      if (modifier) modifiers.set(modifier.toLowerCase(), modifier);
+      if (buttonConfig.type !== "key") return;
+      const keys = buttonConfig.keys || (buttonConfig.key ? [buttonConfig.key] : []);
+      for (const key of keys) {
+        const modifier = modifierName(key);
+        if (modifier) modifiers.set(modifier.toLowerCase(), modifier);
+      }
     };
 
     toggleStates.forEach((isOn, button) => {
@@ -234,7 +238,12 @@ const GRID = (function () {
     const msg = { action: type };
 
     if (type === "key" || type === "press" || type === "release") {
-      msg.key = config.key;
+      if (config.key) {
+        msg.key = config.key;
+      }
+      if (config.keys != null) {
+        msg.keys = config.keys;
+      }
       if (config.modifiers && config.modifiers.length) {
         msg.modifiers = config.modifiers;
       }

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"reflect"
 	"testing"
 )
 
@@ -19,6 +20,46 @@ func TestLoadAcceptsAutoOrientation(t *testing.T) {
 	}
 	if cfg.Orientation != "auto" {
 		t.Fatalf("orientation = %q, want auto", cfg.Orientation)
+	}
+}
+
+func TestKeyArraysRoundTripConfiguration(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.yaml")
+	data := []byte(`landscape:
+  rows:
+    - buttons:
+        - label: diagonal
+          action:
+            type: key
+            keys: [w, a]
+        - label: sequence
+          action:
+            type: sequence
+            steps:
+              - type: press
+                keys: [Shift, b]
+`)
+	if err := os.WriteFile(path, data, 0600); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	encoded, err := json.Marshal(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var decoded Config
+	if err := json.Unmarshal(encoded, &decoded); err != nil {
+		t.Fatal(err)
+	}
+	buttons := decoded.Landscape.Rows[0].Buttons
+	if got, want := buttons[0].Action.Keys, []string{"w", "a"}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("button keys = %v, want %v", got, want)
+	}
+	if got, want := buttons[1].Action.Steps[0].Keys, []string{"Shift", "b"}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("step keys = %v, want %v", got, want)
 	}
 }
 

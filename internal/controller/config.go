@@ -50,6 +50,7 @@ type Button struct {
 type Action struct {
 	Type      string   `yaml:"type" json:"type"` // key | sequence | type | click | move | goto
 	Key       string   `yaml:"key" json:"key"`
+	Keys      []string `yaml:"keys" json:"keys"`
 	Modifiers []string `yaml:"modifiers" json:"modifiers"`
 	Text      string   `yaml:"text" json:"text"`
 	Button    string   `yaml:"button" json:"button"`
@@ -65,6 +66,7 @@ type Action struct {
 type Step struct {
 	Type      string   `yaml:"type" json:"type"` // press | release | type | click | move | goto
 	Key       string   `yaml:"key" json:"key"`
+	Keys      []string `yaml:"keys" json:"keys"`
 	Modifiers []string `yaml:"modifiers" json:"modifiers"`
 	Text      string   `yaml:"text" json:"text"`
 	Button    string   `yaml:"button" json:"button"`

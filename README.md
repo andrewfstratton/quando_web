@@ -1,5 +1,29 @@
 # Quando Web
 
+## Key actions
+
+Use `keys` to hold several keys with one button:
+
+```yaml
+action:
+  type: key
+  keys: [w, a]
+```
+
+Modifiers are keys too, for example `keys: [Shift, b]`. An uppercase letter
+such as `B` is treated as `Shift` and `b`, so both forms share the same
+physical key counts. On Windows, shifted characters are similarly resolved
+using the host keyboard layout; alternatively, specify the unshifted key and
+`Shift` explicitly. On other platforms, specify shifted symbols explicitly.
+
+The existing `key` and `modifiers` fields remain supported. Sequence `press`
+and `release` steps also accept `keys`; release the same set that was pressed
+(order and duplicate entries do not matter). Keys shared by buttons or devices
+remain held until their last matching action is released or disconnected.
+WebSocket clients can send `{"action":"press","keys":["w","a"]}` and
+`{"action":"release","keys":["w","a"]}`; sequence steps use the same
+`keys` field with `type: press` or `type: release`.
+
 ## Remote access from Android
 
 Open the server's client page in Chrome using its LAN address, for example
