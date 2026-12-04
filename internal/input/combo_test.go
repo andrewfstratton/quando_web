@@ -67,6 +67,35 @@ func TestComboTrackerCountsRepeatedHolds(t *testing.T) {
 	}
 }
 
+func TestComboTrackerKeepsToggledModifierHeldAcrossOtherKeys(t *testing.T) {
+	simulator := &recordingSimulator{}
+	tracker := NewComboTracker(simulator)
+
+	if err := tracker.Press("device", "Shift", nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := tracker.Press("device", "B", []string{"Shift"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := tracker.Release("device", "B", []string{"Shift"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := tracker.Press("device", "A", []string{"Shift"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := tracker.Release("device", "A", []string{"Shift"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := tracker.Release("device", "Shift", nil); err != nil {
+		t.Fatal(err)
+	}
+
+	want := []string{"down:Shift", "down:B", "up:B", "down:A", "up:A", "up:Shift"}
+	if !reflect.DeepEqual(simulator.events, want) {
+		t.Fatalf("events = %v, want %v", simulator.events, want)
+	}
+}
+
 func TestComboTrackerCleanupPreservesOtherDevicesModifier(t *testing.T) {
 	simulator := &recordingSimulator{}
 	tracker := NewComboTracker(simulator)

@@ -10,8 +10,17 @@ import (
 	"time"
 
 	"github.com/getlantern/systray"
+	"quando_web/internal/hotspot"
 	"quando_web/internal/logger"
 )
+
+type hotspotResult struct {
+	startedByApp bool
+	already      bool
+	active       bool
+	stopped      bool
+	err          error
+}
 
 // Hub is a minimal interface for reading the connected device count.
 type Hub interface {
@@ -33,8 +42,17 @@ func onReady(port string, hub Hub, onQuit func()) func() {
 		mOpenWeb := systray.AddMenuItem("Open Web Page", fmt.Sprintf("Launch http://localhost:%s/", port))
 		mOpenClient := systray.AddMenuItem("Open Client Page", fmt.Sprintf("Launch http://localhost:%s/client", port))
 		systray.AddSeparator()
+		mStartHotspot := systray.AddMenuItem("Start Quando Hotspot", "Start Windows Mobile Hotspot using the Quando network name")
+		mStopHotspot := systray.AddMenuItem("Stop Quando Hotspot", "Stop the hotspot if Quando started it")
+		mStopHotspot.Disable()
+		mHotspotStatus := systray.AddMenuItem("Hotspot: off", "Hotspot status")
+		mHotspotStatus.Disable()
+		systray.AddSeparator()
 		mQuit := systray.AddMenuItem("Quit", "Stop quando_web")
 
+		hotspotResults := make(chan hotspotResult, 1)
+		hotspotBusy := false
+		hotspotOwned := false
 		var mStatus *systray.MenuItem
 		updateStatus := func() {
 			if mStatus == nil {
@@ -61,6 +79,70 @@ func onReady(port string, hub Hub, onQuit func()) func() {
 				openWeb(port)
 			case <-mOpenClient.ClickedCh:
 				openClientPage(port)
+			case <-mStartHotspot.ClickedCh:
+				if hotspotBusy {
+					continue
+				}
+				hotspotBusy = true
+				mStartHotspot.Disable()
+				mStopHotspot.Disable()
+				mHotspotStatus.SetTitle("Hotspot: starting...")
+				go func() {
+					result, err := hotspot.StartQuando()
+					hotspotResults <- hotspotResult{
+						startedByApp: result.StartedByApp,
+						already:      result.AlreadyRunning,
+						active:       result.StartedByApp || result.AlreadyRunning,
+						err:          err,
+					}
+				}()
+			case <-mStopHotspot.ClickedCh:
+				if hotspotBusy {
+					continue
+				}
+				hotspotBusy = true
+				mStartHotspot.Disable()
+				mStopHotspot.Disable()
+				mHotspotStatus.SetTitle("Hotspot: stopping...")
+				go func() {
+					stopped, err := hotspot.StopQuando()
+					hotspotResults <- hotspotResult{stopped: stopped, err: err}
+				}()
+			case result := <-hotspotResults:
+				hotspotBusy = false
+				if result.err != nil {
+					logger.Error("hotspot operation failed: " + result.err.Error())
+					if result.active {
+						hotspotOwned = result.startedByApp
+						mHotspotStatus.SetTitle("Hotspot: firewall setup failed (see log)")
+					} else {
+						mHotspotStatus.SetTitle("Hotspot: error (see log)")
+					}
+					mStartHotspot.Enable()
+					if hotspotOwned {
+						mStopHotspot.Enable()
+					}
+					continue
+				}
+				if result.active {
+					hotspotOwned = result.startedByApp
+					mStartHotspot.Enable()
+					if result.already {
+						mHotspotStatus.SetTitle("Hotspot: Quando already on")
+					} else {
+						mHotspotStatus.SetTitle("Hotspot: Quando")
+					}
+					if hotspotOwned {
+						mStopHotspot.Enable()
+					}
+				} else if result.stopped {
+					hotspotOwned = false
+					mHotspotStatus.SetTitle("Hotspot: off")
+					mStartHotspot.Enable()
+				} else {
+					mHotspotStatus.SetTitle("Hotspot: left running")
+					mStartHotspot.Enable()
+				}
 			case <-mQuit.ClickedCh:
 				systray.Quit()
 				if onQuit != nil {
@@ -72,6 +154,9 @@ func onReady(port string, hub Hub, onQuit func()) func() {
 }
 
 func onExit() {
+	if _, err := hotspot.StopQuando(); err != nil {
+		logger.Error("stop hotspot on exit failed: " + err.Error())
+	}
 	logger.Info("tray icon exited")
 }
 

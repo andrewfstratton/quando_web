@@ -4,9 +4,12 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"runtime"
+	"strings"
 )
 
-// LANAddresses returns local IPv4 addresses, preferring the default-route address.
+// LANAddresses returns local IPv4 addresses, preferring the Windows hotspot address
+// or, when no hotspot is active, the default-route address.
 func LANAddresses() ([]string, error) {
 	addresses, err := net.InterfaceAddrs()
 	if err != nil {
@@ -27,17 +30,55 @@ func LANAddresses() ([]string, error) {
 	if len(ips) == 0 {
 		return nil, fmt.Errorf("no LAN IPv4 address found")
 	}
-	if preferred := defaultRouteIPv4(); preferred != "" {
-		prioritized := make([]string, 0, len(ips))
-		prioritized = append(prioritized, preferred)
-		for _, ip := range ips {
-			if ip != preferred {
-				prioritized = append(prioritized, ip)
-			}
-		}
-		ips = prioritized
+	preferred := hotspotIPv4()
+	if preferred == "" {
+		preferred = defaultRouteIPv4()
+	}
+	if preferred != "" {
+		ips = prioritizeAddress(ips, preferred)
 	}
 	return ips, nil
+}
+
+func hotspotIPv4() string {
+	if runtime.GOOS != "windows" {
+		return ""
+	}
+
+	interfaces, err := net.Interfaces()
+	if err != nil {
+		return ""
+	}
+	for _, networkInterface := range interfaces {
+		if networkInterface.Flags&net.FlagUp == 0 ||
+			!strings.HasPrefix(strings.ToLower(networkInterface.Name), "local area connection*") {
+			continue
+		}
+
+		addresses, err := networkInterface.Addrs()
+		if err != nil {
+			continue
+		}
+		for _, address := range addresses {
+			ipNet, ok := address.(*net.IPNet)
+			if !ok || ipNet.IP.To4() == nil || ipNet.IP.IsLoopback() {
+				continue
+			}
+			return ipNet.IP.String()
+		}
+	}
+	return ""
+}
+
+func prioritizeAddress(addresses []string, preferred string) []string {
+	prioritized := make([]string, 0, len(addresses))
+	prioritized = append(prioritized, preferred)
+	for _, address := range addresses {
+		if address != preferred {
+			prioritized = append(prioritized, address)
+		}
+	}
+	return prioritized
 }
 
 func defaultRouteIPv4() string {

@@ -97,13 +97,64 @@ const GRID = (function () {
     );
   }
 
+  function modifierName(key) {
+    switch (key.trim().toLowerCase()) {
+      case "ctrl":
+      case "control":
+        return "Ctrl";
+      case "alt":
+        return "Alt";
+      case "shift":
+        return "Shift";
+      case "win":
+      case "meta":
+      case "cmd":
+        return "Win";
+      default:
+        return null;
+    }
+  }
+
+  function getActionConfig(el) {
+    const config = JSON.parse(el.dataset.config);
+    if (config.type !== "key" || el.dataset.toggle === "true") {
+      return config;
+    }
+
+    const modifiers = new Map();
+    for (const modifier of config.modifiers || []) {
+      const normalized = modifierName(modifier);
+      modifiers.set((normalized || modifier).toLowerCase(), normalized || modifier);
+    }
+
+    const addActiveModifier = (button) => {
+      const buttonConfig = JSON.parse(button.dataset.config);
+      const modifier = buttonConfig.type === "key" ? modifierName(buttonConfig.key) : null;
+      if (modifier) modifiers.set(modifier.toLowerCase(), modifier);
+    };
+
+    toggleStates.forEach((isOn, button) => {
+      if (isOn && button.isConnected) addActiveModifier(button);
+    });
+    activePointers.forEach((state) => {
+      if (state.el.isConnected && state.el.dataset.toggle !== "true") {
+        addActiveModifier(state.el);
+      }
+    });
+
+    if (modifiers.size > 0) {
+      config.modifiers = Array.from(modifiers.values());
+    }
+    return config;
+  }
+
   // ── Button event handlers ──────────────────────────────────
 
   function handleButtonPress(el) {
     const state = {
       el,
       actionType: el.dataset.actionType,
-      pendingAction: JSON.parse(el.dataset.config),
+      pendingAction: getActionConfig(el),
       glowTimer: null,
     };
 
