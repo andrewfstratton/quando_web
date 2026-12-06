@@ -163,6 +163,21 @@ body {
   overflow: hidden;
 }
 
+.btn.needs-dark-text,
+.btn.needs-dark-text-active:active,
+.btn.needs-dark-text-active.pressed,
+.btn.needs-dark-text-active.toggle-on {
+  color: #000;
+  text-shadow: none;
+}
+
+.btn.contrast-unknown {
+  text-shadow:
+    -1px -1px 0 #000, 0 -1px 0 #000, 1px -1px 0 #000,
+    -1px 0 0 #000, 1px 0 0 #000,
+    -1px 1px 0 #000, 0 1px 0 #000, 1px 1px 0 #000;
+}
+
 .btn:active,
 .btn.pressed {
   filter: brightness(1.2);

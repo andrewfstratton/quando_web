@@ -28,6 +28,34 @@ const GRID = (function () {
 
   // ── Rendering ──────────────────────────────────────────────
 
+  function needsDarkText(context, el, brightened) {
+    const backgrounds = [];
+    for (let node = el; node; node = node.parentElement) {
+      backgrounds.push(getComputedStyle(node).backgroundColor);
+    }
+    if (brightened) {
+      context.clearRect(0, 0, 1, 1);
+      context.fillStyle = backgrounds[0];
+      context.fillRect(0, 0, 1, 1);
+      const foreground = context.getImageData(0, 0, 1, 1).data;
+      const brighter = (value) => Math.min(255, value * 1.2);
+      backgrounds[0] = `rgba(${brighter(foreground[0])}, ${brighter(foreground[1])}, ${brighter(foreground[2])}, ${foreground[3] / 255})`;
+    }
+    context.fillStyle = "#fff";
+    context.fillRect(0, 0, 1, 1);
+    for (let i = backgrounds.length - 1; i >= 0; i--) {
+      context.fillStyle = backgrounds[i];
+      context.fillRect(0, 0, 1, 1);
+    }
+    const pixels = context.getImageData(0, 0, 1, 1).data;
+    const linear = (value) => {
+      const channel = value / 255;
+      return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+    };
+    const luminance = 0.2126 * linear(pixels[0]) + 0.7152 * linear(pixels[1]) + 0.0722 * linear(pixels[2]);
+    return luminance >= 0.60;
+  }
+
   function renderGrid(rows, container, orientation) {
     if (!container) return;
 
@@ -62,6 +90,19 @@ const GRID = (function () {
     });
 
     container.appendChild(grid);
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 1;
+    const context = canvas.getContext("2d", { willReadFrequently: true });
+    const buttons = grid.querySelectorAll(".btn");
+    if (!context) {
+      buttons.forEach((button) => button.classList.add("contrast-unknown"));
+      showError("Could not check button contrast; showing outlined text.");
+      return;
+    }
+    buttons.forEach((button) => {
+      button.classList.toggle("needs-dark-text", needsDarkText(context, button, false));
+      button.classList.toggle("needs-dark-text-active", needsDarkText(context, button, true));
+    });
   }
 
   function renderLayouts(config) {
