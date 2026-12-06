@@ -122,15 +122,10 @@ const GRID = (function () {
     }
 
     const modifiers = new Map();
-    for (const modifier of config.modifiers || []) {
-      const normalized = modifierName(modifier);
-      modifiers.set((normalized || modifier).toLowerCase(), normalized || modifier);
-    }
-
     const addActiveModifier = (button) => {
       const buttonConfig = JSON.parse(button.dataset.config);
       if (buttonConfig.type !== "key") return;
-      const keys = buttonConfig.keys || (buttonConfig.key ? [buttonConfig.key] : []);
+      const keys = buttonConfig.keys || [];
       for (const key of keys) {
         const modifier = modifierName(key);
         if (modifier) modifiers.set(modifier.toLowerCase(), modifier);
@@ -147,7 +142,7 @@ const GRID = (function () {
     });
 
     if (modifiers.size > 0) {
-      config.modifiers = Array.from(modifiers.values());
+      config.keys = [...(config.keys || []), ...modifiers.values()];
     }
     return config;
   }
@@ -238,14 +233,8 @@ const GRID = (function () {
     const msg = { action: type };
 
     if (type === "key" || type === "press" || type === "release") {
-      if (config.key) {
-        msg.key = config.key;
-      }
       if (config.keys != null) {
         msg.keys = config.keys;
-      }
-      if (config.modifiers && config.modifiers.length) {
-        msg.modifiers = config.modifiers;
       }
     } else if (type === "type") {
       msg.text = config.text;

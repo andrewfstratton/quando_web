@@ -34,24 +34,24 @@ landscape:  # Default layout for landscape mode
           color: "#f39c12"
           action:
             type: key
-            key: a
+            keys: a
         - label: "Shift Lock"
           color: "#9b59b6"
           toggle: true
           action:
             type: key
-            key: Shift
+            keys: Shift
         - label: "Shift"
           color: "#9b59b6"
           action:
             type: key
-            key: Shift
+            keys: Shift
     - buttons:
         - label: "Space"
           color: "#1abc9c"
           action:
             type: key
-            key: Space
+            keys: Space
 
 portrait:  # Used by auto orientation
   rows:

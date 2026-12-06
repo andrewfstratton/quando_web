@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -124,12 +125,68 @@ func TestLoadRejectsInvalidKeys(t *testing.T) {
 	}
 }
 
+func TestLoadRejectsRemovedKeyFields(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		action string
+		field  string
+	}{
+		{"action key", "{type: key, key: a}", "key"},
+		{"action modifiers", "{type: key, keys: a, modifiers: [Shift]}", "modifiers"},
+		{"sequence key", "{type: sequence, steps: [{type: press, key: a}]}", "key"},
+		{"sequence modifiers", "{type: sequence, steps: [{type: release, keys: a, modifiers: [Shift]}]}", "modifiers"},
+		{"merged key", "{<<: {key: a}, type: key, keys: a}", "key"},
+		{"merged modifiers alias", "{<<: *old, type: key, keys: a}", "modifiers"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "config.yaml")
+			data := "defaults: &old {modifiers: [Shift]}\nlandscape:\n  rows:\n    - buttons:\n        - action: " + tc.action + "\n"
+			if err := os.WriteFile(path, []byte(data), 0600); err != nil {
+				t.Fatal(err)
+			}
+			_, err := Load(path)
+			if err == nil || !strings.Contains(err.Error(), `field "`+tc.field+`" is no longer supported; use keys`) {
+				t.Fatalf("error = %v, want actionable %s error", err, tc.field)
+			}
+		})
+	}
+}
+
+func TestLoadAllowsUnrelatedActionFields(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.yaml")
+	data := "landscape:\n  rows:\n    - buttons:\n        - action: {type: key, keys: a, extra: true}\n"
+	if err := os.WriteFile(path, []byte(data), 0600); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := cfg.Validate(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestValidateRequiresKeysForPressAndRelease(t *testing.T) {
+	for _, action := range []Action{
+		{Type: "key"},
+		{Type: "key", Keys: KeyList{" "}},
+		{Type: "sequence", Steps: []Step{{Type: "press"}}},
+		{Type: "sequence", Steps: []Step{{Type: "release", Keys: KeyList{""}}}},
+	} {
+		cfg := &Config{Landscape: Layout{Rows: []Row{{Buttons: []Button{{Action: action}}}}}}
+		if err := cfg.Validate(); err == nil {
+			t.Fatalf("expected invalid keys for %+v", action)
+		}
+	}
+}
+
 func TestConfigJSONUsesLowercaseKeys(t *testing.T) {
 	cfg := &Config{
 		Orientation: "landscape",
 		Landscape: Layout{Rows: []Row{{Buttons: []Button{{
 			Label:  "A",
-			Action: Action{Type: "key", Key: "A"},
+			Action: Action{Type: "key", Keys: KeyList{"A"}},
 		}}}}},
 	}
 
@@ -145,8 +202,8 @@ func TestConfigJSONUsesLowercaseKeys(t *testing.T) {
 				Buttons []struct {
 					Label  string `json:"label"`
 					Action struct {
-						Type string `json:"type"`
-						Key  string `json:"key"`
+						Type string   `json:"type"`
+						Keys []string `json:"keys"`
 					} `json:"action"`
 				} `json:"buttons"`
 			} `json:"rows"`
@@ -162,7 +219,7 @@ func TestConfigJSONUsesLowercaseKeys(t *testing.T) {
 		t.Fatalf("expected one landscape row with one button, got %s", data)
 	}
 	button := got.Landscape.Rows[0].Buttons[0]
-	if button.Label != "A" || button.Action.Type != "key" || button.Action.Key != "A" {
+	if button.Label != "A" || button.Action.Type != "key" || !reflect.DeepEqual(button.Action.Keys, []string{"A"}) {
 		t.Fatalf("unexpected serialized button: %+v", button)
 	}
 }
@@ -207,7 +264,7 @@ landscape:
           toggle: true
           action:
             type: key
-            key: CapsLock
+            keys: CapsLock
 `), 0600); err != nil {
 		t.Fatal(err)
 	}

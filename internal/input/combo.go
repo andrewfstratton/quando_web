@@ -100,47 +100,6 @@ func normalizeKeys(keys []string) ([]string, []string, error) {
 	return ids, labels, nil
 }
 
-func legacyKeys(key string, modifiers []string) ([]string, error) {
-	keys := make([]string, 0, len(modifiers)+1)
-	for _, modifier := range modifiers {
-		id, _, err := normalizeKey(modifier)
-		if err != nil {
-			return nil, fmt.Errorf("invalid modifier: %w", err)
-		}
-		if !isModifier(id) {
-			return nil, fmt.Errorf("unsupported modifier %q", modifier)
-		}
-		keys = append(keys, modifier)
-	}
-	return append(keys, key), nil
-}
-
-func actionKeys(key string, keys, modifiers []string) ([]string, error) {
-	if keys == nil {
-		return legacyKeys(key, modifiers)
-	}
-	if key != "" {
-		return nil, fmt.Errorf("specify either key or keys, not both")
-	}
-	if len(keys) == 0 {
-		return nil, fmt.Errorf("at least one key is required")
-	}
-	combined, err := legacyKeys("", modifiers)
-	if err != nil {
-		return nil, err
-	}
-	return append(combined[:len(combined)-1], keys...), nil
-}
-
-// Press holds a legacy key and its modifiers on behalf of a device.
-func (t *ComboTracker) Press(deviceID, key string, modifiers []string) error {
-	keys, err := legacyKeys(key, modifiers)
-	if err != nil {
-		return err
-	}
-	return t.PressKeys(deviceID, keys)
-}
-
 // PressKeys holds a set of keys on behalf of a device.
 func (t *ComboTracker) PressKeys(deviceID string, keys []string) error {
 	if strings.TrimSpace(deviceID) == "" {
@@ -201,15 +160,6 @@ func (t *ComboTracker) rollbackPress(acquired []string) error {
 	return result
 }
 
-// Release drops one matching legacy key combination.
-func (t *ComboTracker) Release(deviceID, key string, modifiers []string) error {
-	keys, err := legacyKeys(key, modifiers)
-	if err != nil {
-		return err
-	}
-	return t.ReleaseKeys(deviceID, keys)
-}
-
 // ReleaseKeys drops one matching held set of keys.
 func (t *ComboTracker) ReleaseKeys(deviceID string, keys []string) error {
 	ids, _, err := normalizeKeys(keys)
@@ -262,16 +212,6 @@ func (t *ComboTracker) CleanupDevice(deviceID string) error {
 	return result
 }
 
-// PressCombo holds a key combination for a device using the default tracker.
-func PressCombo(deviceID, key string, modifiers []string) error {
-	return defaultComboTracker.Press(deviceID, key, modifiers)
-}
-
-// ReleaseCombo releases a key combination for a device using the default tracker.
-func ReleaseCombo(deviceID, key string, modifiers []string) error {
-	return defaultComboTracker.Release(deviceID, key, modifiers)
-}
-
 // PressKeys holds a set of keys for a device using the default tracker.
 func PressKeys(deviceID string, keys []string) error {
 	return defaultComboTracker.PressKeys(deviceID, keys)
@@ -280,23 +220,6 @@ func PressKeys(deviceID string, keys []string) error {
 // ReleaseKeys releases a set of keys for a device using the default tracker.
 func ReleaseKeys(deviceID string, keys []string) error {
 	return defaultComboTracker.ReleaseKeys(deviceID, keys)
-}
-
-// PressAction and ReleaseAction accept both the current and legacy wire formats.
-func PressAction(deviceID, key string, keys, modifiers []string) error {
-	combined, err := actionKeys(key, keys, modifiers)
-	if err != nil {
-		return err
-	}
-	return defaultComboTracker.PressKeys(deviceID, combined)
-}
-
-func ReleaseAction(deviceID, key string, keys, modifiers []string) error {
-	combined, err := actionKeys(key, keys, modifiers)
-	if err != nil {
-		return err
-	}
-	return defaultComboTracker.ReleaseKeys(deviceID, combined)
 }
 
 type robotgoSimulator struct{}

@@ -5,7 +5,7 @@
 //   ws.onopen = () => { console.log("connected"); };
 //   ws.onerror = (err) => { console.error(err); };
 //   ws.onclose = () => { console.log("disconnected"); };
-//   ws.send({ action: "press", key: "A" });
+//   ws.send({ action: "press", keys: ["A"] });
 //   ws.connect();
 
 class WSClient {

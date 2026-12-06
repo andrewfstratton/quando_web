@@ -36,8 +36,9 @@ physical key counts. On Windows, shifted characters are similarly resolved
 using the host keyboard layout; alternatively, specify the unshifted key and
 `Shift` explicitly. On other platforms, specify shifted symbols explicitly.
 
-The existing `key` and `modifiers` fields remain supported. Sequence `press`
-and `release` steps also accept `keys`; release the same set that was pressed
+The old `key` and `modifiers` fields are no longer supported: replace them with
+`keys`, including any modifier keys in the list. Sequence `press` and `release`
+steps also use `keys`; release the same set that was pressed
 (order and duplicate entries do not matter). Keys shared by buttons or devices
 remain held until their last matching action is released or disconnected.
 WebSocket clients can send `{"action":"press","keys":["w","a"]}` and

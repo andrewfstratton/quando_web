@@ -7,6 +7,7 @@ package controller
 import (
 	"fmt"
 	"os"
+	"strings"
 
 	"gopkg.in/yaml.v3"
 )
@@ -72,32 +73,79 @@ func (keys *KeyList) UnmarshalYAML(node *yaml.Node) error {
 //	move      - tap-to-fire: send a single "move" message
 //	goto      - tap-to-fire: send a single "goto" message
 type Action struct {
-	Type      string   `yaml:"type" json:"type"` // key | sequence | type | click | move | goto
-	Key       string   `yaml:"key" json:"key"`
-	Keys      KeyList  `yaml:"keys" json:"keys"`
-	Modifiers []string `yaml:"modifiers" json:"modifiers"`
-	Text      string   `yaml:"text" json:"text"`
-	Button    string   `yaml:"button" json:"button"`
-	DX        int      `yaml:"dx" json:"dx"`
-	DY        int      `yaml:"dy" json:"dy"`
-	X         int      `yaml:"x" json:"x"`
-	Y         int      `yaml:"y" json:"y"`
-	Steps     []Step   `yaml:"steps" json:"steps"`
+	Type   string  `yaml:"type" json:"type"` // key | sequence | type | click | move | goto
+	Keys   KeyList `yaml:"keys" json:"keys"`
+	Text   string  `yaml:"text" json:"text"`
+	Button string  `yaml:"button" json:"button"`
+	DX     int     `yaml:"dx" json:"dx"`
+	DY     int     `yaml:"dy" json:"dy"`
+	X      int     `yaml:"x" json:"x"`
+	Y      int     `yaml:"y" json:"y"`
+	Steps  []Step  `yaml:"steps" json:"steps"`
+}
+
+func (a *Action) UnmarshalYAML(node *yaml.Node) error {
+	if err := rejectRemovedKeyFields(node); err != nil {
+		return err
+	}
+	type action Action
+	return node.Decode((*action)(a))
 }
 
 // Step is one sub-action inside a sequence. Its type matches the WS action names
 // (press, release, type, click, move, goto) so the server can dispatch it directly.
 type Step struct {
-	Type      string   `yaml:"type" json:"type"` // press | release | type | click | move | goto
-	Key       string   `yaml:"key" json:"key"`
-	Keys      KeyList  `yaml:"keys" json:"keys"`
-	Modifiers []string `yaml:"modifiers" json:"modifiers"`
-	Text      string   `yaml:"text" json:"text"`
-	Button    string   `yaml:"button" json:"button"`
-	DX        int      `yaml:"dx" json:"dx"`
-	DY        int      `yaml:"dy" json:"dy"`
-	X         int      `yaml:"x" json:"x"`
-	Y         int      `yaml:"y" json:"y"`
+	Type   string  `yaml:"type" json:"type"` // press | release | type | click | move | goto
+	Keys   KeyList `yaml:"keys" json:"keys"`
+	Text   string  `yaml:"text" json:"text"`
+	Button string  `yaml:"button" json:"button"`
+	DX     int     `yaml:"dx" json:"dx"`
+	DY     int     `yaml:"dy" json:"dy"`
+	X      int     `yaml:"x" json:"x"`
+	Y      int     `yaml:"y" json:"y"`
+}
+
+func (s *Step) UnmarshalYAML(node *yaml.Node) error {
+	if err := rejectRemovedKeyFields(node); err != nil {
+		return err
+	}
+	type step Step
+	return node.Decode((*step)(s))
+}
+
+func rejectRemovedKeyFields(node *yaml.Node) error {
+	seen := make(map[*yaml.Node]bool)
+	var check func(*yaml.Node) error
+	check = func(node *yaml.Node) error {
+		if node == nil || seen[node] {
+			return nil
+		}
+		seen[node] = true
+		switch node.Kind {
+		case yaml.AliasNode:
+			return check(node.Alias)
+		case yaml.SequenceNode:
+			for _, child := range node.Content {
+				if err := check(child); err != nil {
+					return err
+				}
+			}
+		case yaml.MappingNode:
+			for i := 0; i < len(node.Content); i += 2 {
+				name := node.Content[i]
+				if name.Value == "key" || name.Value == "modifiers" {
+					return fmt.Errorf("field %q is no longer supported; use keys", name.Value)
+				}
+				if name.Tag == "!!merge" {
+					if err := check(node.Content[i+1]); err != nil {
+						return err
+					}
+				}
+			}
+		}
+		return nil
+	}
+	return check(node)
 }
 
 // Load reads and parses the YAML file at path. A missing or malformed file is
@@ -158,6 +206,20 @@ func (c *Config) Validate() error {
 			if b.Toggle && b.Action.Type == "" {
 				return fmt.Errorf("%s button %d (%q): toggle buttons must specify an action type", context, i+1, b.Label)
 			}
+			if b.Action.Type == "key" {
+				if err := validateKeys(b.Action.Keys); err != nil {
+					return fmt.Errorf("%s button %d (%q): %w", context, i+1, b.Label, err)
+				}
+			}
+			if b.Action.Type == "sequence" {
+				for j, step := range b.Action.Steps {
+					if step.Type == "press" || step.Type == "release" {
+						if err := validateKeys(step.Keys); err != nil {
+							return fmt.Errorf("%s button %d (%q) step %d: %w", context, i+1, b.Label, j+1, err)
+						}
+					}
+				}
+			}
 		}
 		return nil
 	}
@@ -174,14 +236,26 @@ func (c *Config) Validate() error {
 	return nil
 }
 
+func validateKeys(keys KeyList) error {
+	if len(keys) == 0 {
+		return fmt.Errorf("at least one key is required")
+	}
+	for _, key := range keys {
+		if strings.TrimSpace(key) == "" {
+			return fmt.Errorf("key must not be empty")
+		}
+	}
+	return nil
+}
+
 // Default returns a minimal built-in grid used when config.yaml cannot be
 // loaded (per the spec's error-handling policy).
 func Default() *Config {
 	return &Config{
 		Orientation: "landscape",
 		Landscape: Layout{Rows: []Row{{Buttons: []Button{
-			{Label: "A", Color: "#3498db", Action: Action{Type: "key", Key: "A"}},
-			{Label: "B", Color: "#e74c3c", Action: Action{Type: "key", Key: "B"}},
+			{Label: "A", Color: "#3498db", Action: Action{Type: "key", Keys: KeyList{"A"}}},
+			{Label: "B", Color: "#e74c3c", Action: Action{Type: "key", Keys: KeyList{"B"}}},
 		}}}},
 	}
 }

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"strings"
 	"sync"
 	"sync/atomic"
 
@@ -17,31 +18,56 @@ import (
 
 // Message is a JSON action received from a browser client.
 type Message struct {
-	Action    string   `json:"action"`
-	Key       string   `json:"key"`
-	Keys      []string `json:"keys"`
-	Modifiers []string `json:"modifiers"`
-	Text      string   `json:"text"`
-	Button    string   `json:"button"`
-	DX        int      `json:"dx"`
-	DY        int      `json:"dy"`
-	X         int      `json:"x"`
-	Y         int      `json:"y"`
-	Steps     []Step   `json:"steps"`
+	Action string   `json:"action"`
+	Keys   []string `json:"keys"`
+	Text   string   `json:"text"`
+	Button string   `json:"button"`
+	DX     int      `json:"dx"`
+	DY     int      `json:"dy"`
+	X      int      `json:"x"`
+	Y      int      `json:"y"`
+	Steps  []Step   `json:"steps"`
+}
+
+func (m *Message) UnmarshalJSON(data []byte) error {
+	if err := rejectRemovedKeyFields(data); err != nil {
+		return err
+	}
+	type message Message
+	return json.Unmarshal(data, (*message)(m))
 }
 
 // Step is one sub-action in a sequence message.
 type Step struct {
-	Type      string   `json:"type"`
-	Key       string   `json:"key"`
-	Keys      []string `json:"keys"`
-	Modifiers []string `json:"modifiers"`
-	Text      string   `json:"text"`
-	Button    string   `json:"button"`
-	DX        int      `json:"dx"`
-	DY        int      `json:"dy"`
-	X         int      `json:"x"`
-	Y         int      `json:"y"`
+	Type   string   `json:"type"`
+	Keys   []string `json:"keys"`
+	Text   string   `json:"text"`
+	Button string   `json:"button"`
+	DX     int      `json:"dx"`
+	DY     int      `json:"dy"`
+	X      int      `json:"x"`
+	Y      int      `json:"y"`
+}
+
+func (s *Step) UnmarshalJSON(data []byte) error {
+	if err := rejectRemovedKeyFields(data); err != nil {
+		return err
+	}
+	type step Step
+	return json.Unmarshal(data, (*step)(s))
+}
+
+func rejectRemovedKeyFields(data []byte) error {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	for name := range fields {
+		if strings.EqualFold(name, "key") || strings.EqualFold(name, "modifiers") {
+			return fmt.Errorf("field %q is no longer supported; use keys", name)
+		}
+	}
+	return nil
 }
 
 // Hub tracks connected WebSocket devices.
@@ -107,7 +133,7 @@ func (h *Hub) ServeWS(w http.ResponseWriter, r *http.Request) {
 
 		var message Message
 		if err := json.Unmarshal(payload, &message); err != nil {
-			h.WriteError(conn, "invalid JSON message")
+			h.WriteError(conn, "invalid JSON message: "+err.Error())
 			continue
 		}
 		if h.dispatch != nil {
@@ -166,15 +192,13 @@ func (h *Hub) Dispatch(conn *websocket.Conn, message Message) {
 	deviceID := fmt.Sprintf("%p", conn)
 	var err error
 
-	// if message.Action == "press" || message.Action == "release" {
-	logger.Info(fmt.Sprintf("received key action=%s key=%q keys=%v modifiers=%v", message.Action, message.Key, message.Keys, message.Modifiers))
-	// }
+	logger.Info(fmt.Sprintf("received key action=%s keys=%v", message.Action, message.Keys))
 
 	switch message.Action {
 	case "press":
-		err = input.PressAction(deviceID, message.Key, message.Keys, message.Modifiers)
+		err = input.PressKeys(deviceID, message.Keys)
 	case "release":
-		err = input.ReleaseAction(deviceID, message.Key, message.Keys, message.Modifiers)
+		err = input.ReleaseKeys(deviceID, message.Keys)
 	case "type":
 		err = input.TypeString(message.Text)
 	case "click":
@@ -201,9 +225,9 @@ func (h *Hub) Dispatch(conn *websocket.Conn, message Message) {
 func (h *Hub) dispatchStep(deviceID string, step Step) error {
 	switch step.Type {
 	case "press":
-		return input.PressAction(deviceID, step.Key, step.Keys, step.Modifiers)
+		return input.PressKeys(deviceID, step.Keys)
 	case "release":
-		return input.ReleaseAction(deviceID, step.Key, step.Keys, step.Modifiers)
+		return input.ReleaseKeys(deviceID, step.Keys)
 	case "type":
 		return input.TypeString(step.Text)
 	case "click":

@@ -24,16 +24,16 @@ func TestComboTrackerSharesModifiersAcrossDevices(t *testing.T) {
 	simulator := &recordingSimulator{}
 	tracker := NewComboTracker(simulator)
 
-	if err := tracker.Press("device-1", "a", []string{"shift"}); err != nil {
+	if err := tracker.PressKeys("device-1", []string{"shift", "a"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := tracker.Press("device-2", "b", []string{"SHIFT"}); err != nil {
+	if err := tracker.PressKeys("device-2", []string{"SHIFT", "b"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := tracker.Release("device-1", "a", []string{"Shift"}); err != nil {
+	if err := tracker.ReleaseKeys("device-1", []string{"Shift", "a"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := tracker.Release("device-2", "b", []string{"shift"}); err != nil {
+	if err := tracker.ReleaseKeys("device-2", []string{"shift", "b"}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -48,17 +48,17 @@ func TestComboTrackerCountsRepeatedHolds(t *testing.T) {
 	tracker := NewComboTracker(simulator)
 
 	for i := 0; i < 2; i++ {
-		if err := tracker.Press("device", "a", []string{"ctrl"}); err != nil {
+		if err := tracker.PressKeys("device", []string{"ctrl", "a"}); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if err := tracker.Release("device", "a", []string{"control"}); err != nil {
+	if err := tracker.ReleaseKeys("device", []string{"control", "a"}); err != nil {
 		t.Fatal(err)
 	}
 	if got, want := len(simulator.events), 2; got != want {
 		t.Fatalf("events after first release = %v, want %d", simulator.events, want)
 	}
-	if err := tracker.Release("device", "a", []string{"ctrl"}); err != nil {
+	if err := tracker.ReleaseKeys("device", []string{"ctrl", "a"}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -72,22 +72,22 @@ func TestComboTrackerKeepsToggledModifierHeldAcrossOtherKeys(t *testing.T) {
 	simulator := &recordingSimulator{}
 	tracker := NewComboTracker(simulator)
 
-	if err := tracker.Press("device", "Shift", nil); err != nil {
+	if err := tracker.PressKeys("device", []string{"Shift"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := tracker.Press("device", "b", []string{"Shift"}); err != nil {
+	if err := tracker.PressKeys("device", []string{"Shift", "b"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := tracker.Release("device", "b", []string{"Shift"}); err != nil {
+	if err := tracker.ReleaseKeys("device", []string{"Shift", "b"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := tracker.Press("device", "a", []string{"Shift"}); err != nil {
+	if err := tracker.PressKeys("device", []string{"Shift", "a"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := tracker.Release("device", "a", []string{"Shift"}); err != nil {
+	if err := tracker.ReleaseKeys("device", []string{"Shift", "a"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := tracker.Release("device", "Shift", nil); err != nil {
+	if err := tracker.ReleaseKeys("device", []string{"Shift"}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -101,10 +101,10 @@ func TestComboTrackerCleanupPreservesOtherDevicesModifier(t *testing.T) {
 	simulator := &recordingSimulator{}
 	tracker := NewComboTracker(simulator)
 
-	if err := tracker.Press("device-1", "a", []string{"ctrl"}); err != nil {
+	if err := tracker.PressKeys("device-1", []string{"ctrl", "a"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := tracker.Press("device-2", "b", []string{"ctrl"}); err != nil {
+	if err := tracker.PressKeys("device-2", []string{"ctrl", "b"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := tracker.CleanupDevice("device-1"); err != nil {
@@ -116,7 +116,7 @@ func TestComboTrackerCleanupPreservesOtherDevicesModifier(t *testing.T) {
 		t.Fatalf("events after cleanup = %v, want %v", simulator.events, wantAfterCleanup)
 	}
 
-	if err := tracker.Release("device-2", "b", []string{"ctrl"}); err != nil {
+	if err := tracker.ReleaseKeys("device-2", []string{"ctrl", "b"}); err != nil {
 		t.Fatal(err)
 	}
 	want := append(wantAfterCleanup, "up:b", "up:Ctrl")
@@ -200,32 +200,5 @@ func TestComboTrackerRejectsEmptyKeySets(t *testing.T) {
 		if err := tracker.ReleaseKeys("device", keys); err == nil {
 			t.Fatalf("ReleaseKeys(%v) succeeded", keys)
 		}
-	}
-}
-
-func TestActionKeysFormats(t *testing.T) {
-	for _, tc := range []struct {
-		name      string
-		key       string
-		keys      []string
-		modifiers []string
-		want      []string
-		wantError bool
-	}{
-		{"legacy", "b", nil, []string{"Shift"}, []string{"Shift", "b"}, false},
-		{"array", "", []string{"w", "a"}, []string{"Ctrl"}, []string{"Ctrl", "w", "a"}, false},
-		{"ambiguous", "b", []string{"a"}, nil, nil, true},
-		{"empty array", "", []string{}, []string{"Shift"}, nil, true},
-		{"invalid modifier", "", []string{"a"}, []string{"w"}, nil, true},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			got, err := actionKeys(tc.key, tc.keys, tc.modifiers)
-			if (err != nil) != tc.wantError {
-				t.Fatalf("error = %v, want error %v", err, tc.wantError)
-			}
-			if !reflect.DeepEqual(got, tc.want) {
-				t.Fatalf("keys = %v, want %v", got, tc.want)
-			}
-		})
 	}
 }
