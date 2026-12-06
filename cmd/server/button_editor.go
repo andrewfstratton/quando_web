@@ -1,0 +1,312 @@
+package main
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"io"
+	"strconv"
+	"strings"
+
+	"gopkg.in/yaml.v3"
+)
+
+type buttonEdit struct {
+	Revision string        `json:"revision"`
+	Layout   string        `json:"layout"`
+	Row      *int          `json:"row"`
+	Button   *int          `json:"button"`
+	Changes  buttonChanges `json:"changes"`
+}
+
+type buttonChanges struct {
+	Label  *string        `json:"label"`
+	Color  *string        `json:"color"`
+	Toggle *bool          `json:"toggle"`
+	Action *actionChanges `json:"action"`
+}
+
+func (c *buttonChanges) UnmarshalJSON(data []byte) error {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	for name := range fields {
+		if strings.EqualFold(name, "threshold") || strings.EqualFold(name, "glow_threshold") {
+			return fmt.Errorf("button field %q is no longer supported; use the top-level glow_threshold", name)
+		}
+	}
+	type changes buttonChanges
+	return json.Unmarshal(data, (*changes)(c))
+}
+
+type actionChanges struct {
+	Type   *string   `json:"type"`
+	Keys   *[]string `json:"keys"`
+	Text   *string   `json:"text"`
+	Button *string   `json:"button"`
+	DX     *int      `json:"dx"`
+	DY     *int      `json:"dy"`
+	X      *int      `json:"x"`
+	Y      *int      `json:"y"`
+	Steps  *string   `json:"steps"`
+}
+
+func parseEditableYAML(data []byte) (*yaml.Node, error) {
+	decoder := yaml.NewDecoder(bytes.NewReader(data))
+	var doc, extra yaml.Node
+	if err := decoder.Decode(&doc); err != nil {
+		return nil, err
+	}
+	if err := decoder.Decode(&extra); err != io.EOF {
+		if err != nil {
+			return nil, err
+		}
+		return nil, fmt.Errorf("multiple YAML documents cannot be edited here; use the YAML editor")
+	}
+	return &doc, nil
+}
+
+func editableNode(node *yaml.Node) error {
+	if node == nil {
+		return fmt.Errorf("button not found in configuration")
+	}
+	if node.Kind == yaml.AliasNode || node.Anchor != "" {
+		return fmt.Errorf("YAML anchors and aliases cannot be edited here; use the YAML editor")
+	}
+	if node.Kind == yaml.MappingNode {
+		for i := 0; i < len(node.Content); i += 2 {
+			if node.Content[i].Tag == "!!merge" {
+				return fmt.Errorf("merged YAML fields cannot be edited here; use the YAML editor")
+			}
+		}
+	}
+	return nil
+}
+
+func mappingValue(node *yaml.Node, name string) (*yaml.Node, error) {
+	if err := editableNode(node); err != nil {
+		return nil, err
+	}
+	if node.Kind != yaml.MappingNode {
+		return nil, fmt.Errorf("expected a YAML mapping")
+	}
+	for i := 0; i < len(node.Content); i += 2 {
+		if node.Content[i].Value == name {
+			return node.Content[i+1], nil
+		}
+	}
+	return nil, nil
+}
+
+func selectButton(doc *yaml.Node, layout string, row, button int) (*yaml.Node, error) {
+	if layout != "portrait" && layout != "landscape" {
+		return nil, fmt.Errorf("invalid layout")
+	}
+	if row < 0 || button < 0 || len(doc.Content) == 0 {
+		return nil, fmt.Errorf("button not found in configuration")
+	}
+	current := doc.Content[0]
+	for _, field := range []string{layout, "rows"} {
+		var err error
+		current, err = mappingValue(current, field)
+		if err != nil {
+			return nil, err
+		}
+	}
+	if err := editableNode(current); err != nil {
+		return nil, err
+	}
+	if current.Kind != yaml.SequenceNode || row >= len(current.Content) {
+		return nil, fmt.Errorf("row not found in configuration")
+	}
+	current, err := mappingValue(current.Content[row], "buttons")
+	if err != nil {
+		return nil, err
+	}
+	if err := editableNode(current); err != nil {
+		return nil, err
+	}
+	if current.Kind != yaml.SequenceNode || button >= len(current.Content) {
+		return nil, fmt.Errorf("button not found in configuration")
+	}
+	current = current.Content[button]
+	if err := editableNode(current); err != nil {
+		return nil, err
+	}
+	if current.Kind != yaml.MappingNode {
+		return nil, fmt.Errorf("button must be a YAML mapping")
+	}
+	return current, nil
+}
+
+func setYAMLField(mapping *yaml.Node, name string, value *yaml.Node) error {
+	old, err := mappingValue(mapping, name)
+	if err != nil {
+		return err
+	}
+	if old == nil {
+		mapping.Content = append(mapping.Content, &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: name}, value)
+		return nil
+	}
+	if err := editableNode(old); err != nil {
+		return err
+	}
+	value.HeadComment, value.LineComment, value.FootComment = old.HeadComment, old.LineComment, old.FootComment
+	if old.Kind == value.Kind {
+		value.Style = old.Style
+	}
+	*old = *value
+	return nil
+}
+
+func setYAMLValue(mapping *yaml.Node, name string, value any) error {
+	var node yaml.Node
+	if err := node.Encode(value); err != nil {
+		return err
+	}
+	return setYAMLField(mapping, name, &node)
+}
+
+func editButtonYAML(data []byte, edit buttonEdit) ([]byte, error) {
+	if edit.Row == nil || edit.Button == nil {
+		return nil, fmt.Errorf("row and button are required")
+	}
+	changes := edit.Changes
+	if changes.Label == nil && changes.Color == nil && changes.Toggle == nil &&
+		(changes.Action == nil || (changes.Action.Type == nil && changes.Action.Keys == nil &&
+			changes.Action.Text == nil && changes.Action.Button == nil && changes.Action.DX == nil &&
+			changes.Action.DY == nil && changes.Action.X == nil && changes.Action.Y == nil && changes.Action.Steps == nil)) {
+		return nil, fmt.Errorf("no button settings specified")
+	}
+	doc, err := parseEditableYAML(data)
+	if err != nil {
+		return nil, err
+	}
+	button, err := selectButton(doc, edit.Layout, *edit.Row, *edit.Button)
+	if err != nil {
+		return nil, err
+	}
+	for _, field := range []struct {
+		name  string
+		set   bool
+		value any
+	}{
+		{"label", edit.Changes.Label != nil, edit.Changes.Label},
+		{"color", edit.Changes.Color != nil, edit.Changes.Color},
+		{"toggle", edit.Changes.Toggle != nil, edit.Changes.Toggle},
+	} {
+		if field.set {
+			if err := setYAMLValue(button, field.name, field.value); err != nil {
+				return nil, err
+			}
+		}
+	}
+	if a := edit.Changes.Action; a != nil {
+		action, err := mappingValue(button, "action")
+		if err != nil {
+			return nil, err
+		}
+		if action == nil {
+			action = &yaml.Node{Kind: yaml.MappingNode, Tag: "!!map"}
+			if err := setYAMLField(button, "action", action); err != nil {
+				return nil, err
+			}
+		}
+		for _, field := range []struct {
+			name  string
+			set   bool
+			value any
+		}{
+			{"type", a.Type != nil, a.Type},
+			{"text", a.Text != nil, a.Text},
+			{"button", a.Button != nil, a.Button},
+			{"dx", a.DX != nil, a.DX},
+			{"dy", a.DY != nil, a.DY},
+			{"x", a.X != nil, a.X},
+			{"y", a.Y != nil, a.Y},
+		} {
+			if field.set {
+				if err := setYAMLValue(action, field.name, field.value); err != nil {
+					return nil, err
+				}
+			}
+		}
+		if a.Keys != nil {
+			var value any = *a.Keys
+			if len(*a.Keys) == 1 {
+				value = (*a.Keys)[0]
+			}
+			if err := setYAMLValue(action, "keys", value); err != nil {
+				return nil, err
+			}
+		}
+		if a.Steps != nil {
+			decoder := yaml.NewDecoder(strings.NewReader(*a.Steps))
+			var steps, extra yaml.Node
+			if err := decoder.Decode(&steps); err != nil {
+				return nil, fmt.Errorf("parse sequence steps: %w", err)
+			}
+			if err := decoder.Decode(&extra); err != io.EOF {
+				if err != nil {
+					return nil, fmt.Errorf("parse sequence steps: %w", err)
+				}
+				return nil, fmt.Errorf("sequence steps must contain one YAML document")
+			}
+			if len(steps.Content) != 1 || steps.Content[0].Kind != yaml.SequenceNode {
+				return nil, fmt.Errorf("sequence steps must be a YAML list")
+			}
+			if err := setYAMLField(action, "steps", steps.Content[0]); err != nil {
+				return nil, err
+			}
+		}
+	}
+	var output bytes.Buffer
+	encoder := yaml.NewEncoder(&output)
+	encoder.SetIndent(2)
+	if err := encoder.Encode(doc); err != nil {
+		return nil, err
+	}
+	if err := encoder.Close(); err != nil {
+		return nil, err
+	}
+	return output.Bytes(), nil
+}
+
+func buttonStepsYAML(data []byte, layout, rowText, buttonText string) (string, error) {
+	row, err := strconv.Atoi(rowText)
+	if err != nil {
+		return "", fmt.Errorf("invalid row")
+	}
+	index, err := strconv.Atoi(buttonText)
+	if err != nil {
+		return "", fmt.Errorf("invalid button")
+	}
+	doc, err := parseEditableYAML(data)
+	if err != nil {
+		return "", err
+	}
+	button, err := selectButton(doc, layout, row, index)
+	if err != nil {
+		return "", err
+	}
+	action, err := mappingValue(button, "action")
+	if err != nil {
+		return "", err
+	}
+	steps, err := mappingValue(action, "steps")
+	if err != nil {
+		return "", err
+	}
+	if steps == nil {
+		return "[]\n", nil
+	}
+	if err := editableNode(steps); err != nil {
+		return "", err
+	}
+	data, err = yaml.Marshal(steps)
+	if err != nil {
+		return "", err
+	}
+	return string(data), nil
+}

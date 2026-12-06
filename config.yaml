@@ -1,13 +1,22 @@
 # quando_web configuration file
-# Grid layout and button definitions for the remote controller UI.
-#
-# Orientation modes:
-#   portrait     - always show in portrait mode, ignore rotation
-#   landscape    - always show in landscape mode (DEFAULT)
-#   auto         - choose the layout matching the device orientation
-orientation: auto
 
-landscape:  # Default layout for landscape mode
+# Grid layout and button definitions for the remote controller UI.
+
+#
+
+# Orientation modes:
+
+#   portrait     - always show in portrait mode, ignore rotation
+
+#   landscape    - always show in landscape mode (DEFAULT)
+
+#   auto         - choose the layout matching the device orientation
+
+orientation: auto
+# Long-press glow delay in milliseconds; 0 disables the glow for all buttons.
+
+glow_threshold: 0
+landscape: # Default layout for landscape mode
   rows:
     - buttons:
         - label: "Alt Tab"
@@ -48,12 +57,11 @@ landscape:  # Default layout for landscape mode
             keys: Shift
     - buttons:
         - label: "Space"
-          color: "#1abc9c"
+          color: "#2aeac3"
           action:
             type: key
             keys: Space
-
-portrait:  # Used by auto orientation
+portrait: # Used by auto orientation
   rows:
     - buttons:
         - label: "@shef"

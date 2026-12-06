@@ -80,6 +80,7 @@ func TestDashboardPageShowsAddressClientQRAndLiveLogWithoutController(t *testing
 		`const clientUrl = "http://quando-pc.local:8080/client";`,
 		`"ip":"http://192.0.2.1:8080"`,
 		`<iframe id="log-viewer" src="/log"`,
+		`href="/edit"`,
 	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("dashboard does not contain %q", want)
@@ -159,12 +160,15 @@ func TestClientPageShowsControlsAndFeedbackWithoutServerDashboard(t *testing.T) 
 		`id="error-toast"`,
 		`window.layoutConfig={"orientation":"landscape"};`,
 		`src="js/ws.js"`,
+		`id="edit-mode"`,
+		`id="button-dialog"`,
+		`Fill Colour <input name="color" type="color"`,
 	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("client page does not contain %q", want)
 		}
 	}
-	for _, unwanted := range []string{"QRCode", "qrcode", "SERVER_URL", "CLIENT_URL", `src="/log"`, "Quando Server"} {
+	for _, unwanted := range []string{"QRCode", "qrcode", "SERVER_URL", "CLIENT_URL", `src="/log"`, "Quando Server", `name="threshold"`} {
 		if strings.Contains(body, unwanted) {
 			t.Errorf("client page unexpectedly contains %q", unwanted)
 		}

@@ -14,9 +14,10 @@ import (
 
 // Config is the top-level structure parsed from config.yaml.
 type Config struct {
-	Orientation string `yaml:"orientation" json:"orientation"` // portrait | landscape | auto
-	Portrait    Layout `yaml:"portrait" json:"portrait"`
-	Landscape   Layout `yaml:"landscape" json:"landscape"`
+	Orientation   string `yaml:"orientation" json:"orientation"` // portrait | landscape | auto
+	GlowThreshold int    `yaml:"glow_threshold" json:"glow_threshold"`
+	Portrait      Layout `yaml:"portrait" json:"portrait"`
+	Landscape     Layout `yaml:"landscape" json:"landscape"`
 }
 
 // Layout holds an ordered list of rows for one orientation.
@@ -33,11 +34,21 @@ type Row struct {
 // Button describes one controller button: its label, colour and the action it
 // triggers when pressed by a device.
 type Button struct {
-	Label     string `yaml:"label" json:"label"`
-	Color     string `yaml:"color" json:"color"`
-	Action    Action `yaml:"action" json:"action"`
-	Threshold int    `yaml:"threshold" json:"threshold"` // optional long-press glow threshold in ms (client side)
-	Toggle    bool   `yaml:"toggle" json:"toggle"`       // toggle button: alternates between on/off on each press
+	Label  string `yaml:"label" json:"label"`
+	Color  string `yaml:"color" json:"color"`
+	Action Action `yaml:"action" json:"action"`
+	Toggle bool   `yaml:"toggle" json:"toggle"` // toggle button: alternates between on/off on each press
+}
+
+func (b *Button) UnmarshalYAML(node *yaml.Node) error {
+	if err := rejectRemovedFields(node, map[string]string{
+		"threshold":      "the top-level glow_threshold",
+		"glow_threshold": "the top-level glow_threshold",
+	}); err != nil {
+		return err
+	}
+	type button Button
+	return node.Decode((*button)(b))
 }
 
 // KeyList accepts either one YAML key or a sequence of keys.
@@ -85,7 +96,7 @@ type Action struct {
 }
 
 func (a *Action) UnmarshalYAML(node *yaml.Node) error {
-	if err := rejectRemovedKeyFields(node); err != nil {
+	if err := rejectRemovedFields(node, map[string]string{"key": "keys", "modifiers": "keys"}); err != nil {
 		return err
 	}
 	type action Action
@@ -106,14 +117,14 @@ type Step struct {
 }
 
 func (s *Step) UnmarshalYAML(node *yaml.Node) error {
-	if err := rejectRemovedKeyFields(node); err != nil {
+	if err := rejectRemovedFields(node, map[string]string{"key": "keys", "modifiers": "keys"}); err != nil {
 		return err
 	}
 	type step Step
 	return node.Decode((*step)(s))
 }
 
-func rejectRemovedKeyFields(node *yaml.Node) error {
+func rejectRemovedFields(node *yaml.Node, removed map[string]string) error {
 	seen := make(map[*yaml.Node]bool)
 	var check func(*yaml.Node) error
 	check = func(node *yaml.Node) error {
@@ -133,8 +144,8 @@ func rejectRemovedKeyFields(node *yaml.Node) error {
 		case yaml.MappingNode:
 			for i := 0; i < len(node.Content); i += 2 {
 				name := node.Content[i]
-				if name.Value == "key" || name.Value == "modifiers" {
-					return fmt.Errorf("field %q is no longer supported; use keys", name.Value)
+				if replacement, ok := removed[name.Value]; ok {
+					return fmt.Errorf("field %q is no longer supported; use %s", name.Value, replacement)
 				}
 				if name.Tag == "!!merge" {
 					if err := check(node.Content[i+1]); err != nil {
@@ -155,7 +166,11 @@ func Load(path string) (*Config, error) {
 	if err != nil {
 		return nil, fmt.Errorf("read config: %w", err)
 	}
+	return Parse(data)
+}
 
+// Parse parses configuration data using the same rules as Load.
+func Parse(data []byte) (*Config, error) {
 	var cfg Config
 	if err := yaml.Unmarshal(data, &cfg); err != nil {
 		return nil, fmt.Errorf("parse config: %w", err)
@@ -200,6 +215,9 @@ func (c *Config) AllLayouts() map[string][]Row {
 // Validate checks the config for logical errors. It returns the first error
 // found or nil if the config is valid.
 func (c *Config) Validate() error {
+	if c.GlowThreshold < 0 || c.GlowThreshold > 1<<31-1 {
+		return fmt.Errorf("glow_threshold must be between 0 and 2147483647 milliseconds")
+	}
 	checkButtons := func(btns []Button, context string) error {
 		for i, b := range btns {
 			// toggle buttons must have an action with a type (press/release, type, etc.)

@@ -107,6 +107,7 @@ func run() error {
 		defer configMu.RUnlock()
 		_, _ = w.Write(configJSON)
 	})
+	registerConfigEditor(mux, "config.yaml", "web")
 
 	stopped := make(chan struct{})
 	go monitorConfig("config.yaml", hub, stopped, &configMu, &configJSON)
@@ -205,10 +206,8 @@ func clearLogHandler(w http.ResponseWriter, r *http.Request) {
 }
 
 func monitorConfig(path string, hub *server.Hub, stopped <-chan struct{}, configMu *sync.RWMutex, configJSON *[]byte) {
-	lastAccepted, err := os.ReadFile(path)
-	if err != nil {
-		lastAccepted = nil
-	}
+	var lastAccepted []byte
+	hasAccepted := false
 
 	ticker := time.NewTicker(500 * time.Millisecond)
 	defer ticker.Stop()
@@ -223,11 +222,11 @@ func monitorConfig(path string, hub *server.Hub, stopped <-chan struct{}, config
 				logger.Warn("config reload failed: " + err.Error())
 				continue
 			}
-			if bytes.Equal(data, lastAccepted) {
+			if hasAccepted && bytes.Equal(data, lastAccepted) {
 				continue
 			}
 
-			cfg, err := controller.Load(path)
+			cfg, err := controller.Parse(data)
 			if err != nil {
 				logger.Warn("config reload failed; retaining last valid configuration: " + err.Error())
 				continue
@@ -243,12 +242,16 @@ func monitorConfig(path string, hub *server.Hub, stopped <-chan struct{}, config
 			}
 
 			configMu.Lock()
+			changed := !bytes.Equal(*configJSON, updatedJSON)
 			*configJSON = updatedJSON
 			configMu.Unlock()
 			lastAccepted = data
+			hasAccepted = true
 
-			logger.Info("config reload applied")
-			hub.Broadcast(map[string]any{"action": "config_changed"})
+			if changed {
+				logger.Info("config reload applied")
+				hub.Broadcast(map[string]any{"action": "config_changed"})
+			}
 		}
 	}
 }

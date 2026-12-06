@@ -15,11 +15,51 @@
     <div id="status-bar">
       <div id="status-indicator"></div>
       <span id="status-text">Connecting…</span>
+      <span id="mode-status">Control mode</span>
+      <button type="button" id="edit-mode" aria-pressed="false">Edit mode</button>
     </div>
     <div id="layout-container" class="grid-container"></div>
   </div>
 
   <div id="error-toast"></div>
+
+  <dialog id="button-dialog" aria-labelledby="button-dialog-title">
+    <form id="button-form">
+      <h2 id="button-dialog-title">Button settings</h2>
+      <fieldset>
+      <label>Label <input name="label" type="text"></label>
+      <label>Fill Colour <input name="color" type="color" value="#3498db"></label>
+      <label class="checkbox"><input name="toggle" type="checkbox"> Toggle button</label>
+      <label>Action
+        <select name="type">
+          <option value="key">Key</option>
+          <option value="sequence">Sequence</option>
+          <option value="type">Type text</option>
+          <option value="click">Mouse click</option>
+          <option value="move">Move mouse relatively</option>
+          <option value="goto">Move mouse to position</option>
+        </select>
+      </label>
+      <div data-action="key"><label>Keys (one per line) <textarea name="keys" rows="3"></textarea></label></div>
+      <div data-action="sequence"><label>Sequence steps (YAML) <textarea name="steps" rows="6" spellcheck="false"></textarea></label></div>
+      <div data-action="type"><label>Text <textarea name="text" rows="3"></textarea></label></div>
+      <div data-action="click"><label>Mouse button <input name="button" type="text" placeholder="left"></label></div>
+      <div data-action="move">
+        <label>Horizontal offset <input name="dx" type="number" step="1"></label>
+        <label>Vertical offset <input name="dy" type="number" step="1"></label>
+      </div>
+      <div data-action="goto">
+        <label>X <input name="x" type="number" step="1"></label>
+        <label>Y <input name="y" type="number" step="1"></label>
+      </div>
+      <p id="button-error" role="alert"></p>
+      <div class="dialog-actions">
+        <button type="button" id="button-cancel">Cancel</button>
+        <button type="submit" id="button-save">Save</button>
+      </div>
+      </fieldset>
+    </form>
+  </dialog>
 
   {{CONFIG_JSON}}
 

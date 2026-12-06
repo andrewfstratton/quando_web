@@ -4,6 +4,12 @@
 const GRID = (function () {
   const activePointers = new Map();
   const pressedCounts = new Map();
+  let activeConfig = null;
+  let editMode = false;
+  let editorRevision = "";
+  let selectedButton = null;
+  let openingEditor = false;
+  let savingButton = false;
 
   // ── Toggle state: maps button element -> boolean (on/off) ──
   const toggleStates = new Map();
@@ -29,22 +35,24 @@ const GRID = (function () {
     grid.className = "grid " + orientation;
     grid.dataset.layout = orientation;
 
-    rows.forEach((row) => {
+    rows.forEach((row, rowIndex) => {
       if (row.buttons.length === 0) return;
 
       const rowElement = document.createElement("div");
       rowElement.className = "grid-row";
       rowElement.style.gridTemplateColumns = `repeat(${row.buttons.length}, minmax(0, 1fr))`;
 
-      row.buttons.forEach((btn) => {
+      row.buttons.forEach((btn, buttonIndex) => {
         const el = document.createElement("button");
         el.className = "btn";
         el.textContent = btn.label;
         el.style.backgroundColor = btn.color || "#3498db";
         el.dataset.actionType = btn.action.type;
         el.dataset.config = JSON.stringify(btn.action);
-        el.dataset.threshold = btn.threshold || 0;
         el.dataset.toggle = btn.toggle ? "true" : "false";
+        el.dataset.layout = orientation;
+        el.dataset.row = rowIndex;
+        el.dataset.button = buttonIndex;
         // Initialize toggle state (default: off)
         toggleStates.set(el, false);
         rowElement.appendChild(el);
@@ -157,7 +165,7 @@ const GRID = (function () {
       glowTimer: null,
     };
 
-    const threshold = parseInt(el.dataset.threshold, 10) || 0;
+    const threshold = activeConfig ? activeConfig.glow_threshold : 0;
     const isToggle = el.dataset.toggle === "true";
     const toggleOn = toggleStates.get(el) || false;
 
@@ -276,13 +284,18 @@ const GRID = (function () {
 
     gridContainer.addEventListener("pointerdown", (e) => {
       const el = e.target.closest(".btn");
-      if (!el || activePointers.has(e.pointerId)) return;
+      if (!el || editMode || activePointers.has(e.pointerId)) return;
       e.preventDefault();
       const state = handleButtonPress(el);
       activePointers.set(e.pointerId, state);
       pressedCounts.set(el, (pressedCounts.get(el) || 0) + 1);
       el.classList.add("pressed");
       el.setPointerCapture(e.pointerId);
+    });
+
+    gridContainer.addEventListener("click", (e) => {
+      const el = e.target.closest(".btn");
+      if (editMode && el) void openButtonEditor(el);
     });
 
     gridContainer.addEventListener("pointermove", (e) => {
@@ -314,19 +327,236 @@ const GRID = (function () {
     });
   }
 
+  async function editorSnapshot(params = "") {
+    const response = await fetch("/api/config/yaml?parsed=1" + params, { cache: "no-store" });
+    if (!response.ok) throw new Error((await response.text()).trim());
+    return response.json();
+  }
+
+  function releaseHeldControls() {
+    for (const pointerId of Array.from(activePointers.keys())) {
+      finishPress(pointerId, 0, 0, true);
+    }
+    toggleStates.forEach((isOn, button) => {
+      if (isOn && button.dataset.actionType === "key") {
+        sendAction("release", button, JSON.parse(button.dataset.config));
+      }
+    });
+    toggleStates.clear();
+  }
+
+  async function switchMode() {
+    const modeButton = document.getElementById("edit-mode");
+    modeButton.disabled = true;
+    try {
+      const snapshot = await editorSnapshot();
+      if (!editMode) releaseHeldControls();
+      activeConfig = snapshot.config;
+      editorRevision = snapshot.revision;
+      editMode = !editMode;
+      renderLayouts(activeConfig);
+      modeButton.textContent = editMode ? "Control mode" : "Edit mode";
+      modeButton.setAttribute("aria-pressed", String(editMode));
+      document.getElementById("mode-status").textContent = editMode ? "Edit mode" : "Control mode";
+      document.getElementById("controller").classList.toggle("editing", editMode);
+    } catch (error) {
+      showError("Could not switch mode: " + error.message);
+    } finally {
+      modeButton.disabled = false;
+    }
+  }
+
+  function updateActionFields() {
+    const form = document.getElementById("button-form");
+    form.querySelectorAll("[data-action]").forEach((group) => {
+      group.hidden = group.dataset.action !== form.elements.type.value;
+    });
+  }
+
+  function pickerColor(el) {
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 1;
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("Colour picker is unavailable");
+    context.fillStyle = getComputedStyle(el).backgroundColor;
+    context.fillRect(0, 0, 1, 1);
+    const pixels = context.getImageData(0, 0, 1, 1).data;
+    return "#" + Array.from(pixels.slice(0, 3), (value) => value.toString(16).padStart(2, "0")).join("");
+  }
+
+  async function openButtonEditor(el) {
+    if (openingEditor || document.getElementById("button-dialog").open) return;
+    const layout = el.dataset.layout;
+    const row = Number(el.dataset.row);
+    const index = Number(el.dataset.button);
+    const revision = editorRevision;
+    const button = activeConfig[layout].rows[row].buttons[index];
+    const action = button.action || {};
+    let steps = "[]\n";
+    if (action.type === "sequence") {
+      openingEditor = true;
+      try {
+        const query = new URLSearchParams({ layout, row, button: index, revision });
+        const snapshot = await editorSnapshot("&" + query);
+        steps = snapshot.steps;
+      } catch (error) {
+        showError("Could not open button: " + error.message);
+        return;
+      } finally {
+        openingEditor = false;
+      }
+    }
+    if (!editMode || revision !== editorRevision || !el.isConnected) return;
+    const form = document.getElementById("button-form");
+    const fields = form.elements;
+    fields.label.value = button.label || "";
+    try {
+      fields.color.value = pickerColor(el);
+    } catch (error) {
+      showError("Could not open button: " + error.message);
+      return;
+    }
+    fields.toggle.checked = Boolean(button.toggle);
+    const customOption = form.querySelector("option[data-custom]");
+    if (customOption) customOption.remove();
+    if (![...fields.type.options].some((option) => option.value === action.type)) {
+      const option = document.createElement("option");
+      option.value = action.type || "";
+      option.textContent = action.type || "(no action)";
+      option.dataset.custom = "true";
+      fields.type.appendChild(option);
+    }
+    fields.type.value = action.type || "";
+    fields.keys.value = (action.keys || []).join("\n");
+    fields.steps.value = steps;
+    fields.text.value = action.text || "";
+    fields.button.value = action.button || "";
+    fields.dx.value = action.dx || 0;
+    fields.dy.value = action.dy || 0;
+    fields.x.value = action.x || 0;
+    fields.y.value = action.y || 0;
+    selectedButton = { layout, row, index, button, steps, revision, pickerColor: fields.color.value };
+    document.getElementById("button-error").textContent = "";
+    updateActionFields();
+    document.getElementById("button-dialog").showModal();
+  }
+
+  async function saveButton(event) {
+    event.preventDefault();
+    if (!selectedButton) return;
+    const form = event.currentTarget;
+    const fields = form.elements;
+    const original = selectedButton.button;
+    const action = original.action || {};
+    const changes = {};
+    const actionChanges = {};
+    const changed = (target, key, value, previous) => {
+      if (JSON.stringify(value) !== JSON.stringify(previous)) target[key] = value;
+    };
+    changed(changes, "label", fields.label.value, original.label || "");
+    changed(changes, "color", fields.color.value, selectedButton.pickerColor);
+    changed(changes, "toggle", fields.toggle.checked, Boolean(original.toggle));
+    const type = fields.type.value;
+    changed(actionChanges, "type", type, action.type || "");
+    if (type === "key") {
+      const keys = fields.keys.value.split("\n").map((key) => key.trim()).filter(Boolean);
+      changed(actionChanges, "keys", keys, action.keys || []);
+    } else if (type === "sequence") {
+      changed(actionChanges, "steps", fields.steps.value, action.type === "sequence" ? selectedButton.steps : "");
+    } else if (type === "type") {
+      changed(actionChanges, "text", fields.text.value, action.text || "");
+    } else if (type === "click") {
+      changed(actionChanges, "button", fields.button.value, action.button || "");
+    } else if (type === "move") {
+      changed(actionChanges, "dx", Number(fields.dx.value || 0), action.dx || 0);
+      changed(actionChanges, "dy", Number(fields.dy.value || 0), action.dy || 0);
+    } else if (type === "goto") {
+      changed(actionChanges, "x", Number(fields.x.value || 0), action.x || 0);
+      changed(actionChanges, "y", Number(fields.y.value || 0), action.y || 0);
+    }
+    if (Object.keys(actionChanges).length) changes.action = actionChanges;
+    if (!Object.keys(changes).length) {
+      document.getElementById("button-dialog").close();
+      return;
+    }
+    savingButton = true;
+    form.querySelector("fieldset").disabled = true;
+    document.getElementById("button-error").textContent = "";
+    try {
+      const response = await fetch("/api/config/yaml", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          revision: selectedButton.revision, layout: selectedButton.layout,
+          row: selectedButton.row, button: selectedButton.index, changes,
+        }),
+      });
+      if (!response.ok) throw new Error((await response.text()).trim());
+      const result = await response.json();
+      activeConfig = result.config;
+      editorRevision = result.revision;
+      renderLayouts(activeConfig);
+      document.getElementById("button-dialog").close();
+    } catch (error) {
+      document.getElementById("button-error").textContent = error.message;
+    } finally {
+      savingButton = false;
+      form.querySelector("fieldset").disabled = false;
+    }
+  }
+
+  async function refreshEditor() {
+    const revision = editorRevision;
+    try {
+      const snapshot = await editorSnapshot();
+      if (!editMode || editorRevision !== revision || snapshot.revision === editorRevision) return;
+      if (document.getElementById("button-dialog").open) {
+        document.getElementById("button-error").textContent =
+          "Configuration changed elsewhere. Copy your edits, cancel, and select the button again.";
+        return;
+      }
+      activeConfig = snapshot.config;
+      editorRevision = snapshot.revision;
+      renderLayouts(activeConfig);
+    } catch (error) {
+      showError("Could not refresh configuration: " + error.message);
+    }
+  }
+
+  function setupEditor() {
+    document.getElementById("edit-mode").addEventListener("click", switchMode);
+    const form = document.getElementById("button-form");
+    form.elements.type.addEventListener("change", updateActionFields);
+    form.addEventListener("submit", saveButton);
+    document.getElementById("button-dialog").addEventListener("cancel", (event) => {
+      if (savingButton) event.preventDefault();
+    });
+    document.getElementById("button-dialog").addEventListener("close", () => {
+      if (editMode) void refreshEditor();
+    });
+    document.getElementById("button-cancel").addEventListener("click", () => {
+      document.getElementById("button-dialog").close();
+    });
+  }
+
   // ── WebSocket error handling ───────────────────────────────
 
-  function setupWSHandlers(renderedConfig) {
+  function setupWSHandlers() {
     if (!window._wsClient) return;
 
     let refreshStarted = false;
     const checkConfigAfterConnect = async () => {
-      if (!renderedConfig || refreshStarted) return;
+      if (!activeConfig || refreshStarted) return;
+      if (editMode) {
+        await refreshEditor();
+        return;
+      }
       const currentConfig = await fetchLayout();
       if (
+        !editMode &&
         !refreshStarted &&
         currentConfig &&
-        JSON.stringify(currentConfig) !== JSON.stringify(renderedConfig)
+        JSON.stringify(currentConfig) !== JSON.stringify(activeConfig)
       ) {
         refreshStarted = true;
         window.location.reload();
@@ -335,6 +565,10 @@ const GRID = (function () {
 
     window._wsClient.onmessage = (data) => {
       if (data.action === "config_changed") {
+        if (editMode) {
+          void refreshEditor();
+          return;
+        }
         refreshStarted = true;
         window.location.reload();
         return;
@@ -392,7 +626,7 @@ const GRID = (function () {
     async init() {
       // Try to get layout from server
       const config = await fetchLayout();
-      const activeConfig = config || (typeof layoutConfig !== "undefined" ? layoutConfig : null);
+      activeConfig = config || (typeof layoutConfig !== "undefined" ? layoutConfig : null);
       if (activeConfig) {
         // Fallback to server-injected config
         renderLayouts(activeConfig);
@@ -400,9 +634,10 @@ const GRID = (function () {
 
       // Setup event listeners
       setupEventListeners();
+      setupEditor();
 
       // Setup WebSocket
-      setupWSHandlers(activeConfig);
+      setupWSHandlers();
 
       // Listen for orientation changes
       const orientationMedia = window.matchMedia("(orientation: landscape)");

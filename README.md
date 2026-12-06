@@ -1,5 +1,24 @@
 # Quando Web
 
+## Editing the configuration
+
+On the controller, select **Edit mode**, then select a button to edit its
+settings. Save applies the changes; select **Control mode** to use the buttons
+again. **Fill Colour** selects a solid colour; existing YAML colour values are
+preserved if unchanged. Sequence steps can be edited as YAML in the dialog.
+
+For whole-file editing, select **Edit configuration** on the server dashboard.
+Saves are validated and connected controllers reload automatically. If the file
+changed elsewhere, copy any unsaved edits before reopening the editor. YAML
+anchors, aliases and merged fields can be edited in the whole-file editor.
+
+Set the top-level `glow_threshold` in milliseconds to enable a long-press glow
+for all non-toggle key buttons; `0` (the default) disables it. Replace any old
+per-button `threshold` with this global setting.
+
+The server has no authentication: anyone who can reach it can use the
+controller and edit its configuration. Use it only on a trusted network.
+
 ## Key actions
 
 Use `keys` for one key:
