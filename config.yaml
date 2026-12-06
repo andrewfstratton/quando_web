@@ -14,18 +14,22 @@ landscape:  # Default layout for landscape mode
           color: "#3498db"
           action:
             type: key
-            keys: [Alt, Tab]
+            keys:
+              - Alt
+              - Tab
         - label: "B"
           color: "#e74c3c"
           action:
             type: key
-            keys: [Shift, b]
+            keys:
+              - Shift
+              - b
     - buttons:
         - label: "↑"
           color: "#2ecc71"
           action:
             type: key
-            keys: [Up]
+            keys: Up
         - label: "a"
           color: "#f39c12"
           action:

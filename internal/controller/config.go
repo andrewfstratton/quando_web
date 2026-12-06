@@ -39,6 +39,30 @@ type Button struct {
 	Toggle    bool   `yaml:"toggle" json:"toggle"`       // toggle button: alternates between on/off on each press
 }
 
+// KeyList accepts either one YAML key or a sequence of keys.
+type KeyList []string
+
+// UnmarshalYAML normalizes a single key to the same list used by multi-key actions.
+func (keys *KeyList) UnmarshalYAML(node *yaml.Node) error {
+	switch node.Kind {
+	case yaml.ScalarNode:
+		var key string
+		if err := node.Decode(&key); err != nil {
+			return fmt.Errorf("decode key: %w", err)
+		}
+		*keys = KeyList{key}
+	case yaml.SequenceNode:
+		var list []string
+		if err := node.Decode(&list); err != nil {
+			return fmt.Errorf("decode keys: %w", err)
+		}
+		*keys = KeyList(list)
+	default:
+		return fmt.Errorf("keys must be a key or a list of keys")
+	}
+	return nil
+}
+
 // Action describes what a button does. type is one of:
 //
 //	key       - hold-to-hold: press on touch-down, release on touch-up/drag-off
@@ -50,7 +74,7 @@ type Button struct {
 type Action struct {
 	Type      string   `yaml:"type" json:"type"` // key | sequence | type | click | move | goto
 	Key       string   `yaml:"key" json:"key"`
-	Keys      []string `yaml:"keys" json:"keys"`
+	Keys      KeyList  `yaml:"keys" json:"keys"`
 	Modifiers []string `yaml:"modifiers" json:"modifiers"`
 	Text      string   `yaml:"text" json:"text"`
 	Button    string   `yaml:"button" json:"button"`
@@ -66,7 +90,7 @@ type Action struct {
 type Step struct {
 	Type      string   `yaml:"type" json:"type"` // press | release | type | click | move | goto
 	Key       string   `yaml:"key" json:"key"`
-	Keys      []string `yaml:"keys" json:"keys"`
+	Keys      KeyList  `yaml:"keys" json:"keys"`
 	Modifiers []string `yaml:"modifiers" json:"modifiers"`
 	Text      string   `yaml:"text" json:"text"`
 	Button    string   `yaml:"button" json:"button"`

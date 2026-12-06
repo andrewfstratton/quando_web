@@ -2,15 +2,35 @@
 
 ## Key actions
 
-Use `keys` to hold several keys with one button:
+Use `keys` for one key:
 
 ```yaml
 action:
   type: key
-  keys: [w, a]
+  keys: a
 ```
 
-Modifiers are keys too, for example `keys: [Shift, b]`. An uppercase letter
+For several keys, list them on separate lines:
+
+```yaml
+action:
+  type: key
+  keys:
+    - w
+    - a
+```
+
+Modifiers are keys too, for example:
+
+```yaml
+action:
+  type: key
+  keys:
+    - Shift
+    - b
+```
+
+Inline lists such as `keys: [w, a]` are also supported. An uppercase letter
 such as `B` is treated as `Shift` and `b`, so both forms share the same
 physical key counts. On Windows, shifted characters are similarly resolved
 using the host keyboard layout; alternatively, specify the unshifted key and

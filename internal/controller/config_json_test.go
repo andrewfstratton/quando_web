@@ -28,16 +28,38 @@ func TestKeyArraysRoundTripConfiguration(t *testing.T) {
 	data := []byte(`landscape:
   rows:
     - buttons:
+        - label: single
+          action:
+            type: key
+            keys: a
         - label: diagonal
           action:
             type: key
-            keys: [w, a]
+            keys:
+              - w
+              - a
         - label: sequence
           action:
             type: sequence
             steps:
               - type: press
-                keys: [Shift, b]
+                keys:
+                  - Shift
+                  - b
+              - type: release
+                keys:
+                  - b
+                  - Shift
+              - type: press
+                keys: b
+        - label: inline
+          action:
+            type: key
+            keys: [Ctrl, a]
+        - label: digit
+          action:
+            type: key
+            keys: 1
 `)
 	if err := os.WriteFile(path, data, 0600); err != nil {
 		t.Fatal(err)
@@ -50,16 +72,55 @@ func TestKeyArraysRoundTripConfiguration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var decoded Config
+	var decoded struct {
+		Landscape struct {
+			Rows []struct {
+				Buttons []struct {
+					Action struct {
+						Keys  []string `json:"keys"`
+						Steps []struct {
+							Keys []string `json:"keys"`
+						} `json:"steps"`
+					} `json:"action"`
+				} `json:"buttons"`
+			} `json:"rows"`
+		} `json:"landscape"`
+	}
 	if err := json.Unmarshal(encoded, &decoded); err != nil {
 		t.Fatal(err)
 	}
 	buttons := decoded.Landscape.Rows[0].Buttons
-	if got, want := buttons[0].Action.Keys, []string{"w", "a"}; !reflect.DeepEqual(got, want) {
-		t.Fatalf("button keys = %v, want %v", got, want)
+	checks := []struct {
+		name string
+		got  []string
+		want []string
+	}{
+		{"single key", buttons[0].Action.Keys, []string{"a"}},
+		{"multiline keys", buttons[1].Action.Keys, []string{"w", "a"}},
+		{"multiline step", buttons[2].Action.Steps[0].Keys, []string{"Shift", "b"}},
+		{"single step", buttons[2].Action.Steps[2].Keys, []string{"b"}},
+		{"inline keys", buttons[3].Action.Keys, []string{"Ctrl", "a"}},
+		{"digit key", buttons[4].Action.Keys, []string{"1"}},
 	}
-	if got, want := buttons[1].Action.Steps[0].Keys, []string{"Shift", "b"}; !reflect.DeepEqual(got, want) {
-		t.Fatalf("step keys = %v, want %v", got, want)
+	for _, check := range checks {
+		if !reflect.DeepEqual(check.got, check.want) {
+			t.Errorf("%s = %v, want %v", check.name, check.got, check.want)
+		}
+	}
+}
+
+func TestLoadRejectsInvalidKeys(t *testing.T) {
+	for _, value := range []string{"{key: a}", "[a, {key: b}]"} {
+		t.Run(value, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "config.yaml")
+			data := "landscape:\n  rows:\n    - buttons:\n        - action:\n            type: key\n            keys: " + value + "\n"
+			if err := os.WriteFile(path, []byte(data), 0600); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := Load(path); err == nil {
+				t.Fatal("expected invalid keys error")
+			}
+		})
 	}
 }
 
