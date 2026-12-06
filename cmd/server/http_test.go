@@ -1,6 +1,8 @@
 package main
 
 import (
+	"context"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -8,6 +10,27 @@ import (
 	"strings"
 	"testing"
 )
+
+func TestControllerURLUsesReachableAddress(t *testing.T) {
+	tests := []struct {
+		host string
+		port string
+		want string
+	}{
+		{"quando-pc.local:8080", "8080", "http://192.0.2.10:8080"},
+		{"192.0.2.11:8080", "8080", "http://192.0.2.11:8080"},
+		{"quando-pc.local", "80", "http://192.0.2.10"},
+	}
+	for _, test := range tests {
+		request := httptest.NewRequest(http.MethodGet, "http://"+test.host+"/", nil)
+		request = request.WithContext(context.WithValue(request.Context(), http.LocalAddrContextKey, &net.TCPAddr{
+			IP: net.ParseIP("192.0.2.10"), Port: 8080,
+		}))
+		if got := controllerURL(request, test.port); got != test.want {
+			t.Errorf("controllerURL(%q, %q) = %q, want %q", test.host, test.port, got, test.want)
+		}
+	}
+}
 
 func TestJavaScriptAssetsAreServed(t *testing.T) {
 	webDir := filepath.Join("..", "..", "web")

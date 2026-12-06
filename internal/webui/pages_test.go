@@ -1,12 +1,17 @@
 package webui
 
 import (
+	"bytes"
+	"encoding/base64"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
+
+	"github.com/skip2/go-qrcode"
 )
 
 func TestPageHandlersServeDashboardAndClientWithoutRedirect(t *testing.T) {
@@ -19,8 +24,8 @@ func TestPageHandlersServeDashboardAndClientWithoutRedirect(t *testing.T) {
 	}
 
 	mux := http.NewServeMux()
-	RegisterPageHandlers(mux, webDir, func(*http.Request) string {
-		return "http://192.0.2.1:8080"
+	RegisterPageHandlers(mux, webDir, func(*http.Request) AccessURLs {
+		return AccessURLs{IP: "http://192.0.2.1:8080"}
 	}, []byte(`{"buttons":[]}`))
 
 	tests := []struct {
@@ -62,8 +67,8 @@ func TestPageHandlersServeDashboardAndClientWithoutRedirect(t *testing.T) {
 func TestDashboardPageShowsAddressClientQRAndLiveLogWithoutController(t *testing.T) {
 	mux := http.NewServeMux()
 	webDir := filepath.Join("..", "..", "web")
-	RegisterPageHandlers(mux, webDir, func(r *http.Request) string {
-		return "http://" + r.Host
+	RegisterPageHandlers(mux, webDir, func(r *http.Request) AccessURLs {
+		return AccessURLs{MDNS: "http://quando-pc.local:8080", IP: "http://" + r.Host}
 	}, []byte(`{"buttons":[]}`))
 
 	recorder := httptest.NewRecorder()
@@ -72,7 +77,8 @@ func TestDashboardPageShowsAddressClientQRAndLiveLogWithoutController(t *testing
 	body := recorder.Body.String()
 	for _, want := range []string{
 		"http://192.0.2.1:8080",
-		`const clientUrl = "http://192.0.2.1:8080/client";`,
+		`const clientUrl = "http://quando-pc.local:8080/client";`,
+		`"ip":"http://192.0.2.1:8080"`,
 		`<iframe id="log-viewer" src="/log"`,
 	} {
 		if !strings.Contains(body, want) {
@@ -83,14 +89,63 @@ func TestDashboardPageShowsAddressClientQRAndLiveLogWithoutController(t *testing
 		if strings.Contains(body, unwanted) {
 			t.Errorf("dashboard unexpectedly contains %q", unwanted)
 		}
+		for _, test := range []struct {
+			id  string
+			url string
+		}{
+			{"qrcode", "http://quando-pc.local:8080/client"},
+			{"fallback-qrcode", "http://192.0.2.1:8080/client"},
+		} {
+			pattern := regexp.MustCompile(`id="` + test.id + `"[^>]*><img src="data:image/png;base64,([^"]+)"`)
+			match := pattern.FindStringSubmatch(body)
+			if len(match) != 2 {
+				t.Fatalf("missing QR image for %s", test.id)
+			}
+			got, err := base64.StdEncoding.DecodeString(match[1])
+			if err != nil {
+				t.Fatal(err)
+			}
+			want, err := qrcode.Encode(test.url, qrcode.Medium, 256)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !bytes.Equal(got, want) {
+				t.Errorf("%s does not encode %s", test.id, test.url)
+			}
+		}
+	}
+}
+
+func TestAccessURLsFallbackAndUpdates(t *testing.T) {
+	mux := http.NewServeMux()
+	webDir := filepath.Join("..", "..", "web")
+	access := AccessURLs{IP: "http://192.0.2.1:8080"}
+	RegisterPageHandlers(mux, webDir, func(*http.Request) AccessURLs {
+		return access
+	}, nil)
+
+	recorder := httptest.NewRecorder()
+	mux.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "/", nil))
+	if !strings.Contains(recorder.Body.String(), `const clientUrl = "http://192.0.2.1:8080/client";`) {
+		t.Fatal("dashboard did not use IP fallback")
+	}
+
+	access.MDNS = "http://quando-pc.local:8080"
+	recorder = httptest.NewRecorder()
+	mux.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "/api/access", nil))
+	if got, want := strings.TrimSpace(recorder.Body.String()), `{"mdns":"http://quando-pc.local:8080","ip":"http://192.0.2.1:8080"}`; got != want {
+		t.Fatalf("access response = %q, want %q", got, want)
+	}
+	if got := recorder.Header().Get("Cache-Control"); got != "no-store" {
+		t.Fatalf("cache policy = %q", got)
 	}
 }
 
 func TestClientPageShowsControlsAndFeedbackWithoutServerDashboard(t *testing.T) {
 	mux := http.NewServeMux()
 	webDir := filepath.Join("..", "..", "web")
-	RegisterPageHandlers(mux, webDir, func(*http.Request) string {
-		return "http://192.0.2.1:8080"
+	RegisterPageHandlers(mux, webDir, func(*http.Request) AccessURLs {
+		return AccessURLs{IP: "http://192.0.2.1:8080"}
 	}, []byte(`{"orientation":"landscape"}`))
 
 	recorder := httptest.NewRecorder()

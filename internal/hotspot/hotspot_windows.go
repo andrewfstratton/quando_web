@@ -47,17 +47,23 @@ function Ensure-FirewallRule {
   } | Select-Object -First 1
   if ($null -eq $adapter) { throw 'Could not find the active Windows Mobile Hotspot network adapter.' }
 
-  $rules = Get-NetFirewallRule -Group $group -ErrorAction SilentlyContinue
+  $rules = @(Get-NetFirewallRule -Group $group -ErrorAction SilentlyContinue)
+  $ready = @{}
   foreach ($rule in $rules) {
     $filter = Get-NetFirewallInterfaceFilter -AssociatedNetFirewallRule $rule
-    if ($rule.Enabled -eq 'True' -and $filter.InterfaceAlias -contains $adapter.Name) { return }
+    if ($rule.Enabled -eq 'True' -and $filter.InterfaceAlias -contains $adapter.Name) {
+      $ready[$rule.DisplayName] = $true
+    }
   }
+  if ($ready['Quando Web Hotspot'] -and $ready['Quando Web Hotspot mDNS']) { return }
 
   $escapedName = $adapter.Name.Replace("'", "''")
   $firewallScript = @'
 $ErrorActionPreference = 'Stop'
 Get-NetFirewallRule -DisplayName 'Quando Web Hotspot' -ErrorAction SilentlyContinue | Remove-NetFirewallRule
+Get-NetFirewallRule -DisplayName 'Quando Web Hotspot mDNS' -ErrorAction SilentlyContinue | Remove-NetFirewallRule
 New-NetFirewallRule -DisplayName 'Quando Web Hotspot' -Group '{0}' -Direction Inbound -Action Allow -Protocol TCP -LocalPort 80,8080 -RemoteAddress 'LocalSubnet' -InterfaceAlias '{1}' -Profile Any | Out-Null
+New-NetFirewallRule -DisplayName 'Quando Web Hotspot mDNS' -Group '{0}' -Direction Inbound -Action Allow -Protocol UDP -LocalPort 5353 -RemoteAddress 'LocalSubnet' -InterfaceAlias '{1}' -Profile Any | Out-Null
 '@ -f $group, $escapedName
   $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($firewallScript))
   $powerShell = Join-Path $PSHOME 'powershell.exe'

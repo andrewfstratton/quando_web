@@ -4,7 +4,6 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Quando Server</title>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <style>
     * { box-sizing: border-box; }
     html, body { height: 100%; margin: 0; }
@@ -43,10 +42,10 @@
       border-radius: 8px;
       background: #161b22;
     }
-    #server-info { padding: 16px; }
+    #server-info { padding: 16px; overflow: auto; }
     #server-info h2, #log-heading { margin: 0 0 12px; font-size: 0.95rem; }
     #server-url { overflow-wrap: anywhere; color: #8b949e; }
-    #qrcode {
+    .qrcode {
       display: flex;
       justify-content: center;
       width: fit-content;
@@ -56,13 +55,16 @@
       border-radius: 6px;
       background: #fff;
     }
-    #qrcode img, #qrcode canvas { max-width: 100%; }
+    .qrcode img { max-width: 100%; image-rendering: pixelated; }
+    .qrcode[hidden] { display: none; }
+    #fallback-url { overflow-wrap: anywhere; }
+    #mdns-status { color: #8b949e; font-size: 0.85rem; }
     #log-panel { display: flex; flex-direction: column; padding: 12px; }
     #log-heading { flex: 0 0 auto; }
     #log-viewer { width: 100%; flex: 1; min-height: 0; border: 0; background: #0d1117; }
     @media (max-width: 700px) {
       main { grid-template-columns: 1fr; grid-template-rows: auto minmax(280px, 1fr); }
-      #qrcode { margin: 12px auto; }
+      .qrcode { margin: 12px auto; }
     }
   </style>
 </head>
@@ -75,7 +77,12 @@
     <section id="server-info" aria-labelledby="server-heading">
       <h2 id="server-heading">Remote access</h2>
       <div id="server-url">{{SERVER_URL}}</div>
-      <div id="qrcode" aria-label="Client controller QR code"></div>
+      <div id="mdns-status"></div>
+      <div id="qrcode" class="qrcode"><img src="{{PRIMARY_QR}}" width="180" height="180" alt="Client controller QR code"></div>
+      <div id="fallback" hidden>
+        <p>IP address fallback: <span id="fallback-url"></span></p>
+        <div id="fallback-qrcode" class="qrcode"><img src="{{FALLBACK_QR}}" width="140" height="140" alt="IP address fallback QR code"></div>
+      </div>
     </section>
     <section id="log-panel" aria-labelledby="log-heading">
       <h2 id="log-heading">Server log</h2>
@@ -84,14 +91,31 @@
   </main>
   <script>
     const clientUrl = {{CLIENT_URL_JSON}};
-    if (window.QRCode) {
-      new QRCode(document.getElementById("qrcode"), {
-        text: clientUrl,
-        width: 180,
-        height: 180,
-        correctLevel: QRCode.CorrectLevel.M
-      });
+    const access = {{ACCESS_JSON}};
+    if (!access.mdns) {
+      document.getElementById("mdns-status").textContent = "mDNS unavailable; using the IP address.";
     }
+    const showFallback = access.mdns && access.ip && access.mdns !== access.ip;
+    if (showFallback) {
+      document.getElementById("fallback").hidden = false;
+      document.getElementById("fallback-url").textContent = access.ip + "/client";
+    }
+    if (!clientUrl) {
+      document.getElementById("mdns-status").textContent = "No network address available.";
+      document.getElementById("qrcode").hidden = true;
+    }
+    setInterval(async () => {
+      try {
+        const response = await fetch("/api/access", { cache: "no-store" });
+        if (!response.ok) throw new Error("HTTP " + response.status);
+        const current = await response.json();
+        if (current.mdns !== access.mdns || current.ip !== access.ip) {
+          window.location.reload();
+        }
+      } catch (error) {
+        console.warn("Could not check remote access addresses:", error);
+      }
+    }, 5000);
   </script>
 </body>
 </html>

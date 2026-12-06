@@ -26,19 +26,30 @@ WebSocket clients can send `{"action":"press","keys":["w","a"]}` and
 
 ## Remote access from Android
 
-Open the server's client page in Chrome using its LAN address, for example
-`http://<server-ip>/client`. If Chrome cannot connect, allow Chrome's **Nearby
-devices** permission in Android settings (Settings > Apps > Chrome > Permissions
-> Nearby devices), then reload the page.
+Connect the phone to the same network or Windows Mobile Hotspot as the server.
+Scan the dashboard's main QR code, or open its `quando-<computer>.local`
+address in Chrome. The server also advertises **Quando Web** as an
+`_http._tcp` mDNS/DNS-SD service with the actual HTTP port and `/client` path.
+An mDNS service browser can find it by name.
 
-When the dashboard is opened through localhost, its remote-access address
-prefers the active Windows Mobile Hotspot network interface. Otherwise, it
-uses the network interface selected by the system's default route.
+The dashboard also shows an IP address and QR code as a fallback if the phone,
+browser or network does not support `.local` names or multicast. The address
+may include `:8080` when port 80 is unavailable. If Chrome cannot connect,
+allow Chrome's **Nearby devices** permission in Android settings (Settings >
+Apps > Chrome > Permissions > Nearby devices), then reload the page.
+Some networks block multicast; Windows Firewall must also allow mDNS UDP port
+5353 and the server's TCP port on the relevant network.
+Both QR codes are generated locally and do not require internet access.
+
+When the dashboard is opened through localhost, its IP fallback prefers the
+active Windows Mobile Hotspot network interface. Otherwise, it uses the
+network interface selected by the system's default route. The dashboard
+refreshes its addresses when the network or advertised hostname changes.
 
 On Windows, choose **Start Quando Hotspot** from the system-tray menu to start
 Mobile Hotspot with the network name `Quando`. The app keeps the hotspot's
 existing password and band. Windows may ask for administrator approval once
-to add an inbound firewall rule for ports 80 and 8080; the rule is limited to
-the hotspot interface and its local subnet. The rule remains installed for
+to add inbound firewall rules for TCP ports 80 and 8080 and mDNS UDP port 5353;
+the rules are limited to the hotspot interface and its local subnet. They remain installed for
 future starts. Use **Stop Quando Hotspot** to stop a hotspot started by the app;
 the app also stops it when it exits.

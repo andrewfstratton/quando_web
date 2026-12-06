@@ -2,8 +2,10 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -49,6 +51,32 @@ func run() error {
 	}
 	defer listener.Close()
 
+	discoveryCtx, cancelDiscovery := context.WithTimeout(context.Background(), 10*time.Second)
+	discovery, discoveryErr := server.StartDiscovery(discoveryCtx, port)
+	cancelDiscovery()
+	if discoveryErr != nil {
+		logger.Warn("mDNS discovery unavailable; using IP address: " + discoveryErr.Error())
+	} else {
+		discoveryStopping := make(chan struct{})
+		defer func() {
+			close(discoveryStopping)
+			if err := discovery.Close(); err != nil {
+				logger.Error("close mDNS discovery: " + err.Error())
+			}
+		}()
+		logger.Info("mDNS discovery started: " + discoveryURL(discovery, port))
+		go func() {
+			select {
+			case <-discoveryStopping:
+				return
+			case <-discovery.Done():
+				if _, err := discovery.Hostname(); err != nil {
+					logger.Warn("mDNS discovery stopped: " + err.Error())
+				}
+			}
+		}()
+	}
+
 	mux := http.NewServeMux()
 	hub := server.NewHub(nil, func(conn *websocket.Conn) {
 		if err := input.CleanupDevice(fmt.Sprintf("%p", conn)); err != nil {
@@ -64,8 +92,11 @@ func run() error {
 
 	configJSON, _ := json.Marshal(cfg)
 	var configMu sync.RWMutex
-	webui.RegisterPageHandlers(mux, "web", func(r *http.Request) string {
-		return controllerURL(r, port)
+	webui.RegisterPageHandlers(mux, "web", func(r *http.Request) webui.AccessURLs {
+		return webui.AccessURLs{
+			MDNS: discoveryURL(discovery, port),
+			IP:   controllerURL(r, port),
+		}
 	}, configJSON)
 
 	// Serve layout configuration as JSON for dynamic grid rendering.
@@ -236,17 +267,40 @@ func noStore(next http.Handler) http.Handler {
 
 func controllerURL(r *http.Request, port string) string {
 	host := r.Host
-	if colon := strings.LastIndex(host, ":"); colon >= 0 {
-		host = host[:colon]
+	if parsed, _, err := net.SplitHostPort(host); err == nil {
+		host = parsed
 	}
-	if host == "" || host == "localhost" || host == "127.0.0.1" {
-		addresses, err := server.LANAddresses()
-		if err == nil && len(addresses) > 0 {
-			host = addresses[0]
+	ip := net.ParseIP(strings.Trim(host, "[]"))
+	if ip == nil || ip.To4() == nil || ip.IsLoopback() {
+		if local, ok := r.Context().Value(http.LocalAddrContextKey).(*net.TCPAddr); ok &&
+			local.IP.To4() != nil && !local.IP.IsLoopback() && !local.IP.IsUnspecified() {
+			host = local.IP.String()
+		} else {
+			addresses, err := server.LANAddresses()
+			if err == nil && len(addresses) > 0 {
+				host = addresses[0]
+			} else {
+				return ""
+			}
 		}
 	}
+	return addressURL(host, port)
+}
+
+func discoveryURL(discovery *server.Discovery, port string) string {
+	if discovery == nil {
+		return ""
+	}
+	host, err := discovery.Hostname()
+	if err != nil {
+		return ""
+	}
+	return addressURL(host, port)
+}
+
+func addressURL(host, port string) string {
 	if port == "80" {
 		return "http://" + host
 	}
-	return "http://" + host + ":" + port
+	return "http://" + net.JoinHostPort(host, port)
 }
