@@ -15,8 +15,10 @@
     <div id="status-bar">
       <div id="status-indicator"></div>
       <span id="status-text">Connecting…</span>
-      <span id="mode-status">Control mode</span>
-      <button type="button" id="edit-mode" aria-pressed="false">Edit mode</button>
+      <span id="mode-control">
+        <span>Mode:</span>
+        <button type="button" id="edit-mode" aria-label="Edit mode" aria-pressed="false" title="Switch to edit mode">Control</button>
+      </span>
     </div>
     <div id="layout-container" class="grid-container"></div>
   </div>
@@ -55,7 +57,7 @@
       <p id="button-error" role="alert"></p>
       <div class="dialog-actions">
         <button type="button" id="button-cancel">Cancel</button>
-        <button type="submit" id="button-save">Save</button>
+        <button type="submit" id="button-save" disabled>Save</button>
       </div>
       </fieldset>
     </form>

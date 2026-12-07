@@ -27,7 +27,7 @@ landscape: # Default layout for landscape mode
               - Alt
               - Tab
         - label: "B"
-          color: "#e74c3c"
+          color: "#e62914"
           action:
             type: key
             keys:

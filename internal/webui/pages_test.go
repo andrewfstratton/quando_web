@@ -160,8 +160,11 @@ func TestClientPageShowsControlsAndFeedbackWithoutServerDashboard(t *testing.T) 
 		`id="error-toast"`,
 		`window.layoutConfig={"orientation":"landscape"};`,
 		`src="js/ws.js"`,
+		`id="mode-control"`,
 		`id="edit-mode"`,
+		`aria-label="Edit mode" aria-pressed="false"`,
 		`id="button-dialog"`,
+		`id="button-save" disabled`,
 		`Fill Colour <input name="color" type="color"`,
 	} {
 		if !strings.Contains(body, want) {

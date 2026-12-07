@@ -2,9 +2,10 @@
 
 ## Editing the configuration
 
-On the controller, select **Edit mode**, then select a button to edit its
-settings. Save applies the changes; select **Control mode** to use the buttons
-again. **Fill Colour** selects a solid colour; existing YAML colour values are
+On the controller, switch **Mode: Control** to **Edit**, then select a button to edit its
+settings. Save is available after changes; select **Cancel** or click outside
+the dialog to discard them. Switch **Mode: Edit** to **Control** to use the buttons again.
+**Fill Colour** selects a solid colour; existing YAML colour values are
 preserved if unchanged. Sequence steps can be edited as YAML in the dialog.
 Labels are white below 60% relative luminance and black otherwise.
 

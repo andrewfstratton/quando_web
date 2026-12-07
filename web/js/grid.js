@@ -396,9 +396,9 @@ const GRID = (function () {
       editorRevision = snapshot.revision;
       editMode = !editMode;
       renderLayouts(activeConfig);
-      modeButton.textContent = editMode ? "Control mode" : "Edit mode";
+      modeButton.textContent = editMode ? "Edit" : "Control";
       modeButton.setAttribute("aria-pressed", String(editMode));
-      document.getElementById("mode-status").textContent = editMode ? "Edit mode" : "Control mode";
+      modeButton.title = editMode ? "Switch to control mode" : "Switch to edit mode";
       document.getElementById("controller").classList.toggle("editing", editMode);
     } catch (error) {
       showError("Could not switch mode: " + error.message);
@@ -479,13 +479,12 @@ const GRID = (function () {
     selectedButton = { layout, row, index, button, steps, revision, pickerColor: fields.color.value };
     document.getElementById("button-error").textContent = "";
     updateActionFields();
+    updateSaveButton();
     document.getElementById("button-dialog").showModal();
   }
 
-  async function saveButton(event) {
-    event.preventDefault();
-    if (!selectedButton) return;
-    const form = event.currentTarget;
+  function buttonChanges() {
+    const form = document.getElementById("button-form");
     const fields = form.elements;
     const original = selectedButton.button;
     const action = original.action || {};
@@ -516,8 +515,20 @@ const GRID = (function () {
       changed(actionChanges, "y", Number(fields.y.value || 0), action.y || 0);
     }
     if (Object.keys(actionChanges).length) changes.action = actionChanges;
+    return changes;
+  }
+
+  function updateSaveButton() {
+    document.getElementById("button-save").disabled =
+      savingButton || !selectedButton || Object.keys(buttonChanges()).length === 0;
+  }
+
+  async function saveButton(event) {
+    event.preventDefault();
+    if (!selectedButton || savingButton) return;
+    const form = event.currentTarget;
+    const changes = buttonChanges();
     if (!Object.keys(changes).length) {
-      document.getElementById("button-dialog").close();
       return;
     }
     savingButton = true;
@@ -543,6 +554,7 @@ const GRID = (function () {
     } finally {
       savingButton = false;
       form.querySelector("fieldset").disabled = false;
+      updateSaveButton();
     }
   }
 
@@ -568,15 +580,36 @@ const GRID = (function () {
     document.getElementById("edit-mode").addEventListener("click", switchMode);
     const form = document.getElementById("button-form");
     form.elements.type.addEventListener("change", updateActionFields);
+    form.addEventListener("input", updateSaveButton);
+    form.addEventListener("change", updateSaveButton);
     form.addEventListener("submit", saveButton);
-    document.getElementById("button-dialog").addEventListener("cancel", (event) => {
+    const dialog = document.getElementById("button-dialog");
+    let backdropPressed = false;
+    const outsideDialog = (event) => {
+      const rect = dialog.getBoundingClientRect();
+      return event.clientX < rect.left || event.clientX > rect.right ||
+        event.clientY < rect.top || event.clientY > rect.bottom;
+    };
+    dialog.addEventListener("cancel", (event) => {
       if (savingButton) event.preventDefault();
     });
-    document.getElementById("button-dialog").addEventListener("close", () => {
+    dialog.addEventListener("pointerdown", (event) => {
+      backdropPressed = !savingButton && event.target === dialog && outsideDialog(event);
+    });
+    dialog.addEventListener("pointercancel", () => {
+      backdropPressed = false;
+    });
+    dialog.addEventListener("click", (event) => {
+      if (backdropPressed && !savingButton && event.target === dialog && outsideDialog(event)) {
+        dialog.close();
+      }
+      backdropPressed = false;
+    });
+    dialog.addEventListener("close", () => {
       if (editMode) void refreshEditor();
     });
     document.getElementById("button-cancel").addEventListener("click", () => {
-      document.getElementById("button-dialog").close();
+      dialog.close();
     });
   }
 

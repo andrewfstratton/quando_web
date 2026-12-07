@@ -61,6 +61,12 @@ body {
   color: #a0a0c0;
 }
 
+#mode-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
 #edit-mode {
   border: 1px solid #53688f;
   border-radius: 4px;
@@ -75,7 +81,7 @@ body {
 #controller.editing .btn { outline: 2px dashed #fff; outline-offset: -4px; }
 
 #button-dialog {
-  width: min(90vw, 360px);
+  width: min(90vw, 240px);
   max-height: 90vh;
   padding: 18px;
   border: 1px solid #53688f;
