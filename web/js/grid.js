@@ -56,6 +56,11 @@ const GRID = (function () {
     return luminance >= 0.60;
   }
 
+  function updateButtonContrast(context, button) {
+    button.classList.toggle("needs-dark-text", needsDarkText(context, button, false));
+    button.classList.toggle("needs-dark-text-active", needsDarkText(context, button, true));
+  }
+
   function renderGrid(rows, container, orientation) {
     if (!container) return;
 
@@ -99,10 +104,7 @@ const GRID = (function () {
       showError("Could not check button contrast; showing outlined text.");
       return;
     }
-    buttons.forEach((button) => {
-      button.classList.toggle("needs-dark-text", needsDarkText(context, button, false));
-      button.classList.toggle("needs-dark-text-active", needsDarkText(context, button, true));
-    });
+    buttons.forEach((button) => updateButtonContrast(context, button));
   }
 
   function renderLayouts(config) {
@@ -425,6 +427,46 @@ const GRID = (function () {
     return "#" + Array.from(pixels.slice(0, 3), (value) => value.toString(16).padStart(2, "0")).join("");
   }
 
+  function positionButtonEditor() {
+    const dialog = document.getElementById("button-dialog");
+    if (!selectedButton || !dialog.open || !selectedButton.el.isConnected) return;
+
+    const rect = selectedButton.el.getBoundingClientRect();
+    const landscape = window.matchMedia("(orientation: landscape)").matches;
+    const side = landscape
+      ? (rect.left + rect.width / 2 < window.innerWidth / 2 ? "right" : "left")
+      : (rect.top + rect.height / 2 < window.innerHeight / 2 ? "bottom" : "top");
+    dialog.dataset.side = side;
+    const viewport = landscape ? window.innerWidth : window.innerHeight;
+    const available = side === "left" ? rect.left : side === "right" ? viewport - rect.right
+      : side === "top" ? rect.top : viewport - rect.bottom;
+    // Keep the editor usable when the selected button fills most of the screen.
+    dialog.style.setProperty("--editor-limit", Math.max(160, available) + "px");
+    const dialogRect = dialog.getBoundingClientRect();
+    const size = landscape ? dialogRect.width : dialogRect.height;
+    const inset = Math.max(0, Math.min(viewport * 0.1, viewport * 0.5 - size, available - size));
+    dialog.style.setProperty("--editor-inset", inset + "px");
+  }
+
+  function previewButton() {
+    if (!selectedButton || !selectedButton.el.isConnected) return;
+    const fields = document.getElementById("button-form").elements;
+    const el = selectedButton.el;
+    el.textContent = fields.label.value;
+    el.style.backgroundColor = fields.color.value === selectedButton.pickerColor
+      ? selectedButton.originalColor : fields.color.value;
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 1;
+    const context = canvas.getContext("2d", { willReadFrequently: true });
+    if (!context) {
+      el.classList.remove("needs-dark-text", "needs-dark-text-active");
+      el.classList.add("contrast-unknown");
+      showError("Could not check button contrast; showing outlined text.");
+      return;
+    }
+    updateButtonContrast(context, el);
+  }
+
   async function openButtonEditor(el) {
     if (openingEditor || document.getElementById("button-dialog").open) return;
     const layout = el.dataset.layout;
@@ -476,11 +518,17 @@ const GRID = (function () {
     fields.dy.value = action.dy || 0;
     fields.x.value = action.x || 0;
     fields.y.value = action.y || 0;
-    selectedButton = { layout, row, index, button, steps, revision, pickerColor: fields.color.value };
+    selectedButton = {
+      layout, row, index, button, steps, revision, el,
+      pickerColor: fields.color.value, originalColor: el.style.backgroundColor,
+      originalContrast: ["needs-dark-text", "needs-dark-text-active", "contrast-unknown"]
+        .filter((name) => el.classList.contains(name)),
+    };
     document.getElementById("button-error").textContent = "";
     updateActionFields();
     updateSaveButton();
     document.getElementById("button-dialog").showModal();
+    positionButtonEditor();
   }
 
   function buttonChanges() {
@@ -582,6 +630,11 @@ const GRID = (function () {
     form.elements.type.addEventListener("change", updateActionFields);
     form.addEventListener("input", updateSaveButton);
     form.addEventListener("change", updateSaveButton);
+    const previewChangedField = (event) => {
+      if (event.target.name === "label" || event.target.name === "color") previewButton();
+    };
+    form.addEventListener("input", previewChangedField);
+    form.addEventListener("change", previewChangedField);
     form.addEventListener("submit", saveButton);
     const dialog = document.getElementById("button-dialog");
     let backdropPressed = false;
@@ -606,11 +659,22 @@ const GRID = (function () {
       backdropPressed = false;
     });
     dialog.addEventListener("close", () => {
+      if (selectedButton && selectedButton.el.isConnected) {
+        selectedButton.el.textContent = selectedButton.button.label || "";
+        selectedButton.el.style.backgroundColor = selectedButton.originalColor;
+        for (const name of ["needs-dark-text", "needs-dark-text-active", "contrast-unknown"]) {
+          selectedButton.el.classList.toggle(name, selectedButton.originalContrast.includes(name));
+        }
+      }
+      selectedButton = null;
+      handleOrientationChange(activeConfig);
       if (editMode) void refreshEditor();
     });
     document.getElementById("button-cancel").addEventListener("click", () => {
       dialog.close();
     });
+    window.addEventListener("resize", positionButtonEditor);
+    new ResizeObserver(positionButtonEditor).observe(dialog);
   }
 
   // ── WebSocket error handling ───────────────────────────────
@@ -689,7 +753,7 @@ const GRID = (function () {
   // ── Orientation handling ───────────────────────────────────
 
   function handleOrientationChange(config) {
-    if (config && config.orientation === "auto") {
+    if (config && config.orientation === "auto" && !document.getElementById("button-dialog").open) {
       renderLayouts(config);
     }
   }

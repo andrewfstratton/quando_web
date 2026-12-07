@@ -81,8 +81,12 @@ body {
 #controller.editing .btn { outline: 2px dashed #fff; outline-offset: -4px; }
 
 #button-dialog {
-  width: min(90vw, 240px);
-  max-height: 90vh;
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  width: min(80vw, 240px);
+  max-width: 80vw;
+  max-height: min(50vh, var(--editor-limit, 50vh));
   padding: 18px;
   border: 1px solid #53688f;
   border-radius: 8px;
@@ -91,7 +95,15 @@ body {
   overflow: auto;
   touch-action: auto;
 }
-#button-dialog::backdrop { background: rgba(0, 0, 0, 0.7); }
+#button-dialog::backdrop { background: transparent; }
+#button-dialog[data-side="left"],
+#button-dialog[data-side="right"] { top: 50%; transform: translateY(-50%); }
+#button-dialog[data-side="left"] { left: var(--editor-inset); }
+#button-dialog[data-side="right"] { right: var(--editor-inset); }
+#button-dialog[data-side="top"],
+#button-dialog[data-side="bottom"] { left: 50%; transform: translateX(-50%); }
+#button-dialog[data-side="top"] { top: var(--editor-inset); }
+#button-dialog[data-side="bottom"] { bottom: var(--editor-inset); }
 #button-dialog h2 { margin: 0 0 12px; font-size: 1.1rem; }
 #button-dialog fieldset { margin: 0; padding: 0; border: 0; }
 #button-dialog label { display: block; margin: 10px 0; }
@@ -275,6 +287,11 @@ body {
 /* ========== Landscape (default) ========== */
 
 @media (orientation: landscape) {
+  #button-dialog {
+    width: min(100vw, max(40vw, 240px));
+    max-width: 100vw;
+    max-height: 100vh;
+  }
   #layout-container {
     flex-direction: row;
   }

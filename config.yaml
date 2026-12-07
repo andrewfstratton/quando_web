@@ -34,8 +34,8 @@ landscape: # Default layout for landscape mode
               - Shift
               - b
     - buttons:
-        - label: "↑"
-          color: "#2ecc71"
+        - label: "▲"
+          color: "#c92ecc"
           action:
             type: key
             keys: Up
@@ -50,7 +50,7 @@ landscape: # Default layout for landscape mode
           action:
             type: key
             keys: Shift
-        - label: "Shift"
+        - label: "⇧"
           color: "#9b59b6"
           action:
             type: key
