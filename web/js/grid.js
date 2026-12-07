@@ -398,7 +398,6 @@ const GRID = (function () {
       editorRevision = snapshot.revision;
       editMode = !editMode;
       renderLayouts(activeConfig);
-      modeButton.textContent = editMode ? "Edit" : "Control";
       modeButton.setAttribute("aria-pressed", String(editMode));
       modeButton.title = editMode ? "Switch to control mode" : "Switch to edit mode";
       document.getElementById("controller").classList.toggle("editing", editMode);

@@ -163,6 +163,7 @@ func TestClientPageShowsControlsAndFeedbackWithoutServerDashboard(t *testing.T) 
 		`id="mode-control"`,
 		`id="edit-mode"`,
 		`aria-label="Edit mode" aria-pressed="false"`,
+		`title="Switch to edit mode">Edit</button>`,
 		`id="button-dialog"`,
 		`id="button-save" disabled`,
 		`Fill Colour <input name="color" type="color"`,
@@ -171,7 +172,7 @@ func TestClientPageShowsControlsAndFeedbackWithoutServerDashboard(t *testing.T) 
 			t.Errorf("client page does not contain %q", want)
 		}
 	}
-	for _, unwanted := range []string{"QRCode", "qrcode", "SERVER_URL", "CLIENT_URL", `src="/log"`, "Quando Server", `name="threshold"`} {
+	for _, unwanted := range []string{"QRCode", "qrcode", "SERVER_URL", "CLIENT_URL", `src="/log"`, "Quando Server", `name="threshold"`, `>Mode:</span>`, `>Control</button>`} {
 		if strings.Contains(body, unwanted) {
 			t.Errorf("client page unexpectedly contains %q", unwanted)
 		}

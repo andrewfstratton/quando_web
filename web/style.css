@@ -68,6 +68,10 @@ body {
 }
 
 #edit-mode {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   border: 1px solid #53688f;
   border-radius: 4px;
   padding: 4px 8px;
@@ -77,7 +81,30 @@ body {
   touch-action: manipulation;
 }
 
-#edit-mode[aria-pressed="true"] { background: #8d5b08; }
+#edit-mode::before {
+  content: "";
+  width: 28px;
+  height: 16px;
+  border: 1px solid #53688f;
+  border-radius: 8px;
+  background: #101a2d;
+}
+#edit-mode::after {
+  content: "";
+  position: absolute;
+  left: 11px;
+  top: 50%;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #6d7988;
+  transform: translateY(-50%);
+}
+#edit-mode[aria-pressed="true"]::after {
+  background: #71ff93;
+  box-shadow: 0 0 6px #71ff93;
+  transform: translate(12px, -50%);
+}
 #controller.editing .btn { outline: 2px dashed #fff; outline-offset: -4px; }
 
 #button-dialog {

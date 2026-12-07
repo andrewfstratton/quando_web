@@ -2,15 +2,16 @@
 
 ## Editing the configuration
 
-On the controller, switch **Mode: Control** to **Edit**, then select a button to edit its
-settings. Save is available after changes; select **Cancel** or click outside
+On the controller, turn on **Edit**, then select a button to edit its settings.
+The switch's light is on in Edit mode and off in Control mode.
+Save is available after changes; select **Cancel** or click outside
 the dialog to discard them. The editor overlays the layout without resizing it,
 beside the selected button in landscape or above or below it in portrait.
 In landscape it uses at least 40% of the screen width and expands on smaller
 screens to keep the controls usable.
 It may cover the button if there is not enough room. Label and fill colour
-changes are previewed on the button until saved or discarded. Switch **Mode: Edit** to
-**Control** to use the buttons again.
+changes are previewed on the button until saved or discarded. Turn off **Edit**
+to use the buttons again.
 **Fill Colour** selects a solid colour; existing YAML colour values are
 preserved if unchanged. Sequence steps can be edited as YAML in the dialog.
 Labels are white below 60% relative luminance and black otherwise.
