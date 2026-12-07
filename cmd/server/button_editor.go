@@ -12,12 +12,13 @@ import (
 )
 
 type buttonEdit struct {
-	Revision string        `json:"revision"`
-	Layout   string        `json:"layout"`
-	Row      *int          `json:"row"`
-	Button   *int          `json:"button"`
-	Insert   string        `json:"insert"`
-	Changes  buttonChanges `json:"changes"`
+	Revision  string        `json:"revision"`
+	Layout    string        `json:"layout"`
+	Row       *int          `json:"row"`
+	Button    *int          `json:"button"`
+	Insert    string        `json:"insert"`
+	InsertRow string        `json:"insert_row"`
+	Changes   buttonChanges `json:"changes"`
 }
 
 type buttonChanges struct {
@@ -100,12 +101,12 @@ func mappingValue(node *yaml.Node, name string) (*yaml.Node, error) {
 	return nil, nil
 }
 
-func selectButtons(doc *yaml.Node, layout string, row int) (*yaml.Node, error) {
+func selectRows(doc *yaml.Node, layout string) (*yaml.Node, error) {
 	if layout != "portrait" && layout != "landscape" {
 		return nil, fmt.Errorf("invalid layout")
 	}
-	if row < 0 || len(doc.Content) == 0 {
-		return nil, fmt.Errorf("button not found in configuration")
+	if len(doc.Content) == 0 {
+		return nil, fmt.Errorf("row not found in configuration")
 	}
 	current := doc.Content[0]
 	for _, field := range []string{layout, "rows"} {
@@ -118,10 +119,21 @@ func selectButtons(doc *yaml.Node, layout string, row int) (*yaml.Node, error) {
 	if err := editableNode(current); err != nil {
 		return nil, err
 	}
-	if current.Kind != yaml.SequenceNode || row >= len(current.Content) {
+	if current.Kind != yaml.SequenceNode {
+		return nil, fmt.Errorf("rows must be a YAML list")
+	}
+	return current, nil
+}
+
+func selectButtons(doc *yaml.Node, layout string, row int) (*yaml.Node, error) {
+	current, err := selectRows(doc, layout)
+	if err != nil {
+		return nil, err
+	}
+	if row < 0 || row >= len(current.Content) {
 		return nil, fmt.Errorf("row not found in configuration")
 	}
-	current, err := mappingValue(current.Content[row], "buttons")
+	current, err = mappingValue(current.Content[row], "buttons")
 	if err != nil {
 		return nil, err
 	}
@@ -180,8 +192,34 @@ func setYAMLValue(mapping *yaml.Node, name string, value any) error {
 	return setYAMLField(mapping, name, &node)
 }
 
+func newPlaceholderButton() (*yaml.Node, error) {
+	type placeholderAction struct {
+		Type  string `yaml:"type"`
+		Steps []any  `yaml:"steps"`
+	}
+	var added yaml.Node
+	if err := added.Encode(struct {
+		Label  string            `yaml:"label"`
+		Color  string            `yaml:"color"`
+		Action placeholderAction `yaml:"action"`
+	}{
+		Label:  "New button",
+		Color:  "#3498db",
+		Action: placeholderAction{Type: "sequence", Steps: []any{}},
+	}); err != nil {
+		return nil, err
+	}
+	return &added, nil
+}
+
+func insertYAMLNode(sequence *yaml.Node, index int, node *yaml.Node) {
+	sequence.Content = append(sequence.Content, nil)
+	copy(sequence.Content[index+1:], sequence.Content[index:])
+	sequence.Content[index] = node
+}
+
 func editButtonYAML(data []byte, edit buttonEdit) ([]byte, error) {
-	if edit.Row == nil || edit.Button == nil {
+	if edit.Row == nil || (edit.Button == nil && edit.InsertRow == "") {
 		return nil, fmt.Errorf("row and button are required")
 	}
 	changes := edit.Changes
@@ -189,15 +227,42 @@ func editButtonYAML(data []byte, edit buttonEdit) ([]byte, error) {
 		(changes.Action == nil || (changes.Action.Type == nil && changes.Action.Keys == nil &&
 			changes.Action.Text == nil && changes.Action.Button == nil && changes.Action.DX == nil &&
 			changes.Action.DY == nil && changes.Action.X == nil && changes.Action.Y == nil && changes.Action.Steps == nil)))
+	if edit.InsertRow != "" && (edit.InsertRow != "before" && edit.InsertRow != "after" ||
+		edit.Insert != "" || edit.Button != nil || hasChanges) {
+		return nil, fmt.Errorf("row insert must be before or after and cannot include button settings")
+	}
 	if edit.Insert != "" && (edit.Insert != "before" && edit.Insert != "after" || hasChanges) {
 		return nil, fmt.Errorf("insert must be before or after and cannot include button changes")
 	}
-	if edit.Insert == "" && !hasChanges {
+	if edit.Insert == "" && edit.InsertRow == "" && !hasChanges {
 		return nil, fmt.Errorf("no button settings specified")
 	}
 	doc, err := parseEditableYAML(data)
 	if err != nil {
 		return nil, err
+	}
+	if edit.InsertRow != "" {
+		rows, err := selectRows(doc, edit.Layout)
+		if err != nil {
+			return nil, err
+		}
+		if *edit.Row < 0 || *edit.Row >= len(rows.Content) {
+			return nil, fmt.Errorf("row not found in configuration")
+		}
+		button, err := newPlaceholderButton()
+		if err != nil {
+			return nil, err
+		}
+		added := &yaml.Node{Kind: yaml.MappingNode, Tag: "!!map", Content: []*yaml.Node{
+			{Kind: yaml.ScalarNode, Tag: "!!str", Value: "buttons"},
+			{Kind: yaml.SequenceNode, Tag: "!!seq", Content: []*yaml.Node{button}},
+		}}
+		index := *edit.Row
+		if edit.InsertRow == "after" {
+			index++
+		}
+		insertYAMLNode(rows, index, added)
+		return encodeEditedYAML(doc)
 	}
 	if edit.Insert != "" {
 		buttons, err := selectButtons(doc, edit.Layout, *edit.Row)
@@ -207,29 +272,15 @@ func editButtonYAML(data []byte, edit buttonEdit) ([]byte, error) {
 		if *edit.Button < 0 || *edit.Button >= len(buttons.Content) {
 			return nil, fmt.Errorf("button not found in configuration")
 		}
-		type placeholderAction struct {
-			Type  string `yaml:"type"`
-			Steps []any  `yaml:"steps"`
-		}
-		var added yaml.Node
-		if err := added.Encode(struct {
-			Label  string            `yaml:"label"`
-			Color  string            `yaml:"color"`
-			Action placeholderAction `yaml:"action"`
-		}{
-			Label:  "New button",
-			Color:  "#3498db",
-			Action: placeholderAction{Type: "sequence", Steps: []any{}},
-		}); err != nil {
+		added, err := newPlaceholderButton()
+		if err != nil {
 			return nil, err
 		}
 		index := *edit.Button
 		if edit.Insert == "after" {
 			index++
 		}
-		buttons.Content = append(buttons.Content, nil)
-		copy(buttons.Content[index+1:], buttons.Content[index:])
-		buttons.Content[index] = &added
+		insertYAMLNode(buttons, index, added)
 		return encodeEditedYAML(doc)
 	}
 	button, err := selectButton(doc, edit.Layout, *edit.Row, *edit.Button)

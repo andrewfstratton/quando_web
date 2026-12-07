@@ -124,6 +124,27 @@ body {
 }
 #add-button[hidden] { display: none; }
 
+.row-add {
+  position: absolute;
+  z-index: 2;
+  left: 50%;
+  width: 60px;
+  height: 26px;
+  padding: 0;
+  transform: translate(-50%, -50%);
+  border: 1px solid #fff;
+  border-radius: 13px;
+  background: #25375c;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.row-add-top { top: 13px; }
+.row-add-between { top: calc(100% + 2px); }
+.row-add-bottom { top: calc(100% - 13px); }
+
 #button-dialog {
   position: fixed;
   inset: auto;
@@ -193,11 +214,19 @@ body {
 }
 
 .grid-row {
+  position: relative;
   display: grid;
   gap: 4px;
   flex: 1;
   min-height: 0;
 }
+#controller.editing .grid {
+  overflow-y: auto;
+  touch-action: pan-y;
+}
+#controller.editing .grid-row { min-height: 48px; }
+#controller.editing .grid-row:first-child,
+#controller.editing .grid-row:last-child { min-height: 80px; }
 
 /* Buttons must allow shrinking */
 .btn {

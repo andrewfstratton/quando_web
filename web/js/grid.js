@@ -96,6 +96,26 @@ const GRID = (function () {
       grid.appendChild(rowElement);
     });
 
+    if (editMode) {
+      const visibleRows = grid.querySelectorAll(".grid-row");
+      visibleRows.forEach((row, index) => {
+        const rowNumber = Number(row.querySelector(".btn").dataset.row) + 1;
+        const addRow = (side, position) => {
+          const button = document.createElement("button");
+          button.type = "button";
+          button.className = "row-add row-add-" + position;
+          button.dataset.side = side;
+          button.textContent = "+ row";
+          const direction = side === "before" ? "above" : "below";
+          button.setAttribute("aria-label", "Add row " + direction + " row " + rowNumber);
+          button.title = "Add row " + direction;
+          row.appendChild(button);
+        };
+        if (index === 0) addRow("before", "top");
+        addRow("after", index === visibleRows.length - 1 ? "bottom" : "between");
+      });
+    }
+
     container.appendChild(grid);
     const canvas = document.createElement("canvas");
     canvas.width = canvas.height = 1;
@@ -107,6 +127,12 @@ const GRID = (function () {
       return;
     }
     buttons.forEach((button) => updateButtonContrast(context, button));
+  }
+
+  function autoOrientation(config) {
+    const preferred = window.matchMedia("(orientation: portrait)").matches ? "portrait" : "landscape";
+    const layout = config[preferred];
+    return layout && layout.rows.length > 0 ? preferred : (preferred === "portrait" ? "landscape" : "portrait");
   }
 
   function renderLayouts(config, selectedLayout = null) {
@@ -122,16 +148,8 @@ const GRID = (function () {
     }
 
     if (config.orientation === "auto") {
-      const preferredOrientation = window.matchMedia("(orientation: portrait)").matches
-        ? "portrait"
-        : "landscape";
-      const fallbackOrientation = preferredOrientation === "portrait" ? "landscape" : "portrait";
-      const preferredLayout = config[preferredOrientation];
-      const fallbackLayout = config[fallbackOrientation];
-      const orientation = preferredLayout && preferredLayout.rows.length > 0
-        ? preferredOrientation
-        : fallbackOrientation;
-      const layout = orientation === preferredOrientation ? preferredLayout : fallbackLayout;
+      const orientation = autoOrientation(config);
+      const layout = config[orientation];
       renderGrid(layout ? layout.rows : [], layoutContainer, orientation);
       return;
     }
@@ -338,43 +356,47 @@ const GRID = (function () {
     const addButton = document.getElementById("add-button");
     if (!editMode || addingButton || openingEditor || document.getElementById("edit-mode").disabled ||
         document.getElementById("button-dialog").open ||
-        event.pointerType === "touch" || event.buttons) {
+        event.pointerType === "touch") {
       clearInsertHover();
       return;
     }
     if (event.target === addButton && insertHover) return;
+    if (event.buttons) {
+      clearInsertHover();
+      return;
+    }
     const el = event.target.closest(".btn");
     if (!el || !document.getElementById("controller").contains(el)) {
       clearInsertHover();
       return;
     }
     const rect = el.getBoundingClientRect();
-    const fraction = (event.clientX - rect.left) / rect.width;
-    const side = fraction >= 0 && fraction <= 0.08 ? "before"
-      : fraction >= 0.92 && fraction <= 1 ? "after" : null;
+    const x = (event.clientX - rect.left) / rect.width;
+    const side = x >= 0 && x <= 0.08 ? "before" : x >= 0.92 && x <= 1 ? "after" : null;
     if (!side) {
       clearInsertHover();
       return;
     }
     if (insertHover && insertHover.el === el && insertHover.side === side) return;
     clearInsertHover();
-    insertHover = { el, side };
+    insertHover = { el, side, kind: "button" };
     const neighbor = side === "before" ? el.previousElementSibling : el.nextElementSibling;
-    let x = side === "before" ? rect.left + rect.width * 0.04 : rect.right - rect.width * 0.04;
+    let left = side === "before" ? rect.left + rect.width * 0.04 : rect.right - rect.width * 0.04;
     if (neighbor && neighbor.classList.contains("btn")) {
       const adjacent = neighbor.getBoundingClientRect();
-      x = side === "before" ? (adjacent.right + rect.left) / 2 : (rect.right + adjacent.left) / 2;
+      left = side === "before" ? (adjacent.right + rect.left) / 2 : (rect.right + adjacent.left) / 2;
     }
-    addButton.style.left = Math.max(0, Math.min(window.innerWidth - 28, x - 14)) + "px";
+    addButton.style.left = Math.max(0, Math.min(window.innerWidth - 28, left - 14)) + "px";
     addButton.style.top = Math.max(0, Math.min(window.innerHeight - 28, rect.top + rect.height / 2 - 14)) + "px";
     addButton.setAttribute("aria-label", "Add button " + side + " " + el.textContent);
     addButton.title = side === "before" ? "Add button to the left" : "Add button to the right";
     addButton.hidden = false;
   }
 
-  async function insertButton() {
-    if (!insertHover || addingButton || !editMode || document.getElementById("edit-mode").disabled) return;
-    const { el, side } = insertHover;
+  async function insertButton(selection) {
+    if (!selection || addingButton || openingEditor || !editMode ||
+        document.getElementById("button-dialog").open || document.getElementById("edit-mode").disabled) return;
+    const { el, side, kind } = selection;
     const layout = el.dataset.layout;
     const row = Number(el.dataset.row);
     const index = Number(el.dataset.button);
@@ -384,11 +406,14 @@ const GRID = (function () {
     const modeButton = document.getElementById("edit-mode");
     modeButton.disabled = true;
     let conflict = false;
+    const request = kind === "row"
+      ? { revision, layout, row, insert_row: side }
+      : { revision, layout, row, button: index, insert: side };
     try {
       const response = await fetch("/api/config/yaml", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ revision, layout, row, button: index, insert: side }),
+        body: JSON.stringify(request),
       });
       conflict = response.status === 409;
       if (!response.ok) throw new Error((await response.text()).trim());
@@ -396,12 +421,14 @@ const GRID = (function () {
       activeConfig = result.config;
       editorRevision = result.revision;
       renderLayouts(activeConfig, layout);
-      const newIndex = index + (side === "after" ? 1 : 0);
-      const added = document.querySelector(`.btn[data-layout="${layout}"][data-row="${row}"][data-button="${newIndex}"]`);
+      const newRow = kind === "row" ? row + (side === "after" ? 1 : 0) : row;
+      const newIndex = kind === "row" ? 0 : index + (side === "after" ? 1 : 0);
+      const added = document.querySelector(`.btn[data-layout="${layout}"][data-row="${newRow}"][data-button="${newIndex}"]`);
       if (!added) throw new Error("Could not find the new button in the layout");
+      added.scrollIntoView({ block: "nearest", inline: "nearest" });
       await openButtonEditor(added, "[]\n");
     } catch (error) {
-      showError("Could not add button: " + error.message);
+      showError("Could not add " + kind + ": " + error.message);
     } finally {
       addingButton = false;
       modeButton.disabled = false;
@@ -425,6 +452,12 @@ const GRID = (function () {
     });
 
     gridContainer.addEventListener("click", (e) => {
+      const rowControl = e.target.closest(".row-add");
+      if (rowControl && editMode) {
+        const el = rowControl.parentElement.querySelector(".btn");
+        void insertButton({ el, side: rowControl.dataset.side, kind: "row" });
+        return;
+      }
       const el = e.target.closest(".btn");
       if (editMode && el && !addingButton) void openButtonEditor(el);
     });
@@ -464,7 +497,7 @@ const GRID = (function () {
       if (document.getElementById("layout-container").contains(event.target)) clearInsertHover();
     }, true);
     window.addEventListener("resize", clearInsertHover);
-    document.getElementById("add-button").addEventListener("click", insertButton);
+    document.getElementById("add-button").addEventListener("click", () => void insertButton(insertHover));
   }
 
   async function editorSnapshot(params = "") {
@@ -853,7 +886,8 @@ const GRID = (function () {
 
   function handleOrientationChange(config) {
     if (config && config.orientation === "auto" && !document.getElementById("button-dialog").open) {
-      renderLayouts(config);
+      const grid = document.querySelector("#layout-container .grid");
+      if (!grid || grid.dataset.layout !== autoOrientation(config)) renderLayouts(config);
     }
   }
 

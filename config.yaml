@@ -34,6 +34,12 @@ landscape: # Default layout for landscape mode
               - Shift
               - b
     - buttons:
+        - label: New button
+          color: '#3498db'
+          action:
+            type: sequence
+            steps: []
+    - buttons:
         - label: !!merge <<
           color: '#3498db'
           action:
