@@ -107,6 +107,23 @@ body {
 }
 #controller.editing .btn { outline: 2px dashed #fff; outline-offset: -4px; }
 
+#add-button {
+  position: fixed;
+  z-index: 10;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid #fff;
+  border-radius: 50%;
+  background: #25375c;
+  color: #fff;
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+#add-button[hidden] { display: none; }
+
 #button-dialog {
   position: fixed;
   inset: auto;

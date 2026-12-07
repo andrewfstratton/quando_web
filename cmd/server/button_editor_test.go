@@ -81,6 +81,168 @@ portrait:
 	}
 }
 
+func TestButtonEditorInsertsAdjacentButton(t *testing.T) {
+	initial := `# preserve comment
+orientation: auto
+landscape:
+  rows:
+    - buttons:
+        - label: First
+          action: {type: key, keys: a}
+        - label: Second
+          action: {type: key, keys: b}
+    - buttons:
+        - label: Bottom
+          action: {type: key, keys: z}
+portrait:
+  rows:
+    - buttons:
+        - label: Portrait
+          action: {type: key, keys: p}
+`
+	for _, tc := range []struct {
+		name, layout, side string
+		row, button        int
+		want               []string
+	}{
+		{"before first", "landscape", "before", 0, 0, []string{"New button", "First", "Second"}},
+		{"after first", "landscape", "after", 0, 0, []string{"First", "New button", "Second"}},
+		{"after last", "landscape", "after", 0, 1, []string{"First", "Second", "New button"}},
+		{"other row", "landscape", "before", 1, 0, []string{"New button", "Bottom"}},
+		{"portrait", "portrait", "before", 0, 0, []string{"New button", "Portrait"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "config.yaml")
+			if err := os.WriteFile(path, []byte(initial), 0600); err != nil {
+				t.Fatal(err)
+			}
+			handler := newConfigEditorHandler(path)
+			request := map[string]any{
+				"revision": configRevision([]byte(initial)), "layout": tc.layout,
+				"row": tc.row, "button": tc.button, "insert": tc.side,
+			}
+			response := editorRequest(t, handler, http.MethodPatch, request)
+			if response.Code != http.StatusOK {
+				t.Fatalf("insert = %d %q", response.Code, response.Body.String())
+			}
+			var result editableConfig
+			if err := json.Unmarshal(response.Body.Bytes(), &result); err != nil {
+				t.Fatal(err)
+			}
+			buttons := result.Config.Landscape.Rows[tc.row].Buttons
+			if tc.layout == "portrait" {
+				buttons = result.Config.Portrait.Rows[0].Buttons
+			}
+			var labels []string
+			for _, button := range buttons {
+				labels = append(labels, button.Label)
+				if button.Label == "New button" && (button.Action.Type != "sequence" || len(button.Action.Steps) != 0) {
+					t.Fatalf("new button should do nothing until configured: %+v", button)
+				}
+			}
+			if !reflect.DeepEqual(labels, tc.want) {
+				t.Fatalf("labels = %v, want %v", labels, tc.want)
+			}
+			if tc.layout == "landscape" && result.Config.Portrait.Rows[0].Buttons[0].Label != "Portrait" {
+				t.Fatal("insertion changed the other layout")
+			}
+			if tc.layout == "portrait" && result.Config.Landscape.Rows[0].Buttons[0].Label != "First" {
+				t.Fatal("insertion changed the other layout")
+			}
+			saved, err := os.ReadFile(path)
+			if err != nil || !strings.Contains(string(saved), "# preserve comment") || result.Revision != configRevision(saved) {
+				t.Fatalf("saved YAML/revision = %q, %q, %v", saved, result.Revision, err)
+			}
+			if response = editorRequest(t, handler, http.MethodPatch, request); response.Code != http.StatusConflict {
+				t.Fatalf("stale insert = %d %q", response.Code, response.Body.String())
+			}
+			newIndex := tc.button
+			if tc.side == "after" {
+				newIndex++
+			}
+			response = editorRequest(t, handler, http.MethodPatch, map[string]any{
+				"revision": result.Revision, "layout": tc.layout, "row": tc.row, "button": newIndex,
+				"changes": map[string]any{
+					"label":  "Configured",
+					"action": map[string]any{"type": "key", "keys": []string{"a"}},
+				},
+			})
+			if response.Code != http.StatusOK {
+				t.Fatalf("edit inserted button = %d %q", response.Code, response.Body.String())
+			}
+			if err := json.Unmarshal(response.Body.Bytes(), &result); err != nil {
+				t.Fatal(err)
+			}
+			buttons = result.Config.Landscape.Rows[tc.row].Buttons
+			if tc.layout == "portrait" {
+				buttons = result.Config.Portrait.Rows[tc.row].Buttons
+			}
+			if button := buttons[newIndex]; button.Label != "Configured" ||
+				button.Action.Type != "key" || !reflect.DeepEqual(button.Action.Keys, controller.KeyList{"a"}) {
+				t.Fatalf("edited inserted button = %+v", button)
+			}
+		})
+	}
+}
+
+func TestButtonEditorRejectsInvalidInsert(t *testing.T) {
+	initial := "landscape:\n  rows:\n    - buttons:\n        - &shared {label: First, action: {type: key, keys: a}}\n        - *shared\n"
+	for _, tc := range []struct {
+		side    string
+		button  int
+		changes map[string]any
+	}{
+		{"middle", 0, nil},
+		{"before", -1, nil},
+		{"after", 2, nil},
+		{"before", 0, map[string]any{"label": "ignored"}},
+	} {
+		path := filepath.Join(t.TempDir(), "config.yaml")
+		if err := os.WriteFile(path, []byte(initial), 0600); err != nil {
+			t.Fatal(err)
+		}
+		response := editorRequest(t, newConfigEditorHandler(path), http.MethodPatch, map[string]any{
+			"revision": configRevision([]byte(initial)), "layout": "landscape",
+			"row": 0, "button": tc.button, "insert": tc.side, "changes": tc.changes,
+		})
+		if response.Code != http.StatusBadRequest {
+			t.Fatalf("invalid insert %+v = %d %q", tc, response.Code, response.Body.String())
+		}
+		if saved, err := os.ReadFile(path); err != nil || string(saved) != initial {
+			t.Fatalf("invalid insert changed YAML: %q, %v", saved, err)
+		}
+	}
+}
+
+func TestButtonEditorInsertsNextToAliasedButton(t *testing.T) {
+	initial := []byte("landscape:\n  rows:\n    - buttons:\n        - &shared {label: First, action: {type: key, keys: a}}\n        - *shared\n")
+	row, index := 0, 1
+	updated, err := editButtonYAML(initial, buttonEdit{Layout: "landscape", Row: &row, Button: &index, Insert: "before"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(updated), "&shared") || !strings.Contains(string(updated), "*shared") {
+		t.Fatalf("insert lost anchor or alias: %s", updated)
+	}
+	config, err := controller.Parse(updated)
+	if err != nil {
+		t.Fatal(err)
+	}
+	buttons := config.Landscape.Rows[0].Buttons
+	if len(buttons) != 3 || buttons[0].Label != "First" || buttons[1].Label != "New button" || buttons[2].Label != "First" {
+		t.Fatalf("unexpected buttons: %+v", buttons)
+	}
+}
+
+func TestButtonEditorRejectsInsertIntoAnchoredList(t *testing.T) {
+	initial := []byte("landscape:\n  rows:\n    - buttons: &shared\n        - {label: First, action: {type: key, keys: a}}\n    - buttons: *shared\n")
+	row, index := 0, 0
+	_, err := editButtonYAML(initial, buttonEdit{Layout: "landscape", Row: &row, Button: &index, Insert: "after"})
+	if err == nil || !strings.Contains(err.Error(), "anchors and aliases") {
+		t.Fatalf("insert into anchored list: %v", err)
+	}
+}
+
 func TestButtonEditorRejectsInvalidSettingsWithoutWriting(t *testing.T) {
 	initial := "landscape:\n  rows:\n    - buttons:\n        - action: {type: key, keys: a}\n"
 	path := filepath.Join(t.TempDir(), "config.yaml")

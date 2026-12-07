@@ -10,6 +10,8 @@ const GRID = (function () {
   let selectedButton = null;
   let openingEditor = false;
   let savingButton = false;
+  let addingButton = false;
+  let insertHover = null;
 
   // ── Toggle state: maps button element -> boolean (on/off) ──
   const toggleStates = new Map();
@@ -107,11 +109,17 @@ const GRID = (function () {
     buttons.forEach((button) => updateButtonContrast(context, button));
   }
 
-  function renderLayouts(config) {
+  function renderLayouts(config, selectedLayout = null) {
     const layoutContainer = document.getElementById("layout-container");
     if (!layoutContainer) return;
 
+    clearInsertHover();
     layoutContainer.replaceChildren();
+
+    if (selectedLayout) {
+      renderGrid(config[selectedLayout].rows, layoutContainer, selectedLayout);
+      return;
+    }
 
     if (config.orientation === "auto") {
       const preferredOrientation = window.matchMedia("(orientation: portrait)").matches
@@ -321,6 +329,86 @@ const GRID = (function () {
 
   // ── Event delegation ───────────────────────────────────────
 
+  function clearInsertHover() {
+    insertHover = null;
+    document.getElementById("add-button").hidden = true;
+  }
+
+  function updateInsertHover(event) {
+    const addButton = document.getElementById("add-button");
+    if (!editMode || addingButton || openingEditor || document.getElementById("edit-mode").disabled ||
+        document.getElementById("button-dialog").open ||
+        event.pointerType === "touch" || event.buttons) {
+      clearInsertHover();
+      return;
+    }
+    if (event.target === addButton && insertHover) return;
+    const el = event.target.closest(".btn");
+    if (!el || !document.getElementById("controller").contains(el)) {
+      clearInsertHover();
+      return;
+    }
+    const rect = el.getBoundingClientRect();
+    const fraction = (event.clientX - rect.left) / rect.width;
+    const side = fraction >= 0 && fraction <= 0.08 ? "before"
+      : fraction >= 0.92 && fraction <= 1 ? "after" : null;
+    if (!side) {
+      clearInsertHover();
+      return;
+    }
+    if (insertHover && insertHover.el === el && insertHover.side === side) return;
+    clearInsertHover();
+    insertHover = { el, side };
+    const neighbor = side === "before" ? el.previousElementSibling : el.nextElementSibling;
+    let x = side === "before" ? rect.left + rect.width * 0.04 : rect.right - rect.width * 0.04;
+    if (neighbor && neighbor.classList.contains("btn")) {
+      const adjacent = neighbor.getBoundingClientRect();
+      x = side === "before" ? (adjacent.right + rect.left) / 2 : (rect.right + adjacent.left) / 2;
+    }
+    addButton.style.left = Math.max(0, Math.min(window.innerWidth - 28, x - 14)) + "px";
+    addButton.style.top = Math.max(0, Math.min(window.innerHeight - 28, rect.top + rect.height / 2 - 14)) + "px";
+    addButton.setAttribute("aria-label", "Add button " + side + " " + el.textContent);
+    addButton.title = side === "before" ? "Add button to the left" : "Add button to the right";
+    addButton.hidden = false;
+  }
+
+  async function insertButton() {
+    if (!insertHover || addingButton || !editMode || document.getElementById("edit-mode").disabled) return;
+    const { el, side } = insertHover;
+    const layout = el.dataset.layout;
+    const row = Number(el.dataset.row);
+    const index = Number(el.dataset.button);
+    const revision = editorRevision;
+    clearInsertHover();
+    addingButton = true;
+    const modeButton = document.getElementById("edit-mode");
+    modeButton.disabled = true;
+    let conflict = false;
+    try {
+      const response = await fetch("/api/config/yaml", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ revision, layout, row, button: index, insert: side }),
+      });
+      conflict = response.status === 409;
+      if (!response.ok) throw new Error((await response.text()).trim());
+      const result = await response.json();
+      activeConfig = result.config;
+      editorRevision = result.revision;
+      renderLayouts(activeConfig, layout);
+      const newIndex = index + (side === "after" ? 1 : 0);
+      const added = document.querySelector(`.btn[data-layout="${layout}"][data-row="${row}"][data-button="${newIndex}"]`);
+      if (!added) throw new Error("Could not find the new button in the layout");
+      await openButtonEditor(added, "[]\n");
+    } catch (error) {
+      showError("Could not add button: " + error.message);
+    } finally {
+      addingButton = false;
+      modeButton.disabled = false;
+      if (conflict) void refreshEditor();
+    }
+  }
+
   function setupEventListeners() {
     const gridContainer = document.getElementById("controller");
     if (!gridContainer) return;
@@ -338,7 +426,7 @@ const GRID = (function () {
 
     gridContainer.addEventListener("click", (e) => {
       const el = e.target.closest(".btn");
-      if (editMode && el) void openButtonEditor(el);
+      if (editMode && el && !addingButton) void openButtonEditor(el);
     });
 
     gridContainer.addEventListener("pointermove", (e) => {
@@ -368,6 +456,15 @@ const GRID = (function () {
         e.preventDefault();
       }
     });
+    document.addEventListener("pointermove", updateInsertHover);
+    document.addEventListener("pointerout", (event) => {
+      if (!event.relatedTarget) clearInsertHover();
+    });
+    document.addEventListener("scroll", (event) => {
+      if (document.getElementById("layout-container").contains(event.target)) clearInsertHover();
+    }, true);
+    window.addEventListener("resize", clearInsertHover);
+    document.getElementById("add-button").addEventListener("click", insertButton);
   }
 
   async function editorSnapshot(params = "") {
@@ -390,6 +487,7 @@ const GRID = (function () {
 
   async function switchMode() {
     const modeButton = document.getElementById("edit-mode");
+    clearInsertHover();
     modeButton.disabled = true;
     try {
       const snapshot = await editorSnapshot();
@@ -466,16 +564,17 @@ const GRID = (function () {
     updateButtonContrast(context, el);
   }
 
-  async function openButtonEditor(el) {
+  async function openButtonEditor(el, initialSteps) {
     if (openingEditor || document.getElementById("button-dialog").open) return;
+    clearInsertHover();
     const layout = el.dataset.layout;
     const row = Number(el.dataset.row);
     const index = Number(el.dataset.button);
     const revision = editorRevision;
     const button = activeConfig[layout].rows[row].buttons[index];
     const action = button.action || {};
-    let steps = "[]\n";
-    if (action.type === "sequence") {
+    let steps = initialSteps || "[]\n";
+    if (action.type === "sequence" && initialSteps === undefined) {
       openingEditor = true;
       try {
         const query = new URLSearchParams({ layout, row, button: index, revision });
@@ -606,10 +705,11 @@ const GRID = (function () {
   }
 
   async function refreshEditor() {
+    if (addingButton) return;
     const revision = editorRevision;
     try {
       const snapshot = await editorSnapshot();
-      if (!editMode || editorRevision !== revision || snapshot.revision === editorRevision) return;
+      if (addingButton || !editMode || editorRevision !== revision || snapshot.revision === editorRevision) return;
       if (document.getElementById("button-dialog").open) {
         document.getElementById("button-error").textContent =
           "Configuration changed elsewhere. Copy your edits, cancel, and select the button again.";

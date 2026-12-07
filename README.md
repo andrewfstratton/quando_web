@@ -4,6 +4,9 @@
 
 On the controller, turn on **Edit**, then select a button to edit its settings.
 The switch's light is on in Edit mode and off in Control mode.
+In Edit mode, hover over the left or right edge of a button and select
+**+** to add a button on that side. The new, initially inactive button is saved
+immediately and its settings open; cancelling leaves it in the layout.
 Save is available after changes; select **Cancel** or click outside
 the dialog to discard them. The editor overlays the layout without resizing it,
 beside the selected button in landscape or above or below it in portrait.
