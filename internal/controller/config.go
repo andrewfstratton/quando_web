@@ -1,7 +1,7 @@
 // Package controller loads and validates the grid layout configuration from
 // config.yaml. The YAML file defines an orientation mode plus one or two
 // independent layouts (portrait and landscape), each a list of rows; every row
-// holds a list of buttons with a label, a color and an action.
+// holds a list of buttons or non-interactive labels.
 package controller
 
 import (
@@ -31,9 +31,9 @@ type Row struct {
 	Buttons []Button `yaml:"buttons" json:"buttons"`
 }
 
-// Button describes one controller button: its label, colour and the action it
-// triggers when pressed by a device.
+// Button describes a controller button or a non-interactive label.
 type Button struct {
+	Kind   string `yaml:"kind,omitempty" json:"kind,omitempty"` // empty or button; label for spacers
 	Label  string `yaml:"label" json:"label"`
 	Color  string `yaml:"color" json:"color"`
 	Action Action `yaml:"action" json:"action"`
@@ -220,6 +220,17 @@ func (c *Config) Validate() error {
 	}
 	checkButtons := func(btns []Button, context string) error {
 		for i, b := range btns {
+			if b.Kind != "" && b.Kind != "button" && b.Kind != "label" {
+				return fmt.Errorf("%s item %d: unknown kind %q", context, i+1, b.Kind)
+			}
+			if b.Kind == "label" {
+				if b.Toggle || b.Action.Type != "" || len(b.Action.Keys) != 0 ||
+					b.Action.Text != "" || b.Action.Button != "" || b.Action.DX != 0 ||
+					b.Action.DY != 0 || b.Action.X != 0 || b.Action.Y != 0 || len(b.Action.Steps) != 0 {
+					return fmt.Errorf("%s label %d must not have an action or toggle", context, i+1)
+				}
+				continue
+			}
 			// toggle buttons must have an action with a type (press/release, type, etc.)
 			if b.Toggle && b.Action.Type == "" {
 				return fmt.Errorf("%s button %d (%q): toggle buttons must specify an action type", context, i+1, b.Label)

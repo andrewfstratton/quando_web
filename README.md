@@ -7,9 +7,12 @@ The switch's light is on in Edit mode and off in Control mode.
 In Edit mode, select **+** at the edge of a row or between buttons to add a
 button. Use the **+ row** controls at the right to add a row above, between, or
 below existing rows.
+To add a non-interactive label or spacer, select **+** and choose **Label**
+as the item type. New labels have empty text and the controller background
+colour; text and fill colour can be changed in the editor.
 The layout fits the screen without scrolling; crowded layouts use smaller buttons.
-Select the trash icon at the bottom centre of a button to delete it after confirmation.
-Deleting the last button in a row also deletes that row. An empty layout can
+Select the trash icon at the bottom centre of a button or label to delete it after confirmation.
+Deleting the last item in a row also deletes that row. An empty layout can
 be repopulated using **+ row**.
 A new row starts with one button. The new, initially inactive button is saved
 immediately and its settings open; cancelling leaves it in the layout.
@@ -24,6 +27,8 @@ to use the buttons again.
 **Fill Colour** selects a solid colour; existing YAML colour values are
 preserved if unchanged. Sequence steps can be edited as YAML in the dialog.
 Labels are white below 60% relative luminance and black otherwise.
+In YAML, use `kind: label` for a label without an action or toggle. Omitting
+its `color` makes its background transparent.
 
 For whole-file editing, select **Edit configuration** on the server dashboard.
 Saves are validated and connected controllers reload automatically. If the file

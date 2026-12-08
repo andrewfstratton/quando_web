@@ -83,12 +83,15 @@ const GRID = (function () {
         ? `min(4px, ${50 / (row.buttons.length - 1)}cqw)` : "4px");
 
       row.buttons.forEach((btn, buttonIndex) => {
-        const el = document.createElement("button");
-        el.className = "btn";
+        const isLabel = btn.kind === "label";
+        const el = document.createElement(isLabel && !editMode ? "div" : "button");
+        el.className = isLabel ? "btn grid-label" : "btn";
+        if (isLabel && editMode) el.setAttribute("aria-label", `Edit label ${btn.label || "(empty)"}`);
+        if (isLabel && !editMode && !btn.label) el.setAttribute("aria-hidden", "true");
         el.textContent = btn.label;
-        el.style.backgroundColor = btn.color || "#3498db";
-        el.dataset.actionType = btn.action.type;
-        el.dataset.config = JSON.stringify(btn.action);
+        el.style.backgroundColor = btn.color || (isLabel ? "transparent" : "#3498db");
+        el.dataset.actionType = (btn.action || {}).type || "";
+        el.dataset.config = JSON.stringify(btn.action || {});
         el.dataset.toggle = btn.toggle ? "true" : "false";
         el.dataset.layout = orientation;
         el.dataset.row = rowIndex;
@@ -108,8 +111,9 @@ const GRID = (function () {
           path.setAttribute("d", "M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 10v7M14 10v7");
           icon.appendChild(path);
           remove.appendChild(icon);
-          remove.title = "Delete button";
-          remove.setAttribute("aria-label", `Delete button ${btn.label}`);
+          const item = isLabel ? "label" : "button";
+          remove.title = `Delete ${item}`;
+          remove.setAttribute("aria-label", `Delete ${item} ${btn.label || "(empty)"}`);
           const fraction = (buttonIndex + 0.5) / row.buttons.length;
           remove.style.left = `calc(${100 * fraction}% + var(--column-gap) * ${fraction - 0.5})`;
           rowElement.appendChild(remove);
@@ -128,9 +132,10 @@ const GRID = (function () {
           button.textContent = "+";
           const between = side === "after" && index < row.buttons.length - 1;
           button.title = between ? "Insert between" : side === "before" ? "Add button to the left" : "Add button to the right";
+          const itemName = (item) => item.label || (item.kind === "label" ? "(empty label)" : "(unnamed button)");
           button.setAttribute("aria-label", between
-            ? `Insert button between ${row.buttons[index].label} and ${row.buttons[index + 1].label}`
-            : `${button.title} of ${row.buttons[index].label}`);
+            ? `Insert button between ${itemName(row.buttons[index])} and ${itemName(row.buttons[index + 1])}`
+            : `${button.title} of ${itemName(row.buttons[index])}`);
           const fraction = (index + 1) / row.buttons.length;
           button.style.left = side === "before" ? "0" : between
             ? `calc(${100 * fraction}% + var(--column-gap) * ${fraction - 0.5})` : "100%";
@@ -454,9 +459,11 @@ const GRID = (function () {
     const layout = el.dataset.layout;
     const row = Number(el.dataset.row);
     const button = Number(el.dataset.button);
-    const label = activeConfig[layout].rows[row].buttons[button].label || "(unnamed)";
+    const item = activeConfig[layout].rows[row].buttons[button];
+    const label = item.label || "(unnamed)";
     const last = activeConfig[layout].rows[row].buttons.length === 1;
-    const message = `Delete button "${label}"?` + (last ? " This will also delete its row." : "");
+    const message = `Delete ${item.kind === "label" ? "label" : "button"} "${label}"?` +
+      (last ? " This will also delete its row." : "");
     if (!window.confirm(message)) return;
     addingButton = true;
     const modeButton = document.getElementById("edit-mode");
@@ -489,7 +496,7 @@ const GRID = (function () {
 
     gridContainer.addEventListener("pointerdown", (e) => {
       const el = e.target.closest(".btn");
-      if (!el || editMode || activePointers.has(e.pointerId)) return;
+      if (!el || el.classList.contains("grid-label") || editMode || activePointers.has(e.pointerId)) return;
       e.preventDefault();
       const state = handleButtonPress(el);
       activePointers.set(e.pointerId, state);
@@ -590,8 +597,13 @@ const GRID = (function () {
 
   function updateActionFields() {
     const form = document.getElementById("button-form");
+    const isLabel = form.elements.kind.value === "label";
+    document.getElementById("button-dialog-title").textContent = isLabel ? "Label settings" : "Button settings";
+    form.querySelectorAll("[data-button-only]").forEach((group) => {
+      group.hidden = isLabel;
+    });
     form.querySelectorAll("[data-action]").forEach((group) => {
-      group.hidden = group.dataset.action !== form.elements.type.value;
+      group.hidden = isLabel || group.dataset.action !== form.elements.type.value;
     });
   }
 
@@ -600,6 +612,8 @@ const GRID = (function () {
     canvas.width = canvas.height = 1;
     const context = canvas.getContext("2d");
     if (!context) throw new Error("Colour picker is unavailable");
+    context.fillStyle = getComputedStyle(document.body).backgroundColor;
+    context.fillRect(0, 0, 1, 1);
     context.fillStyle = getComputedStyle(el).backgroundColor;
     context.fillRect(0, 0, 1, 1);
     const pixels = context.getImageData(0, 0, 1, 1).data;
@@ -632,6 +646,7 @@ const GRID = (function () {
     const fields = document.getElementById("button-form").elements;
     const el = selectedButton.el;
     el.textContent = fields.label.value;
+    el.classList.toggle("grid-label", fields.kind.value === "label");
     el.style.backgroundColor = fields.color.value === selectedButton.pickerColor
       ? selectedButton.originalColor : fields.color.value;
     const canvas = document.createElement("canvas");
@@ -671,6 +686,7 @@ const GRID = (function () {
     if (!editMode || revision !== editorRevision || !el.isConnected) return;
     const form = document.getElementById("button-form");
     const fields = form.elements;
+    fields.kind.value = button.kind === "label" ? "label" : "button";
     fields.label.value = button.label || "";
     try {
       fields.color.value = pickerColor(el);
@@ -681,14 +697,18 @@ const GRID = (function () {
     fields.toggle.checked = Boolean(button.toggle);
     const customOption = form.querySelector("option[data-custom]");
     if (customOption) customOption.remove();
-    if (![...fields.type.options].some((option) => option.value === action.type)) {
+    if (button.kind === "label") {
+      fields.type.value = "sequence";
+    } else if (![...fields.type.options].some((option) => option.value === action.type)) {
       const option = document.createElement("option");
       option.value = action.type || "";
       option.textContent = action.type || "(no action)";
       option.dataset.custom = "true";
       fields.type.appendChild(option);
+      fields.type.value = option.value;
+    } else {
+      fields.type.value = action.type || "";
     }
-    fields.type.value = action.type || "";
     fields.keys.value = (action.keys || []).join("\n");
     fields.steps.value = steps;
     fields.text.value = action.text || "";
@@ -699,6 +719,7 @@ const GRID = (function () {
     fields.y.value = action.y || 0;
     selectedButton = {
       layout, row, index, button, steps, revision, el,
+      isNew: initialSteps !== undefined, labelDefaultsApplied: false,
       pickerColor: fields.color.value, originalColor: el.style.backgroundColor,
       originalContrast: ["needs-dark-text", "needs-dark-text-active", "contrast-unknown"]
         .filter((name) => el.classList.contains(name)),
@@ -722,6 +743,8 @@ const GRID = (function () {
     };
     changed(changes, "label", fields.label.value, original.label || "");
     changed(changes, "color", fields.color.value, selectedButton.pickerColor);
+    changed(changes, "kind", fields.kind.value, original.kind === "label" ? "label" : "button");
+    if (fields.kind.value === "label") return changes;
     changed(changes, "toggle", fields.toggle.checked, Boolean(original.toggle));
     const type = fields.type.value;
     changed(actionChanges, "type", type, action.type || "");
@@ -808,6 +831,22 @@ const GRID = (function () {
     document.getElementById("edit-mode").addEventListener("click", switchMode);
     const form = document.getElementById("button-form");
     form.elements.type.addEventListener("change", updateActionFields);
+    form.elements.kind.addEventListener("change", () => {
+      if (form.elements.kind.value === "label" && selectedButton &&
+          selectedButton.isNew && !selectedButton.labelDefaultsApplied) {
+        try {
+          form.elements.color.value = pickerColor(document.body);
+        } catch (error) {
+          showError("Could not select the background colour: " + error.message);
+          return;
+        }
+        form.elements.label.value = "";
+        selectedButton.labelDefaultsApplied = true;
+      }
+      updateActionFields();
+      previewButton();
+      updateSaveButton();
+    });
     form.addEventListener("input", updateSaveButton);
     form.addEventListener("change", updateSaveButton);
     const previewChangedField = (event) => {
@@ -842,6 +881,7 @@ const GRID = (function () {
       if (selectedButton && selectedButton.el.isConnected) {
         selectedButton.el.textContent = selectedButton.button.label || "";
         selectedButton.el.style.backgroundColor = selectedButton.originalColor;
+        selectedButton.el.classList.toggle("grid-label", selectedButton.button.kind === "label");
         for (const name of ["needs-dark-text", "needs-dark-text-active", "contrast-unknown"]) {
           selectedButton.el.classList.toggle(name, selectedButton.originalContrast.includes(name));
         }

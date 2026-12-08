@@ -23,6 +23,7 @@ type buttonEdit struct {
 }
 
 type buttonChanges struct {
+	Kind   *string        `json:"kind"`
 	Label  *string        `json:"label"`
 	Color  *string        `json:"color"`
 	Toggle *bool          `json:"toggle"`
@@ -193,6 +194,23 @@ func setYAMLValue(mapping *yaml.Node, name string, value any) error {
 	return setYAMLField(mapping, name, &node)
 }
 
+func removeYAMLField(mapping *yaml.Node, name string) error {
+	value, err := mappingValue(mapping, name)
+	if err != nil || value == nil {
+		return err
+	}
+	if err := editableNode(value); err != nil {
+		return err
+	}
+	for i := 0; i < len(mapping.Content); i += 2 {
+		if mapping.Content[i].Value == name {
+			mapping.Content = append(mapping.Content[:i], mapping.Content[i+2:]...)
+			break
+		}
+	}
+	return nil
+}
+
 func newPlaceholderButton() (*yaml.Node, error) {
 	type placeholderAction struct {
 		Type  string `yaml:"type"`
@@ -224,7 +242,7 @@ func editButtonYAML(data []byte, edit buttonEdit) ([]byte, error) {
 		return nil, fmt.Errorf("row and button are required")
 	}
 	changes := edit.Changes
-	hasChanges := !(changes.Label == nil && changes.Color == nil && changes.Toggle == nil &&
+	hasChanges := !(changes.Kind == nil && changes.Label == nil && changes.Color == nil && changes.Toggle == nil &&
 		(changes.Action == nil || (changes.Action.Type == nil && changes.Action.Keys == nil &&
 			changes.Action.Text == nil && changes.Action.Button == nil && changes.Action.DX == nil &&
 			changes.Action.DY == nil && changes.Action.X == nil && changes.Action.Y == nil && changes.Action.Steps == nil)))
@@ -310,6 +328,35 @@ func editButtonYAML(data []byte, edit buttonEdit) ([]byte, error) {
 	button, err := selectButton(doc, edit.Layout, *edit.Row, *edit.Button)
 	if err != nil {
 		return nil, err
+	}
+	if changes.Kind != nil {
+		switch *changes.Kind {
+		case "label":
+			if changes.Action != nil || changes.Toggle != nil {
+				return nil, fmt.Errorf("labels cannot include an action or toggle")
+			}
+			if err := setYAMLValue(button, "kind", "label"); err != nil {
+				return nil, err
+			}
+			for _, name := range []string{"action", "toggle"} {
+				if err := removeYAMLField(button, name); err != nil {
+					return nil, err
+				}
+			}
+		case "button":
+			if err := removeYAMLField(button, "kind"); err != nil {
+				return nil, err
+			}
+		default:
+			return nil, fmt.Errorf("invalid item kind %q", *changes.Kind)
+		}
+	}
+	kind, err := mappingValue(button, "kind")
+	if err != nil {
+		return nil, err
+	}
+	if kind != nil && kind.Value == "label" && (changes.Action != nil || changes.Toggle != nil) {
+		return nil, fmt.Errorf("labels cannot include an action or toggle")
 	}
 	for _, field := range []struct {
 		name  string

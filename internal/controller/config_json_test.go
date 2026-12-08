@@ -364,3 +364,45 @@ landscape:
 		t.Fatal("expected validation error for toggle without action")
 	}
 }
+
+func TestLabelConfiguration(t *testing.T) {
+	cfg, err := Parse([]byte(`landscape:
+  rows:
+    - buttons:
+        - kind: label
+          label: ""
+        - kind: label
+          label: Heading
+          color: "#123456"
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := cfg.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	labels := cfg.Landscape.Rows[0].Buttons
+	if labels[0].Kind != "label" || labels[0].Label != "" || labels[0].Color != "" ||
+		labels[1].Label != "Heading" || labels[1].Color != "#123456" {
+		t.Fatalf("labels = %+v", labels)
+	}
+	data, err := json.Marshal(cfg)
+	if err != nil || !strings.Contains(string(data), `"kind":"label"`) {
+		t.Fatalf("label JSON = %s, error = %v", data, err)
+	}
+	cfg.Landscape.Rows[0].Buttons = []Button{{Kind: "button", Action: Action{Type: "key", Keys: KeyList{"a"}}}}
+	if err := cfg.Validate(); err != nil {
+		t.Fatalf("explicit button kind rejected: %v", err)
+	}
+	for _, invalid := range []Button{
+		{Kind: "label", Toggle: true},
+		{Kind: "label", Action: Action{Type: "key", Keys: KeyList{"a"}}},
+		{Kind: "label", Action: Action{Text: "unexpected"}},
+		{Kind: "unknown"},
+	} {
+		cfg.Landscape.Rows[0].Buttons = []Button{invalid}
+		if err := cfg.Validate(); err == nil {
+			t.Fatalf("accepted invalid item %+v", invalid)
+		}
+	}
+}

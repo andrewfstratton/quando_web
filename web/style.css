@@ -298,6 +298,17 @@ body {
   overflow: hidden;
 }
 
+.grid-label {
+  border-radius: 0;
+  box-shadow: none;
+  cursor: default;
+  pointer-events: none;
+}
+#controller.editing .grid-label {
+  cursor: pointer;
+  pointer-events: auto;
+}
+
 .btn.needs-dark-text,
 .btn.needs-dark-text-active:active,
 .btn.needs-dark-text-active.pressed,

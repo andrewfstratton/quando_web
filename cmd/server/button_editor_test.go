@@ -81,6 +81,84 @@ portrait:
 	}
 }
 
+func TestButtonEditorConvertsLabels(t *testing.T) {
+	initial := `landscape:
+  rows:
+    - buttons:
+        - label: Original
+          color: "#3498db"
+          toggle: true
+          action: {type: key, keys: a}
+        - label: Other
+          action: {type: key, keys: b}
+`
+	path := filepath.Join(t.TempDir(), "config.yaml")
+	if err := os.WriteFile(path, []byte(initial), 0600); err != nil {
+		t.Fatal(err)
+	}
+	handler := newConfigEditorHandler(path)
+	request := map[string]any{
+		"revision": configRevision([]byte(initial)), "layout": "landscape", "row": 0, "button": 0,
+		"changes": map[string]any{"kind": "label", "label": "", "color": "#1a1a2e"},
+	}
+	response := editorRequest(t, handler, http.MethodPatch, request)
+	if response.Code != http.StatusOK {
+		t.Fatalf("convert to label = %d %q", response.Code, response.Body.String())
+	}
+	var result editableConfig
+	if err := json.Unmarshal(response.Body.Bytes(), &result); err != nil {
+		t.Fatal(err)
+	}
+	label := result.Config.Landscape.Rows[0].Buttons[0]
+	if label.Kind != "label" || label.Label != "" || label.Color != "#1a1a2e" ||
+		label.Toggle || label.Action.Type != "" {
+		t.Fatalf("label = %+v", label)
+	}
+	saved, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc, err := parseEditableYAML(saved)
+	if err != nil {
+		t.Fatal(err)
+	}
+	node, err := selectButton(doc, "landscape", 0, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, field := range []string{"action", "toggle"} {
+		value, err := mappingValue(node, field)
+		if err != nil || value != nil {
+			t.Fatalf("label field %s = %+v, error %v", field, value, err)
+		}
+	}
+	if result.Config.Landscape.Rows[0].Buttons[1].Action.Type != "key" {
+		t.Fatal("other button changed")
+	}
+	response = editorRequest(t, handler, http.MethodPatch, map[string]any{
+		"revision": result.Revision, "layout": "landscape", "row": 0, "button": 0,
+		"changes": map[string]any{"action": map[string]any{"type": "type", "text": "bad"}},
+	})
+	if response.Code != http.StatusBadRequest {
+		t.Fatalf("label action = %d %q", response.Code, response.Body.String())
+	}
+	response = editorRequest(t, handler, http.MethodPatch, map[string]any{
+		"revision": result.Revision, "layout": "landscape", "row": 0, "button": 0,
+		"changes": map[string]any{"kind": "button", "action": map[string]any{"type": "key", "keys": []string{"w"}}},
+	})
+	if response.Code != http.StatusOK {
+		t.Fatalf("convert to button = %d %q", response.Code, response.Body.String())
+	}
+	result = editableConfig{}
+	if err := json.Unmarshal(response.Body.Bytes(), &result); err != nil {
+		t.Fatal(err)
+	}
+	button := result.Config.Landscape.Rows[0].Buttons[0]
+	if button.Kind != "" || button.Action.Type != "key" || !reflect.DeepEqual(button.Action.Keys, controller.KeyList{"w"}) {
+		t.Fatalf("converted button = %+v", button)
+	}
+}
+
 func TestButtonEditorInsertsAdjacentButton(t *testing.T) {
 	initial := `# preserve comment
 orientation: auto
