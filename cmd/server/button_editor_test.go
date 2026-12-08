@@ -185,6 +185,118 @@ portrait:
 	}
 }
 
+func TestButtonEditorDeletesButtonAndEmptyRow(t *testing.T) {
+	initial := `orientation: landscape
+landscape:
+  rows:
+    - buttons:
+        - {label: First, action: {type: key, keys: a}}
+        - {label: Second, action: {type: key, keys: b}}
+    - buttons:
+        - {label: Only, action: {type: key, keys: c}}
+portrait:
+  rows:
+    - buttons: [{label: Portrait, action: {type: key, keys: p}}]
+`
+	path := filepath.Join(t.TempDir(), "config.yaml")
+	if err := os.WriteFile(path, []byte(initial), 0600); err != nil {
+		t.Fatal(err)
+	}
+	handler := newConfigEditorHandler(path)
+	request := map[string]any{
+		"revision": configRevision([]byte(initial)), "layout": "landscape", "row": 0, "button": 0, "delete": true,
+	}
+	response := editorRequest(t, handler, http.MethodPatch, request)
+	if response.Code != http.StatusOK {
+		t.Fatalf("delete button = %d %q", response.Code, response.Body.String())
+	}
+	var result editableConfig
+	if err := json.Unmarshal(response.Body.Bytes(), &result); err != nil {
+		t.Fatal(err)
+	}
+	if rows := result.Config.Landscape.Rows; len(rows) != 2 || len(rows[0].Buttons) != 1 || rows[0].Buttons[0].Label != "Second" {
+		t.Fatalf("unexpected rows after button deletion: %+v", rows)
+	}
+	if response = editorRequest(t, handler, http.MethodPatch, request); response.Code != http.StatusConflict {
+		t.Fatalf("stale delete = %d %q", response.Code, response.Body.String())
+	}
+	request["revision"] = result.Revision
+	request["row"] = 1
+	response = editorRequest(t, handler, http.MethodPatch, request)
+	if response.Code != http.StatusOK {
+		t.Fatalf("delete row = %d %q", response.Code, response.Body.String())
+	}
+	if err := json.Unmarshal(response.Body.Bytes(), &result); err != nil {
+		t.Fatal(err)
+	}
+	if len(result.Config.Landscape.Rows) != 1 || result.Config.Portrait.Rows[0].Buttons[0].Label != "Portrait" {
+		t.Fatalf("unexpected config after row deletion: %+v", result.Config)
+	}
+	request["revision"] = result.Revision
+	request["row"] = 0
+	response = editorRequest(t, handler, http.MethodPatch, request)
+	if response.Code != http.StatusOK {
+		t.Fatalf("delete last row = %d %q", response.Code, response.Body.String())
+	}
+	if err := json.Unmarshal(response.Body.Bytes(), &result); err != nil {
+		t.Fatal(err)
+	}
+	if len(result.Config.Landscape.Rows) != 0 {
+		t.Fatalf("last row was not deleted: %+v", result.Config.Landscape.Rows)
+	}
+	response = editorRequest(t, handler, http.MethodPatch, map[string]any{
+		"revision": result.Revision, "layout": "landscape", "row": 0, "insert_row": "before",
+	})
+	if response.Code != http.StatusOK {
+		t.Fatalf("recreate first row = %d %q", response.Code, response.Body.String())
+	}
+	if err := json.Unmarshal(response.Body.Bytes(), &result); err != nil {
+		t.Fatal(err)
+	}
+	if len(result.Config.Landscape.Rows) != 1 || result.Config.Landscape.Rows[0].Buttons[0].Label != "New button" {
+		t.Fatalf("first row was not recreated: %+v", result.Config.Landscape.Rows)
+	}
+}
+
+func TestButtonEditorRejectsInvalidDelete(t *testing.T) {
+	initial := "landscape:\n  rows:\n    - buttons: [{label: First, action: {type: key, keys: a}}]\n"
+	for _, fields := range []map[string]any{
+		{"row": 0, "button": -1, "delete": true},
+		{"row": 0, "button": 1, "delete": true},
+		{"row": 1, "button": 0, "delete": true},
+		{"row": 0, "delete": true},
+		{"row": 0, "button": 0, "delete": true, "insert": "before"},
+		{"row": 0, "button": 0, "delete": true, "changes": map[string]any{"label": "ignored"}},
+	} {
+		path := filepath.Join(t.TempDir(), "config.yaml")
+		if err := os.WriteFile(path, []byte(initial), 0600); err != nil {
+			t.Fatal(err)
+		}
+		fields["revision"] = configRevision([]byte(initial))
+		fields["layout"] = "landscape"
+		response := editorRequest(t, newConfigEditorHandler(path), http.MethodPatch, fields)
+		if response.Code != http.StatusBadRequest {
+			t.Fatalf("invalid delete %+v = %d %q", fields, response.Code, response.Body.String())
+		}
+		if saved, err := os.ReadFile(path); err != nil || string(saved) != initial {
+			t.Fatalf("invalid delete changed YAML: %q, %v", saved, err)
+		}
+	}
+}
+
+func TestButtonEditorDeleteRespectsAnchors(t *testing.T) {
+	row, index := 0, 0
+	for _, initial := range []string{
+		"landscape:\n  rows:\n    - buttons: [&shared {label: First, action: {type: key, keys: a}}, *shared]\n",
+		"landscape:\n  rows: &shared\n    - buttons: [{label: First, action: {type: key, keys: a}}]\nportrait:\n  rows: *shared\n",
+	} {
+		_, err := editButtonYAML([]byte(initial), buttonEdit{Layout: "landscape", Row: &row, Button: &index, Delete: true})
+		if err == nil || !strings.Contains(err.Error(), "anchors and aliases") {
+			t.Fatalf("delete from anchored YAML: %v", err)
+		}
+	}
+}
+
 func TestButtonEditorRejectsInvalidInsert(t *testing.T) {
 	initial := "landscape:\n  rows:\n    - buttons:\n        - &shared {label: First, action: {type: key, keys: a}}\n        - *shared\n"
 	for _, tc := range []struct {

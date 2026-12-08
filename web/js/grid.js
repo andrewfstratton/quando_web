@@ -11,7 +11,6 @@ const GRID = (function () {
   let openingEditor = false;
   let savingButton = false;
   let addingButton = false;
-  let insertHover = null;
 
   // ── Toggle state: maps button element -> boolean (on/off) ──
   const toggleStates = new Map();
@@ -69,6 +68,9 @@ const GRID = (function () {
     const grid = document.createElement("div");
     grid.className = "grid " + orientation;
     grid.dataset.layout = orientation;
+    const rowCount = rows.filter((row) => row.buttons.length > 0).length;
+    grid.style.setProperty("--row-gap", rowCount > 1
+      ? `min(4px, ${40 / (rowCount - 1)}vh)` : "4px");
 
     rows.forEach((row, rowIndex) => {
       if (row.buttons.length === 0) return;
@@ -76,6 +78,9 @@ const GRID = (function () {
       const rowElement = document.createElement("div");
       rowElement.className = "grid-row";
       rowElement.style.gridTemplateColumns = `repeat(${row.buttons.length}, minmax(0, 1fr))`;
+      rowElement.style.setProperty("--column-count", row.buttons.length);
+      rowElement.style.setProperty("--column-gap", row.buttons.length > 1
+        ? `min(4px, ${50 / (row.buttons.length - 1)}cqw)` : "4px");
 
       row.buttons.forEach((btn, buttonIndex) => {
         const el = document.createElement("button");
@@ -91,13 +96,65 @@ const GRID = (function () {
         // Initialize toggle state (default: off)
         toggleStates.set(el, false);
         rowElement.appendChild(el);
+        if (editMode) {
+          const remove = document.createElement("button");
+          remove.type = "button";
+          remove.className = "button-delete";
+          remove.dataset.button = buttonIndex;
+          const icon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+          icon.setAttribute("viewBox", "0 0 24 24");
+          icon.setAttribute("aria-hidden", "true");
+          const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+          path.setAttribute("d", "M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 10v7M14 10v7");
+          icon.appendChild(path);
+          remove.appendChild(icon);
+          remove.title = "Delete button";
+          remove.setAttribute("aria-label", `Delete button ${btn.label}`);
+          const fraction = (buttonIndex + 0.5) / row.buttons.length;
+          remove.style.left = `calc(${100 * fraction}% + var(--column-gap) * ${fraction - 0.5})`;
+          rowElement.appendChild(remove);
+        }
       });
+
+      if (editMode) {
+        const addButton = (index, side) => {
+          const button = document.createElement("button");
+          button.type = "button";
+          button.className = "button-add";
+          if (side === "before") button.classList.add("button-add-first");
+          else if (index === row.buttons.length - 1) button.classList.add("button-add-last");
+          button.dataset.button = index;
+          button.dataset.side = side;
+          button.textContent = "+";
+          const between = side === "after" && index < row.buttons.length - 1;
+          button.title = between ? "Insert between" : side === "before" ? "Add button to the left" : "Add button to the right";
+          button.setAttribute("aria-label", between
+            ? `Insert button between ${row.buttons[index].label} and ${row.buttons[index + 1].label}`
+            : `${button.title} of ${row.buttons[index].label}`);
+          const fraction = (index + 1) / row.buttons.length;
+          button.style.left = side === "before" ? "0" : between
+            ? `calc(${100 * fraction}% + var(--column-gap) * ${fraction - 0.5})` : "100%";
+          rowElement.appendChild(button);
+        };
+        addButton(0, "before");
+        row.buttons.forEach((_, index) => addButton(index, "after"));
+      }
 
       grid.appendChild(rowElement);
     });
 
     if (editMode) {
       const visibleRows = grid.querySelectorAll(".grid-row");
+      if (visibleRows.length === 0) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "row-add empty-row-add";
+        button.dataset.side = "before";
+        button.textContent = "+ row";
+        button.title = "Add first row";
+        button.setAttribute("aria-label", "Add first row");
+        grid.appendChild(button);
+      }
       visibleRows.forEach((row, index) => {
         const rowNumber = Number(row.querySelector(".btn").dataset.row) + 1;
         const addRow = (side, position) => {
@@ -131,35 +188,38 @@ const GRID = (function () {
 
   function autoOrientation(config) {
     const preferred = window.matchMedia("(orientation: portrait)").matches ? "portrait" : "landscape";
+    const fallback = preferred === "portrait" ? "landscape" : "portrait";
     const layout = config[preferred];
-    return layout && layout.rows.length > 0 ? preferred : (preferred === "portrait" ? "landscape" : "portrait");
+    const other = config[fallback];
+    if (layout && layout.rows && layout.rows.length > 0) return preferred;
+    if (other && other.rows && other.rows.length > 0) return fallback;
+    return layout && Array.isArray(layout.rows) ? preferred : fallback;
   }
 
   function renderLayouts(config, selectedLayout = null) {
     const layoutContainer = document.getElementById("layout-container");
     if (!layoutContainer) return;
 
-    clearInsertHover();
     layoutContainer.replaceChildren();
 
     if (selectedLayout) {
-      renderGrid(config[selectedLayout].rows, layoutContainer, selectedLayout);
+      renderGrid(config[selectedLayout].rows || [], layoutContainer, selectedLayout);
       return;
     }
 
     if (config.orientation === "auto") {
       const orientation = autoOrientation(config);
       const layout = config[orientation];
-      renderGrid(layout ? layout.rows : [], layoutContainer, orientation);
+      renderGrid(layout && layout.rows ? layout.rows : [], layoutContainer, orientation);
       return;
     }
 
     const usePortrait = config.orientation === "portrait" &&
-      config.portrait && config.portrait.rows.length > 0;
+      config.portrait && config.portrait.rows && config.portrait.rows.length > 0;
     const layout = usePortrait
       ? config.portrait
       : config.landscape || config.portrait;
-    renderGrid(layout ? layout.rows : [], layoutContainer, usePortrait ? "portrait" : "landscape");
+    renderGrid(layout && layout.rows ? layout.rows : [], layoutContainer, usePortrait ? "portrait" : "landscape");
   }
 
   // ── Drag-off detection ─────────────────────────────────────
@@ -347,61 +407,14 @@ const GRID = (function () {
 
   // ── Event delegation ───────────────────────────────────────
 
-  function clearInsertHover() {
-    insertHover = null;
-    document.getElementById("add-button").hidden = true;
-  }
-
-  function updateInsertHover(event) {
-    const addButton = document.getElementById("add-button");
-    if (!editMode || addingButton || openingEditor || document.getElementById("edit-mode").disabled ||
-        document.getElementById("button-dialog").open ||
-        event.pointerType === "touch") {
-      clearInsertHover();
-      return;
-    }
-    if (event.target === addButton && insertHover) return;
-    if (event.buttons) {
-      clearInsertHover();
-      return;
-    }
-    const el = event.target.closest(".btn");
-    if (!el || !document.getElementById("controller").contains(el)) {
-      clearInsertHover();
-      return;
-    }
-    const rect = el.getBoundingClientRect();
-    const x = (event.clientX - rect.left) / rect.width;
-    const side = x >= 0 && x <= 0.08 ? "before" : x >= 0.92 && x <= 1 ? "after" : null;
-    if (!side) {
-      clearInsertHover();
-      return;
-    }
-    if (insertHover && insertHover.el === el && insertHover.side === side) return;
-    clearInsertHover();
-    insertHover = { el, side, kind: "button" };
-    const neighbor = side === "before" ? el.previousElementSibling : el.nextElementSibling;
-    let left = side === "before" ? rect.left + rect.width * 0.04 : rect.right - rect.width * 0.04;
-    if (neighbor && neighbor.classList.contains("btn")) {
-      const adjacent = neighbor.getBoundingClientRect();
-      left = side === "before" ? (adjacent.right + rect.left) / 2 : (rect.right + adjacent.left) / 2;
-    }
-    addButton.style.left = Math.max(0, Math.min(window.innerWidth - 28, left - 14)) + "px";
-    addButton.style.top = Math.max(0, Math.min(window.innerHeight - 28, rect.top + rect.height / 2 - 14)) + "px";
-    addButton.setAttribute("aria-label", "Add button " + side + " " + el.textContent);
-    addButton.title = side === "before" ? "Add button to the left" : "Add button to the right";
-    addButton.hidden = false;
-  }
-
   async function insertButton(selection) {
     if (!selection || addingButton || openingEditor || !editMode ||
         document.getElementById("button-dialog").open || document.getElementById("edit-mode").disabled) return;
     const { el, side, kind } = selection;
-    const layout = el.dataset.layout;
-    const row = Number(el.dataset.row);
-    const index = Number(el.dataset.button);
+    const layout = el ? el.dataset.layout : selection.layout;
+    const row = el ? Number(el.dataset.row) : 0;
+    const index = el ? Number(el.dataset.button) : 0;
     const revision = editorRevision;
-    clearInsertHover();
     addingButton = true;
     const modeButton = document.getElementById("edit-mode");
     modeButton.disabled = true;
@@ -425,10 +438,44 @@ const GRID = (function () {
       const newIndex = kind === "row" ? 0 : index + (side === "after" ? 1 : 0);
       const added = document.querySelector(`.btn[data-layout="${layout}"][data-row="${newRow}"][data-button="${newIndex}"]`);
       if (!added) throw new Error("Could not find the new button in the layout");
-      added.scrollIntoView({ block: "nearest", inline: "nearest" });
       await openButtonEditor(added, "[]\n");
     } catch (error) {
       showError("Could not add " + kind + ": " + error.message);
+    } finally {
+      addingButton = false;
+      modeButton.disabled = false;
+      if (conflict) void refreshEditor();
+    }
+  }
+
+  async function deleteButton(el) {
+    if (addingButton || openingEditor || !editMode ||
+        document.getElementById("button-dialog").open || document.getElementById("edit-mode").disabled) return;
+    const layout = el.dataset.layout;
+    const row = Number(el.dataset.row);
+    const button = Number(el.dataset.button);
+    const label = activeConfig[layout].rows[row].buttons[button].label || "(unnamed)";
+    const last = activeConfig[layout].rows[row].buttons.length === 1;
+    const message = `Delete button "${label}"?` + (last ? " This will also delete its row." : "");
+    if (!window.confirm(message)) return;
+    addingButton = true;
+    const modeButton = document.getElementById("edit-mode");
+    modeButton.disabled = true;
+    let conflict = false;
+    try {
+      const response = await fetch("/api/config/yaml", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ revision: editorRevision, layout, row, button, delete: true }),
+      });
+      conflict = response.status === 409;
+      if (!response.ok) throw new Error((await response.text()).trim());
+      const result = await response.json();
+      activeConfig = result.config;
+      editorRevision = result.revision;
+      renderLayouts(activeConfig, layout);
+    } catch (error) {
+      showError("Could not delete button: " + error.message);
     } finally {
       addingButton = false;
       modeButton.disabled = false;
@@ -452,10 +499,22 @@ const GRID = (function () {
     });
 
     gridContainer.addEventListener("click", (e) => {
+      const deleteControl = e.target.closest(".button-delete");
+      if (deleteControl && editMode) {
+        const el = deleteControl.parentElement.querySelector(`.btn[data-button="${deleteControl.dataset.button}"]`);
+        void deleteButton(el);
+        return;
+      }
+      const buttonControl = e.target.closest(".button-add");
+      if (buttonControl && editMode) {
+        const el = buttonControl.parentElement.querySelector(`.btn[data-button="${buttonControl.dataset.button}"]`);
+        void insertButton({ el, side: buttonControl.dataset.side, kind: "button" });
+        return;
+      }
       const rowControl = e.target.closest(".row-add");
       if (rowControl && editMode) {
         const el = rowControl.parentElement.querySelector(".btn");
-        void insertButton({ el, side: rowControl.dataset.side, kind: "row" });
+        void insertButton({ el, layout: rowControl.parentElement.dataset.layout, side: rowControl.dataset.side, kind: "row" });
         return;
       }
       const el = e.target.closest(".btn");
@@ -489,15 +548,6 @@ const GRID = (function () {
         e.preventDefault();
       }
     });
-    document.addEventListener("pointermove", updateInsertHover);
-    document.addEventListener("pointerout", (event) => {
-      if (!event.relatedTarget) clearInsertHover();
-    });
-    document.addEventListener("scroll", (event) => {
-      if (document.getElementById("layout-container").contains(event.target)) clearInsertHover();
-    }, true);
-    window.addEventListener("resize", clearInsertHover);
-    document.getElementById("add-button").addEventListener("click", () => void insertButton(insertHover));
   }
 
   async function editorSnapshot(params = "") {
@@ -520,7 +570,6 @@ const GRID = (function () {
 
   async function switchMode() {
     const modeButton = document.getElementById("edit-mode");
-    clearInsertHover();
     modeButton.disabled = true;
     try {
       const snapshot = await editorSnapshot();
@@ -599,7 +648,6 @@ const GRID = (function () {
 
   async function openButtonEditor(el, initialSteps) {
     if (openingEditor || document.getElementById("button-dialog").open) return;
-    clearInsertHover();
     const layout = el.dataset.layout;
     const row = Number(el.dataset.row);
     const index = Number(el.dataset.button);

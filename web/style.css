@@ -12,6 +12,7 @@ body {
   padding: 0;
   height: 100%;
   overflow: hidden;
+  overflow: clip;
   display: flex;
   flex-direction: column;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
@@ -37,7 +38,7 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 16px;
+  gap: min(16px, 4vw);
   padding: 6px 12px;
   font-size: 0.8rem;
   background: #16213e;
@@ -48,6 +49,7 @@ body {
 #status-indicator {
   width: 8px;
   height: 8px;
+  flex-shrink: 0;
   border-radius: 50%;
   background: #e74c3c;
   transition: background 0.3s;
@@ -59,12 +61,17 @@ body {
 
 #status-text {
   color: #a0a0c0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 #mode-control {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  flex-shrink: 0;
 }
 
 #edit-mode {
@@ -107,43 +114,77 @@ body {
 }
 #controller.editing .btn { outline: 2px dashed #fff; outline-offset: -4px; }
 
-#add-button {
-  position: fixed;
-  z-index: 10;
-  width: 28px;
-  height: 28px;
+.button-add {
+  position: absolute;
+  z-index: 2;
+  top: 50%;
+  width: var(--insert-size);
+  height: var(--insert-size);
   padding: 0;
+  transform: translate(-50%, -50%);
   border: 1px solid #fff;
   border-radius: 50%;
   background: #25375c;
   color: #fff;
-  font-size: 22px;
+  font-size: min(22px, var(--insert-size));
   line-height: 1;
   cursor: pointer;
   touch-action: manipulation;
 }
-#add-button[hidden] { display: none; }
+.button-add-first { transform: translate(0, -50%); }
+.button-add-last { transform: translate(-100%, -50%); }
 
+.button-delete {
+  position: absolute;
+  z-index: 3;
+  bottom: 2px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--delete-size);
+  height: var(--delete-size);
+  padding: 0;
+  transform: translateX(-50%);
+  border: 1px solid #fff;
+  border-radius: 50%;
+  background: #792d38;
+  color: #fff;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.button-delete svg {
+  width: 70%;
+  height: 70%;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
 .row-add {
   position: absolute;
   z-index: 2;
-  left: 50%;
-  width: 60px;
-  height: 26px;
+  right: 0;
+  width: var(--row-add-width);
+  height: min(26px, 40cqh);
   padding: 0;
-  transform: translate(-50%, -50%);
+  transform: translateY(-50%);
   border: 1px solid #fff;
   border-radius: 13px;
   background: #25375c;
   color: #fff;
-  font-size: 12px;
+  font-size: min(12px, 14cqh, calc(var(--row-add-width) * 0.2));
   font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  overflow: hidden;
   cursor: pointer;
   touch-action: manipulation;
 }
-.row-add-top { top: 13px; }
-.row-add-between { top: calc(100% + 2px); }
-.row-add-bottom { top: calc(100% - 13px); }
+.row-add-top { top: 0; }
+.row-add-between { top: calc(100% + var(--row-gap) / 2); }
+.row-add-bottom { top: auto; bottom: -6px; transform: none; }
+.empty-row-add { top: 50%; right: 6px; width: 60px; height: 26px; font-size: 12px; }
 
 #button-dialog {
   position: fixed;
@@ -204,32 +245,35 @@ body {
 /* ========== Grid Layouts ========== */
 
 .grid {
+  position: relative;
+  container-type: size;
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  padding: 6px;
+  gap: var(--row-gap);
+  padding: 14px 6px 6px;
   flex: 1;
   overflow: hidden;
+  overflow: clip;
   min-height: 0;
 }
 
 .grid-row {
   position: relative;
+  container-type: size;
   display: grid;
-  gap: 4px;
+  gap: var(--column-gap);
   flex: 1;
+  min-width: 0;
   min-height: 0;
+  --button-width: max(0px, calc((100cqw - var(--column-gap) * (var(--column-count) - 1)) / var(--column-count)));
+  --insert-size: min(28px, calc(var(--button-width) * 0.5), 40cqh);
+  --delete-size: min(24px, calc(var(--button-width) * 0.4), 28cqh);
+  --row-add-width: min(60px, 25cqw, calc((var(--button-width) - var(--delete-size)) / 2));
 }
-#controller.editing .grid {
-  overflow-y: auto;
-  touch-action: pan-y;
-}
-#controller.editing .grid-row { min-height: 48px; }
-#controller.editing .grid-row:first-child,
-#controller.editing .grid-row:last-child { min-height: 80px; }
 
 /* Buttons must allow shrinking */
 .btn {
+  min-width: 0;
   min-height: 0;
 }
 
@@ -240,15 +284,15 @@ body {
   align-items: center;
   justify-content: center;
   border: none;
+  padding: 0;
   border-radius: 8px;
-  font-size: 1rem;
+  font-size: min(1rem, 35cqh, calc(var(--button-width) * 0.25));
   font-weight: 600;
   color: #fff;
   cursor: pointer;
   user-select: none;
   transition: filter 0.1s, box-shadow 0.15s;
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.1);
-  min-height: 48px;
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
   position: relative;
   overflow: hidden;
@@ -370,7 +414,6 @@ body {
   }
   #layout-container .grid {
     flex: 1;
-    overflow-y: auto;
   }
 }
 
@@ -378,7 +421,7 @@ body {
 
 @media (max-width: 400px) {
   .btn {
-    font-size: 0.85rem;
+    font-size: min(0.85rem, 35cqh, calc(var(--button-width) * 0.25));
     border-radius: 6px;
   }
 }
@@ -387,7 +430,7 @@ body {
 
 @media (min-width: 1024px) {
   .btn {
-    font-size: 1.1rem;
+    font-size: min(1.1rem, 35cqh, calc(var(--button-width) * 0.25));
     border-radius: 10px;
   }
   #controller {

@@ -46,11 +46,6 @@ landscape: # Default layout for landscape mode
             type: key
             steps: []
             keys: Left
-        - label: New button
-          color: '#3498db'
-          action:
-            type: sequence
-            steps: []
         - label: "▲"
           color: "#c92ecc"
           action:

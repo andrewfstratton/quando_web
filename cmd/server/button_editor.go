@@ -18,6 +18,7 @@ type buttonEdit struct {
 	Button    *int          `json:"button"`
 	Insert    string        `json:"insert"`
 	InsertRow string        `json:"insert_row"`
+	Delete    bool          `json:"delete"`
 	Changes   buttonChanges `json:"changes"`
 }
 
@@ -227,6 +228,9 @@ func editButtonYAML(data []byte, edit buttonEdit) ([]byte, error) {
 		(changes.Action == nil || (changes.Action.Type == nil && changes.Action.Keys == nil &&
 			changes.Action.Text == nil && changes.Action.Button == nil && changes.Action.DX == nil &&
 			changes.Action.DY == nil && changes.Action.X == nil && changes.Action.Y == nil && changes.Action.Steps == nil)))
+	if edit.Delete && (edit.Insert != "" || edit.InsertRow != "" || hasChanges) {
+		return nil, fmt.Errorf("delete cannot include insertion or button changes")
+	}
 	if edit.InsertRow != "" && (edit.InsertRow != "before" && edit.InsertRow != "after" ||
 		edit.Insert != "" || edit.Button != nil || hasChanges) {
 		return nil, fmt.Errorf("row insert must be before or after and cannot include button settings")
@@ -234,7 +238,7 @@ func editButtonYAML(data []byte, edit buttonEdit) ([]byte, error) {
 	if edit.Insert != "" && (edit.Insert != "before" && edit.Insert != "after" || hasChanges) {
 		return nil, fmt.Errorf("insert must be before or after and cannot include button changes")
 	}
-	if edit.Insert == "" && edit.InsertRow == "" && !hasChanges {
+	if edit.Insert == "" && edit.InsertRow == "" && !edit.Delete && !hasChanges {
 		return nil, fmt.Errorf("no button settings specified")
 	}
 	doc, err := parseEditableYAML(data)
@@ -246,7 +250,8 @@ func editButtonYAML(data []byte, edit buttonEdit) ([]byte, error) {
 		if err != nil {
 			return nil, err
 		}
-		if *edit.Row < 0 || *edit.Row >= len(rows.Content) {
+		if *edit.Row < 0 || (*edit.Row >= len(rows.Content) &&
+			!(len(rows.Content) == 0 && *edit.Row == 0 && edit.InsertRow == "before")) {
 			return nil, fmt.Errorf("row not found in configuration")
 		}
 		button, err := newPlaceholderButton()
@@ -262,6 +267,25 @@ func editButtonYAML(data []byte, edit buttonEdit) ([]byte, error) {
 			index++
 		}
 		insertYAMLNode(rows, index, added)
+		return encodeEditedYAML(doc)
+	}
+	if edit.Delete {
+		if _, err := selectButton(doc, edit.Layout, *edit.Row, *edit.Button); err != nil {
+			return nil, err
+		}
+		buttons, err := selectButtons(doc, edit.Layout, *edit.Row)
+		if err != nil {
+			return nil, err
+		}
+		if len(buttons.Content) == 1 {
+			rows, err := selectRows(doc, edit.Layout)
+			if err != nil {
+				return nil, err
+			}
+			rows.Content = append(rows.Content[:*edit.Row], rows.Content[*edit.Row+1:]...)
+		} else {
+			buttons.Content = append(buttons.Content[:*edit.Button], buttons.Content[*edit.Button+1:]...)
+		}
 		return encodeEditedYAML(doc)
 	}
 	if edit.Insert != "" {
