@@ -419,54 +419,43 @@ const GRID = (function () {
     const layout = el ? el.dataset.layout : selection.layout;
     const row = el ? Number(el.dataset.row) : 0;
     const index = el ? Number(el.dataset.button) : 0;
-    const revision = editorRevision;
     addingButton = true;
     const modeButton = document.getElementById("edit-mode");
     modeButton.disabled = true;
-    let conflict = false;
     let originalConfig = null;
     try {
+      originalConfig = activeConfig;
+      const rows = [...(activeConfig[layout].rows || [])];
+      let newRow = 0;
+      let newIndex = 0;
       if (kind === "row") {
-        originalConfig = activeConfig;
-        const rows = [...(activeConfig[layout].rows || [])];
-        const newRow = rows.length === 0 ? 0 : row + (side === "after" ? 1 : 0);
+        newRow = rows.length === 0 ? 0 : row + (side === "after" ? 1 : 0);
         rows.splice(newRow, 0, { buttons: [{ kind: "label", label: "", color: "", action: {}, toggle: false }] });
-        activeConfig = { ...activeConfig, [layout]: { ...activeConfig[layout], rows } };
-        renderLayouts(activeConfig, layout);
-        const added = document.querySelector(`.btn[data-layout="${layout}"][data-row="${newRow}"][data-button="0"]`);
-        if (!added) throw new Error("Could not find the new component in the layout");
-        await openButtonEditor(added, "[]\n", { originalConfig, anchorRow: row, side });
-        if (!document.getElementById("button-dialog").open) {
-          activeConfig = originalConfig;
-          renderLayouts(activeConfig, layout);
-        }
-        return;
+      } else {
+        newRow = row;
+        newIndex = index + (side === "after" ? 1 : 0);
+        const buttons = [...rows[row].buttons];
+        buttons.splice(newIndex, 0, {
+          label: "New button", color: "#3498db", action: { type: "sequence", steps: [] }, toggle: false,
+        });
+        rows[row] = { ...rows[row], buttons };
       }
-      const response = await fetch("/api/config/yaml", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ revision, layout, row, button: index, insert: side }),
-      });
-      conflict = response.status === 409;
-      if (!response.ok) throw new Error((await response.text()).trim());
-      const result = await response.json();
-      activeConfig = result.config;
-      editorRevision = result.revision;
+      activeConfig = { ...activeConfig, [layout]: { ...activeConfig[layout], rows } };
       renderLayouts(activeConfig, layout);
-      const newIndex = index + (side === "after" ? 1 : 0);
-      const added = document.querySelector(`.btn[data-layout="${layout}"][data-row="${row}"][data-button="${newIndex}"]`);
+      const added = document.querySelector(`.btn[data-layout="${layout}"][data-row="${newRow}"][data-button="${newIndex}"]`);
       if (!added) throw new Error("Could not find the new component in the layout");
-      await openButtonEditor(added, "[]\n");
-    } catch (error) {
-      if (originalConfig) {
+      await openButtonEditor(added, "[]\n", { originalConfig, anchorRow: row, anchorButton: index, side, kind });
+      if (!document.getElementById("button-dialog").open) {
         activeConfig = originalConfig;
         renderLayouts(activeConfig, layout);
       }
+    } catch (error) {
+      activeConfig = originalConfig;
+      renderLayouts(activeConfig, layout);
       showError("Could not add " + kind + ": " + error.message);
     } finally {
       addingButton = false;
       modeButton.disabled = false;
-      if (conflict) void refreshEditor();
     }
   }
 
@@ -801,11 +790,13 @@ const GRID = (function () {
     form.querySelector("fieldset").disabled = true;
     document.getElementById("button-error").textContent = "";
     try {
-      const request = selectedButton.newRow
-        ? { revision: selectedButton.revision, layout: selectedButton.layout,
-            row: selectedButton.newRow.anchorRow, insert_row: selectedButton.newRow.side, changes }
-        : { revision: selectedButton.revision, layout: selectedButton.layout,
-            row: selectedButton.row, button: selectedButton.index, changes };
+      const draft = selectedButton.newRow;
+      const target = !draft
+        ? { row: selectedButton.row, button: selectedButton.index }
+        : draft.kind === "row"
+          ? { row: draft.anchorRow, insert_row: draft.side }
+          : { row: draft.anchorRow, button: draft.anchorButton, insert: draft.side };
+      const request = { revision: selectedButton.revision, layout: selectedButton.layout, ...target, changes };
       const response = await fetch("/api/config/yaml", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },

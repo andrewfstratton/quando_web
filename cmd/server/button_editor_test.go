@@ -387,7 +387,7 @@ func TestButtonEditorRejectsInvalidInsert(t *testing.T) {
 		{"middle", 0, nil},
 		{"before", -1, nil},
 		{"after", 2, nil},
-		{"before", 0, map[string]any{"label": "ignored"}},
+		{"before", 0, map[string]any{"kind": "unknown"}},
 	} {
 		path := filepath.Join(t.TempDir(), "config.yaml")
 		if err := os.WriteFile(path, []byte(initial), 0600); err != nil {
@@ -403,6 +403,25 @@ func TestButtonEditorRejectsInvalidInsert(t *testing.T) {
 		if saved, err := os.ReadFile(path); err != nil || string(saved) != initial {
 			t.Fatalf("invalid insert changed YAML: %q, %v", saved, err)
 		}
+	}
+}
+
+func TestButtonEditorInsertsButtonWithSettings(t *testing.T) {
+	initial := []byte("landscape:\n  rows:\n    - buttons: [{label: First, action: {type: key, keys: a}}]\n")
+	row, index := 0, 0
+	label := "W"
+	updated, err := editButtonYAML(initial, buttonEdit{Layout: "landscape", Row: &row, Button: &index,
+		Insert: "after", Changes: buttonChanges{Label: &label}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	config, err := controller.Parse(updated)
+	if err != nil {
+		t.Fatal(err)
+	}
+	buttons := config.Landscape.Rows[0].Buttons
+	if len(buttons) != 2 || buttons[0].Label != "First" || buttons[1].Label != "W" {
+		t.Fatalf("unexpected buttons: %+v", buttons)
 	}
 }
 

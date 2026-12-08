@@ -253,8 +253,8 @@ func editButtonYAML(data []byte, edit buttonEdit) ([]byte, error) {
 		edit.Insert != "" || edit.Button != nil) {
 		return nil, fmt.Errorf("row insert must be before or after and cannot include a button index")
 	}
-	if edit.Insert != "" && (edit.Insert != "before" && edit.Insert != "after" || hasChanges) {
-		return nil, fmt.Errorf("insert must be before or after and cannot include button changes")
+	if edit.Insert != "" && edit.Insert != "before" && edit.Insert != "after" {
+		return nil, fmt.Errorf("insert must be before or after")
 	}
 	if edit.Insert == "" && edit.InsertRow == "" && !edit.Delete && !hasChanges {
 		return nil, fmt.Errorf("no button settings specified")
@@ -328,7 +328,10 @@ func editButtonYAML(data []byte, edit buttonEdit) ([]byte, error) {
 			index++
 		}
 		insertYAMLNode(buttons, index, added)
-		return encodeEditedYAML(doc)
+		if !hasChanges {
+			return encodeEditedYAML(doc)
+		}
+		button = added
 	} else {
 		button, err = selectButton(doc, edit.Layout, *edit.Row, *edit.Button)
 		if err != nil {

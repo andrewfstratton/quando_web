@@ -20,9 +20,10 @@ The layout fits the screen without scrolling; crowded layouts use smaller button
 Select the trash icon at the bottom centre of a button or label to delete it after confirmation.
 Deleting the last item in a row also deletes that row. An empty layout can
 be repopulated using **+ row**.
-A new row starts with an empty label on the background colour. Its component
-settings open before the row is saved; select **Save** to keep even an empty
-label, or **Cancel** to discard the new row. For existing components, Save is
+A new row starts with an empty label on the background colour, and a new
+button starts as a placeholder button. The component settings open before
+either is saved; select **Save** to keep it, even unchanged, or **Cancel** (or click outside the dialog)
+to discard it. For existing components, Save is
 available after changes; select **Cancel** or click outside the dialog to
 discard them. The editor overlays the layout without resizing it,
 beside the selected component in landscape or above or below it in portrait.
