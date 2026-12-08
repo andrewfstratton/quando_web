@@ -331,7 +331,9 @@ portrait:
 	if err := json.Unmarshal(response.Body.Bytes(), &result); err != nil {
 		t.Fatal(err)
 	}
-	if len(result.Config.Landscape.Rows) != 1 || result.Config.Landscape.Rows[0].Buttons[0].Label != "New button" {
+	if len(result.Config.Landscape.Rows) != 1 || len(result.Config.Landscape.Rows[0].Buttons) != 1 ||
+		result.Config.Landscape.Rows[0].Buttons[0].Kind != "label" ||
+		result.Config.Landscape.Rows[0].Buttons[0].Label != "" {
 		t.Fatalf("first row was not recreated: %+v", result.Config.Landscape.Rows)
 	}
 }
@@ -449,11 +451,11 @@ portrait:
 		row                int
 		want               []string
 	}{
-		{"before first", "landscape", "before", 0, []string{"New button", "First", "Second"}},
-		{"after first", "landscape", "after", 0, []string{"First", "New button", "Second"}},
-		{"before last", "landscape", "before", 1, []string{"First", "New button", "Second"}},
-		{"after last", "landscape", "after", 1, []string{"First", "Second", "New button"}},
-		{"portrait", "portrait", "after", 0, []string{"Portrait", "New button"}},
+		{"before first", "landscape", "before", 0, []string{"", "First", "Second"}},
+		{"after first", "landscape", "after", 0, []string{"First", "", "Second"}},
+		{"before last", "landscape", "before", 1, []string{"First", "", "Second"}},
+		{"after last", "landscape", "after", 1, []string{"First", "Second", ""}},
+		{"portrait", "portrait", "after", 0, []string{"Portrait", ""}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			path := filepath.Join(t.TempDir(), "config.yaml")
@@ -484,8 +486,9 @@ portrait:
 				}
 				button := row.Buttons[0]
 				labels = append(labels, button.Label)
-				if button.Label == "New button" && (button.Action.Type != "sequence" || len(button.Action.Steps) != 0) {
-					t.Fatalf("new button should be inactive: %+v", button)
+				if button.Label == "" && (button.Kind != "label" || button.Color != "" ||
+					button.Toggle || button.Action.Type != "") {
+					t.Fatalf("new row should contain an empty label without an action: %+v", button)
 				}
 			}
 			if !reflect.DeepEqual(labels, tc.want) {
@@ -495,12 +498,26 @@ portrait:
 			if err != nil || !strings.Contains(string(saved), "# preserve comment") || result.Revision != configRevision(saved) {
 				t.Fatalf("saved YAML/revision = %q, %q, %v", saved, result.Revision, err)
 			}
-			if response = editorRequest(t, handler, http.MethodPatch, request); response.Code != http.StatusConflict {
-				t.Fatalf("stale insert = %d %q", response.Code, response.Body.String())
-			}
 			newRow := tc.row
 			if tc.side == "after" {
 				newRow++
+			}
+			doc, err := parseEditableYAML(saved)
+			if err != nil {
+				t.Fatal(err)
+			}
+			node, err := selectButton(doc, tc.layout, newRow, 0)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, name := range []string{"action", "color", "toggle"} {
+				field, err := mappingValue(node, name)
+				if err != nil || field != nil {
+					t.Fatalf("new label has %s = %+v, error %v", name, field, err)
+				}
+			}
+			if response = editorRequest(t, handler, http.MethodPatch, request); response.Code != http.StatusConflict {
+				t.Fatalf("stale insert = %d %q", response.Code, response.Body.String())
 			}
 			response = editorRequest(t, handler, http.MethodPatch, map[string]any{
 				"revision": result.Revision, "layout": tc.layout, "row": newRow, "button": 0,
@@ -516,7 +533,7 @@ portrait:
 			if tc.layout == "portrait" {
 				rows = result.Config.Portrait.Rows
 			}
-			if rows[newRow].Buttons[0].Label != "Configured" {
+			if rows[newRow].Buttons[0].Kind != "label" || rows[newRow].Buttons[0].Label != "Configured" {
 				t.Fatal("edited the wrong row")
 			}
 		})
@@ -531,7 +548,7 @@ func TestButtonEditorRejectsInvalidRowInsert(t *testing.T) {
 		{"row": 0, "insert_row": "middle"},
 		{"row": 0, "insert_row": "before", "button": 0},
 		{"row": 0, "insert_row": "before", "insert": "after"},
-		{"row": 0, "insert_row": "after", "changes": map[string]any{"label": "ignored"}},
+		{"row": 0, "insert_row": "after", "changes": map[string]any{"kind": "unknown"}},
 	} {
 		path := filepath.Join(t.TempDir(), "config.yaml")
 		if err := os.WriteFile(path, []byte(initial), 0600); err != nil {
@@ -549,6 +566,58 @@ func TestButtonEditorRejectsInvalidRowInsert(t *testing.T) {
 	}
 }
 
+func TestButtonEditorInsertsRowWithSettings(t *testing.T) {
+	initial := `landscape:
+  rows:
+    - buttons: [{label: First, action: {type: key, keys: a}}]
+`
+	for _, tc := range []struct {
+		name    string
+		changes map[string]any
+		kind    string
+		label   string
+		color   string
+		action  string
+	}{
+		{"empty label", map[string]any{}, "label", "", "", ""},
+		{"configured label", map[string]any{"label": "Heading", "color": "#123456"}, "label", "Heading", "#123456", ""},
+		{"button", map[string]any{
+			"kind": "button", "label": "W", "action": map[string]any{"type": "key", "keys": []string{"w"}},
+		}, "", "W", "", "key"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "config.yaml")
+			if err := os.WriteFile(path, []byte(initial), 0600); err != nil {
+				t.Fatal(err)
+			}
+			handler := newConfigEditorHandler(path)
+			request := map[string]any{
+				"revision": configRevision([]byte(initial)), "layout": "landscape", "row": 0,
+				"insert_row": "after", "changes": tc.changes,
+			}
+			response := editorRequest(t, handler, http.MethodPatch, request)
+			if response.Code != http.StatusOK {
+				t.Fatalf("insert configured row = %d %q", response.Code, response.Body.String())
+			}
+			var result editableConfig
+			if err := json.Unmarshal(response.Body.Bytes(), &result); err != nil {
+				t.Fatal(err)
+			}
+			rows := result.Config.Landscape.Rows
+			if len(rows) != 2 || rows[0].Buttons[0].Label != "First" || len(rows[1].Buttons) != 1 {
+				t.Fatalf("unexpected rows: %+v", rows)
+			}
+			item := rows[1].Buttons[0]
+			if item.Kind != tc.kind || item.Label != tc.label || item.Color != tc.color || item.Action.Type != tc.action {
+				t.Fatalf("inserted item = %+v", item)
+			}
+			if response = editorRequest(t, handler, http.MethodPatch, request); response.Code != http.StatusConflict {
+				t.Fatalf("stale insert = %d %q", response.Code, response.Body.String())
+			}
+		})
+	}
+}
+
 func TestButtonEditorRowInsertRespectsAnchors(t *testing.T) {
 	row, index := 0, 0
 	anchoredRows := []byte("landscape:\n  rows: &shared\n    - buttons: [{label: First, action: {type: key, keys: a}}]\nportrait:\n  rows: *shared\n")
@@ -562,7 +631,8 @@ func TestButtonEditorRowInsertRespectsAnchors(t *testing.T) {
 		t.Fatalf("insert next to aliased row: %s, %v", updated, err)
 	}
 	config, err := controller.Parse(updated)
-	if err != nil || len(config.Landscape.Rows) != 3 || config.Landscape.Rows[1].Buttons[0].Label != "New button" {
+	if err != nil || len(config.Landscape.Rows) != 3 || config.Landscape.Rows[1].Buttons[0].Kind != "label" ||
+		config.Landscape.Rows[1].Buttons[0].Label != "" {
 		t.Fatalf("inserted row = %+v, %v", config, err)
 	}
 }

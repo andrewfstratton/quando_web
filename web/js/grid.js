@@ -424,14 +424,28 @@ const GRID = (function () {
     const modeButton = document.getElementById("edit-mode");
     modeButton.disabled = true;
     let conflict = false;
-    const request = kind === "row"
-      ? { revision, layout, row, insert_row: side }
-      : { revision, layout, row, button: index, insert: side };
+    let originalConfig = null;
     try {
+      if (kind === "row") {
+        originalConfig = activeConfig;
+        const rows = [...(activeConfig[layout].rows || [])];
+        const newRow = rows.length === 0 ? 0 : row + (side === "after" ? 1 : 0);
+        rows.splice(newRow, 0, { buttons: [{ kind: "label", label: "", color: "", action: {}, toggle: false }] });
+        activeConfig = { ...activeConfig, [layout]: { ...activeConfig[layout], rows } };
+        renderLayouts(activeConfig, layout);
+        const added = document.querySelector(`.btn[data-layout="${layout}"][data-row="${newRow}"][data-button="0"]`);
+        if (!added) throw new Error("Could not find the new component in the layout");
+        await openButtonEditor(added, "[]\n", { originalConfig, anchorRow: row, side });
+        if (!document.getElementById("button-dialog").open) {
+          activeConfig = originalConfig;
+          renderLayouts(activeConfig, layout);
+        }
+        return;
+      }
       const response = await fetch("/api/config/yaml", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(request),
+        body: JSON.stringify({ revision, layout, row, button: index, insert: side }),
       });
       conflict = response.status === 409;
       if (!response.ok) throw new Error((await response.text()).trim());
@@ -439,12 +453,15 @@ const GRID = (function () {
       activeConfig = result.config;
       editorRevision = result.revision;
       renderLayouts(activeConfig, layout);
-      const newRow = kind === "row" ? row + (side === "after" ? 1 : 0) : row;
-      const newIndex = kind === "row" ? 0 : index + (side === "after" ? 1 : 0);
-      const added = document.querySelector(`.btn[data-layout="${layout}"][data-row="${newRow}"][data-button="${newIndex}"]`);
-      if (!added) throw new Error("Could not find the new button in the layout");
+      const newIndex = index + (side === "after" ? 1 : 0);
+      const added = document.querySelector(`.btn[data-layout="${layout}"][data-row="${row}"][data-button="${newIndex}"]`);
+      if (!added) throw new Error("Could not find the new component in the layout");
       await openButtonEditor(added, "[]\n");
     } catch (error) {
+      if (originalConfig) {
+        activeConfig = originalConfig;
+        renderLayouts(activeConfig, layout);
+      }
       showError("Could not add " + kind + ": " + error.message);
     } finally {
       addingButton = false;
@@ -598,7 +615,6 @@ const GRID = (function () {
   function updateActionFields() {
     const form = document.getElementById("button-form");
     const isLabel = form.elements.kind.value === "label";
-    document.getElementById("button-dialog-title").textContent = isLabel ? "Label settings" : "Button settings";
     form.querySelectorAll("[data-button-only]").forEach((group) => {
       group.hidden = isLabel;
     });
@@ -661,7 +677,7 @@ const GRID = (function () {
     updateButtonContrast(context, el);
   }
 
-  async function openButtonEditor(el, initialSteps) {
+  async function openButtonEditor(el, initialSteps, newRow = null) {
     if (openingEditor || document.getElementById("button-dialog").open) return;
     const layout = el.dataset.layout;
     const row = Number(el.dataset.row);
@@ -718,7 +734,7 @@ const GRID = (function () {
     fields.x.value = action.x || 0;
     fields.y.value = action.y || 0;
     selectedButton = {
-      layout, row, index, button, steps, revision, el,
+      layout, row, index, button, steps, revision, el, newRow,
       isNew: initialSteps !== undefined, labelDefaultsApplied: false,
       pickerColor: fields.color.value, originalColor: el.style.backgroundColor,
       originalContrast: ["needs-dark-text", "needs-dark-text-active", "contrast-unknown"]
@@ -770,7 +786,7 @@ const GRID = (function () {
 
   function updateSaveButton() {
     document.getElementById("button-save").disabled =
-      savingButton || !selectedButton || Object.keys(buttonChanges()).length === 0;
+      savingButton || !selectedButton || (!selectedButton.newRow && Object.keys(buttonChanges()).length === 0);
   }
 
   async function saveButton(event) {
@@ -778,26 +794,29 @@ const GRID = (function () {
     if (!selectedButton || savingButton) return;
     const form = event.currentTarget;
     const changes = buttonChanges();
-    if (!Object.keys(changes).length) {
+    if (!selectedButton.newRow && !Object.keys(changes).length) {
       return;
     }
     savingButton = true;
     form.querySelector("fieldset").disabled = true;
     document.getElementById("button-error").textContent = "";
     try {
+      const request = selectedButton.newRow
+        ? { revision: selectedButton.revision, layout: selectedButton.layout,
+            row: selectedButton.newRow.anchorRow, insert_row: selectedButton.newRow.side, changes }
+        : { revision: selectedButton.revision, layout: selectedButton.layout,
+            row: selectedButton.row, button: selectedButton.index, changes };
       const response = await fetch("/api/config/yaml", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          revision: selectedButton.revision, layout: selectedButton.layout,
-          row: selectedButton.row, button: selectedButton.index, changes,
-        }),
+        body: JSON.stringify(request),
       });
       if (!response.ok) throw new Error((await response.text()).trim());
       const result = await response.json();
       activeConfig = result.config;
       editorRevision = result.revision;
       renderLayouts(activeConfig);
+      selectedButton.newRow = null;
       document.getElementById("button-dialog").close();
     } catch (error) {
       document.getElementById("button-error").textContent = error.message;
@@ -878,7 +897,10 @@ const GRID = (function () {
       backdropPressed = false;
     });
     dialog.addEventListener("close", () => {
-      if (selectedButton && selectedButton.el.isConnected) {
+      if (selectedButton && selectedButton.newRow) {
+        activeConfig = selectedButton.newRow.originalConfig;
+        renderLayouts(activeConfig, selectedButton.layout);
+      } else if (selectedButton && selectedButton.el.isConnected) {
         selectedButton.el.textContent = selectedButton.button.label || "";
         selectedButton.el.style.backgroundColor = selectedButton.originalColor;
         selectedButton.el.classList.toggle("grid-label", selectedButton.button.kind === "label");

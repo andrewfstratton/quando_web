@@ -2,7 +2,7 @@
 
 ## Editing the configuration
 
-On the controller, turn on **Edit**, then select a button to edit its settings.
+On the controller, turn on **Edit**, then select a button or label to edit its settings.
 The switch's light is on in Edit mode and off in Control mode.
 In Edit mode, select **+** at the edge of a row or between buttons to add a
 button. Use the **+ row** controls at the right to add a row above, between, or
@@ -14,15 +14,16 @@ The layout fits the screen without scrolling; crowded layouts use smaller button
 Select the trash icon at the bottom centre of a button or label to delete it after confirmation.
 Deleting the last item in a row also deletes that row. An empty layout can
 be repopulated using **+ row**.
-A new row starts with one button. The new, initially inactive button is saved
-immediately and its settings open; cancelling leaves it in the layout.
-Save is available after changes; select **Cancel** or click outside
-the dialog to discard them. The editor overlays the layout without resizing it,
-beside the selected button in landscape or above or below it in portrait.
+A new row starts with an empty label on the background colour. Its component
+settings open before the row is saved; select **Save** to keep even an empty
+label, or **Cancel** to discard the new row. For existing components, Save is
+available after changes; select **Cancel** or click outside the dialog to
+discard them. The editor overlays the layout without resizing it,
+beside the selected component in landscape or above or below it in portrait.
 In landscape it uses at least 40% of the screen width and expands on smaller
 screens to keep the controls usable.
-It may cover the button if there is not enough room. Label and fill colour
-changes are previewed on the button until saved or discarded. Turn off **Edit**
+It may cover the component if there is not enough room. Label and fill colour
+changes are previewed on the component until saved or discarded. Turn off **Edit**
 to use the buttons again.
 **Fill Colour** selects a solid colour; existing YAML colour values are
 preserved if unchanged. Sequence steps can be edited as YAML in the dialog.

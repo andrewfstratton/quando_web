@@ -250,8 +250,8 @@ func editButtonYAML(data []byte, edit buttonEdit) ([]byte, error) {
 		return nil, fmt.Errorf("delete cannot include insertion or button changes")
 	}
 	if edit.InsertRow != "" && (edit.InsertRow != "before" && edit.InsertRow != "after" ||
-		edit.Insert != "" || edit.Button != nil || hasChanges) {
-		return nil, fmt.Errorf("row insert must be before or after and cannot include button settings")
+		edit.Insert != "" || edit.Button != nil) {
+		return nil, fmt.Errorf("row insert must be before or after and cannot include a button index")
 	}
 	if edit.Insert != "" && (edit.Insert != "before" && edit.Insert != "after" || hasChanges) {
 		return nil, fmt.Errorf("insert must be before or after and cannot include button changes")
@@ -263,6 +263,7 @@ func editButtonYAML(data []byte, edit buttonEdit) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
+	var button *yaml.Node
 	if edit.InsertRow != "" {
 		rows, err := selectRows(doc, edit.Layout)
 		if err != nil {
@@ -272,22 +273,27 @@ func editButtonYAML(data []byte, edit buttonEdit) ([]byte, error) {
 			!(len(rows.Content) == 0 && *edit.Row == 0 && edit.InsertRow == "before")) {
 			return nil, fmt.Errorf("row not found in configuration")
 		}
-		button, err := newPlaceholderButton()
-		if err != nil {
+		var label yaml.Node
+		if err := label.Encode(struct {
+			Kind  string `yaml:"kind"`
+			Label string `yaml:"label"`
+		}{Kind: "label"}); err != nil {
 			return nil, err
 		}
 		added := &yaml.Node{Kind: yaml.MappingNode, Tag: "!!map", Content: []*yaml.Node{
 			{Kind: yaml.ScalarNode, Tag: "!!str", Value: "buttons"},
-			{Kind: yaml.SequenceNode, Tag: "!!seq", Content: []*yaml.Node{button}},
+			{Kind: yaml.SequenceNode, Tag: "!!seq", Content: []*yaml.Node{&label}},
 		}}
 		index := *edit.Row
 		if edit.InsertRow == "after" {
 			index++
 		}
 		insertYAMLNode(rows, index, added)
-		return encodeEditedYAML(doc)
-	}
-	if edit.Delete {
+		if !hasChanges {
+			return encodeEditedYAML(doc)
+		}
+		button = &label
+	} else if edit.Delete {
 		if _, err := selectButton(doc, edit.Layout, *edit.Row, *edit.Button); err != nil {
 			return nil, err
 		}
@@ -305,8 +311,7 @@ func editButtonYAML(data []byte, edit buttonEdit) ([]byte, error) {
 			buttons.Content = append(buttons.Content[:*edit.Button], buttons.Content[*edit.Button+1:]...)
 		}
 		return encodeEditedYAML(doc)
-	}
-	if edit.Insert != "" {
+	} else if edit.Insert != "" {
 		buttons, err := selectButtons(doc, edit.Layout, *edit.Row)
 		if err != nil {
 			return nil, err
@@ -324,10 +329,11 @@ func editButtonYAML(data []byte, edit buttonEdit) ([]byte, error) {
 		}
 		insertYAMLNode(buttons, index, added)
 		return encodeEditedYAML(doc)
-	}
-	button, err := selectButton(doc, edit.Layout, *edit.Row, *edit.Button)
-	if err != nil {
-		return nil, err
+	} else {
+		button, err = selectButton(doc, edit.Layout, *edit.Row, *edit.Button)
+		if err != nil {
+			return nil, err
+		}
 	}
 	if changes.Kind != nil {
 		switch *changes.Kind {

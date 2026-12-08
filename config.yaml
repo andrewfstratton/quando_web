@@ -34,7 +34,10 @@ landscape: # Default layout for landscape mode
               - Shift
               - b
     - buttons:
-        - label: !!merge <<
+        - kind: label
+          label: ""
+    - buttons:
+        - label: ""
           color: '#3498db'
           action:
             type: key
