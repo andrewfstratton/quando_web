@@ -34,9 +34,6 @@ landscape: # Default layout for landscape mode
               - Shift
               - b
     - buttons:
-        - kind: label
-          label: ""
-    - buttons:
         - label: ""
           color: '#3498db'
           action:

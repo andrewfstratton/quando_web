@@ -1,5 +1,11 @@
 # Quando Web
 
+## Development with Air on Windows
+
+Run `air` from the repository root. Air builds the server with the Windows
+settings and runs it from that directory, so it can find `config.yaml` and the
+`web` files.
+
 ## Editing the configuration
 
 On the controller, turn on **Edit**, then select a button or label to edit its settings.

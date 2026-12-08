@@ -1,0 +1,7 @@
+[build]
+  cmd = "go build -tags=win -o quando.exe ./cmd/server"
+  entrypoint = ['.\quando.exe']
+  include_ext = ["go"]
+
+#  entrypoint = ['.\tmp\quando-air.exe']
+#  bin = "./quando.exe"
