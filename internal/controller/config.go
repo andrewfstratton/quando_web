@@ -80,18 +80,10 @@ func (keys *KeyList) UnmarshalYAML(node *yaml.Node) error {
 //	key       - hold-to-hold: press on touch-down, release on touch-up/drag-off
 //	sequence  - tap-to-fire: send the whole steps list as one "sequence" message
 //	type      - tap-to-fire: send a single "type" message
-//	click     - tap-to-fire: send a single "click" message
-//	move      - tap-to-fire: send a single "move" message
-//	goto      - tap-to-fire: send a single "goto" message
 type Action struct {
-	Type   string  `yaml:"type" json:"type"` // key | sequence | type | click | move | goto
+	Type   string  `yaml:"type" json:"type"` // key | sequence | type
 	Keys   KeyList `yaml:"keys" json:"keys"`
 	Text   string  `yaml:"text" json:"text"`
-	Button string  `yaml:"button" json:"button"`
-	DX     int     `yaml:"dx" json:"dx"`
-	DY     int     `yaml:"dy" json:"dy"`
-	X      int     `yaml:"x" json:"x"`
-	Y      int     `yaml:"y" json:"y"`
 	Steps  []Step  `yaml:"steps" json:"steps"`
 }
 
@@ -104,16 +96,11 @@ func (a *Action) UnmarshalYAML(node *yaml.Node) error {
 }
 
 // Step is one sub-action inside a sequence. Its type matches the WS action names
-// (press, release, type, click, move, goto) so the server can dispatch it directly.
+// (press, release, type) so the server can dispatch it directly.
 type Step struct {
-	Type   string  `yaml:"type" json:"type"` // press | release | type | click | move | goto
+	Type   string  `yaml:"type" json:"type"` // press | release | type
 	Keys   KeyList `yaml:"keys" json:"keys"`
 	Text   string  `yaml:"text" json:"text"`
-	Button string  `yaml:"button" json:"button"`
-	DX     int     `yaml:"dx" json:"dx"`
-	DY     int     `yaml:"dy" json:"dy"`
-	X      int     `yaml:"x" json:"x"`
-	Y      int     `yaml:"y" json:"y"`
 }
 
 func (s *Step) UnmarshalYAML(node *yaml.Node) error {
@@ -225,8 +212,7 @@ func (c *Config) Validate() error {
 			}
 			if b.Kind == "label" {
 				if b.Toggle || b.Action.Type != "" || len(b.Action.Keys) != 0 ||
-					b.Action.Text != "" || b.Action.Button != "" || b.Action.DX != 0 ||
-					b.Action.DY != 0 || b.Action.X != 0 || b.Action.Y != 0 || len(b.Action.Steps) != 0 {
+					b.Action.Text != "" || len(b.Action.Steps) != 0 {
 					return fmt.Errorf("%s label %d must not have an action or toggle", context, i+1)
 				}
 				continue

@@ -585,7 +585,7 @@ const GRID = (function () {
       }
     } else if (actionType === "key" && !isToggle) {
       sendAction("release", el, pendingAction);
-    } else if (!outside && (actionType === "sequence" || actionType === "type" || actionType === "click" || actionType === "move" || actionType === "goto")) {
+    } else if (!outside && (actionType === "sequence" || actionType === "type")) {
       sendAction(actionType, el, pendingAction);
     }
 
@@ -625,14 +625,6 @@ const GRID = (function () {
       }
     } else if (type === "type") {
       msg.text = config.text;
-    } else if (type === "click") {
-      msg.button = config.button || "left";
-    } else if (type === "move") {
-      msg.dx = config.dx || 0;
-      msg.dy = config.dy || 0;
-    } else if (type === "goto") {
-      msg.x = config.x || 0;
-      msg.y = config.y || 0;
     } else if (type === "sequence") {
       msg.steps = config.steps;
     }
@@ -980,11 +972,6 @@ const GRID = (function () {
     fields.keys.value = (action.keys || []).join("\n");
     fields.steps.value = steps;
     fields.text.value = action.text || "";
-    fields.button.value = action.button || "";
-    fields.dx.value = action.dx || 0;
-    fields.dy.value = action.dy || 0;
-    fields.x.value = action.x || 0;
-    fields.y.value = action.y || 0;
     selectedButton = {
       layout, row, index, button, steps, revision, el, newRow,
       isNew: initialSteps !== undefined, labelDefaultsApplied: false,
@@ -1029,14 +1016,6 @@ const GRID = (function () {
       changed(actionChanges, "steps", fields.steps.value, action.type === "sequence" ? selectedButton.steps : "");
     } else if (type === "type") {
       changed(actionChanges, "text", fields.text.value, action.text || "");
-    } else if (type === "click") {
-      changed(actionChanges, "button", fields.button.value, action.button || "");
-    } else if (type === "move") {
-      changed(actionChanges, "dx", Number(fields.dx.value || 0), action.dx || 0);
-      changed(actionChanges, "dy", Number(fields.dy.value || 0), action.dy || 0);
-    } else if (type === "goto") {
-      changed(actionChanges, "x", Number(fields.x.value || 0), action.x || 0);
-      changed(actionChanges, "y", Number(fields.y.value || 0), action.y || 0);
     }
     if (Object.keys(actionChanges).length) changes.action = actionChanges;
     return changes;

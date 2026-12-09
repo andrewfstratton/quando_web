@@ -691,9 +691,6 @@ func TestButtonEditorChangesDifferentActionSettings(t *testing.T) {
 		check  func(controller.Action) bool
 	}{
 		{map[string]any{"type": "type", "text": "hello"}, func(a controller.Action) bool { return a.Type == "type" && a.Text == "hello" }},
-		{map[string]any{"type": "click", "button": "right"}, func(a controller.Action) bool { return a.Type == "click" && a.Button == "right" }},
-		{map[string]any{"type": "move", "dx": -4, "dy": 9}, func(a controller.Action) bool { return a.Type == "move" && a.DX == -4 && a.DY == 9 }},
-		{map[string]any{"type": "goto", "x": 40, "y": 80}, func(a controller.Action) bool { return a.Type == "goto" && a.X == 40 && a.Y == 80 }},
 	}
 	for _, tc := range tests {
 		t.Run(tc.action["type"].(string), func(t *testing.T) {

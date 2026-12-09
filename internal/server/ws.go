@@ -21,11 +21,6 @@ type Message struct {
 	Action string   `json:"action"`
 	Keys   []string `json:"keys"`
 	Text   string   `json:"text"`
-	Button string   `json:"button"`
-	DX     int      `json:"dx"`
-	DY     int      `json:"dy"`
-	X      int      `json:"x"`
-	Y      int      `json:"y"`
 	Steps  []Step   `json:"steps"`
 }
 
@@ -42,11 +37,6 @@ type Step struct {
 	Type   string   `json:"type"`
 	Keys   []string `json:"keys"`
 	Text   string   `json:"text"`
-	Button string   `json:"button"`
-	DX     int      `json:"dx"`
-	DY     int      `json:"dy"`
-	X      int      `json:"x"`
-	Y      int      `json:"y"`
 }
 
 func (s *Step) UnmarshalJSON(data []byte) error {
@@ -201,12 +191,6 @@ func (h *Hub) Dispatch(conn *websocket.Conn, message Message) {
 		err = input.ReleaseKeys(deviceID, message.Keys)
 	case "type":
 		err = input.TypeString(message.Text)
-	case "click":
-		err = input.MouseClick(message.Button)
-	case "move":
-		err = input.MouseMoveRelative(message.DX, message.DY)
-	case "goto":
-		err = input.MouseMove(message.X, message.Y)
 	case "sequence":
 		for _, step := range message.Steps {
 			if err = h.dispatchStep(deviceID, step); err != nil {
@@ -230,12 +214,6 @@ func (h *Hub) dispatchStep(deviceID string, step Step) error {
 		return input.ReleaseKeys(deviceID, step.Keys)
 	case "type":
 		return input.TypeString(step.Text)
-	case "click":
-		return input.MouseClick(step.Button)
-	case "move":
-		return input.MouseMoveRelative(step.DX, step.DY)
-	case "goto":
-		return input.MouseMove(step.X, step.Y)
 	default:
 		return fmt.Errorf("unsupported sequence step %q", step.Type)
 	}

@@ -48,11 +48,6 @@ type actionChanges struct {
 	Type   *string   `json:"type"`
 	Keys   *[]string `json:"keys"`
 	Text   *string   `json:"text"`
-	Button *string   `json:"button"`
-	DX     *int      `json:"dx"`
-	DY     *int      `json:"dy"`
-	X      *int      `json:"x"`
-	Y      *int      `json:"y"`
 	Steps  *string   `json:"steps"`
 }
 
@@ -244,8 +239,7 @@ func editButtonYAML(data []byte, edit buttonEdit) ([]byte, error) {
 	changes := edit.Changes
 	hasChanges := !(changes.Kind == nil && changes.Label == nil && changes.Color == nil && changes.Toggle == nil &&
 		(changes.Action == nil || (changes.Action.Type == nil && changes.Action.Keys == nil &&
-			changes.Action.Text == nil && changes.Action.Button == nil && changes.Action.DX == nil &&
-			changes.Action.DY == nil && changes.Action.X == nil && changes.Action.Y == nil && changes.Action.Steps == nil)))
+			changes.Action.Text == nil && changes.Action.Steps == nil)))
 	if edit.Delete && (edit.Insert != "" || edit.InsertRow != "" || hasChanges) {
 		return nil, fmt.Errorf("delete cannot include insertion or button changes")
 	}
@@ -410,11 +404,6 @@ func editButtonYAML(data []byte, edit buttonEdit) ([]byte, error) {
 		}{
 			{"type", a.Type != nil, a.Type},
 			{"text", a.Text != nil, a.Text},
-			{"button", a.Button != nil, a.Button},
-			{"dx", a.DX != nil, a.DX},
-			{"dy", a.DY != nil, a.DY},
-			{"x", a.X != nil, a.X},
-			{"y", a.Y != nil, a.Y},
 		} {
 			if field.set {
 				if err := setYAMLValue(action, field.name, field.value); err != nil {

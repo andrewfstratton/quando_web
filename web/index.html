@@ -47,23 +47,13 @@
           <option value="key">Key</option>
           <option value="sequence">Sequence</option>
           <option value="type">Type text</option>
-          <option value="click">Mouse click</option>
-          <option value="move">Move mouse relatively</option>
-          <option value="goto">Move mouse to position</option>
+
         </select>
       </label>
       <div data-action="key"><label>Keys (one per line) <textarea name="keys" rows="3"></textarea></label></div>
       <div data-action="sequence"><label>Sequence steps (YAML) <textarea name="steps" rows="6" spellcheck="false"></textarea></label></div>
       <div data-action="type"><label>Text <textarea name="text" rows="3"></textarea></label></div>
-      <div data-action="click"><label><span>Mouse button</span> <input name="button" type="text" placeholder="left"></label></div>
-      <div data-action="move">
-        <label><span>Horizontal offset</span> <input name="dx" type="number" step="1"></label>
-        <label><span>Vertical offset</span> <input name="dy" type="number" step="1"></label>
-      </div>
-      <div data-action="goto">
-        <label><span>X</span> <input name="x" type="number" step="1"></label>
-        <label><span>Y</span> <input name="y" type="number" step="1"></label>
-      </div>
+
       <p id="button-error" role="alert"></p>
       <div class="dialog-actions">
         <button type="button" id="button-cancel">Cancel</button>
