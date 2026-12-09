@@ -23,12 +23,13 @@ const maxConfigRequestSize = 1 << 20
 type editableConfig struct {
 	YAML     string             `json:"yaml"`
 	Revision string             `json:"revision"`
+	File     string             `json:"file,omitempty"`
 	Config   *controller.Config `json:"config,omitempty"`
 	Steps    string             `json:"steps,omitempty"`
 }
 
-func registerConfigEditor(mux *http.ServeMux, path, webDir string) {
-	mux.Handle("/api/config/yaml", newConfigEditorHandler(path))
+func registerConfigEditor(mux *http.ServeMux, getPath func() string, webDir string) {
+	mux.Handle("/api/config/yaml", newConfigEditorHandlerFunc(getPath))
 	mux.HandleFunc("/edit", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet {
 			w.Header().Set("Allow", http.MethodGet)
@@ -46,9 +47,14 @@ func configRevision(data []byte) string {
 }
 
 func newConfigEditorHandler(path string) http.Handler {
+	return newConfigEditorHandlerFunc(func() string { return path })
+}
+
+func newConfigEditorHandlerFunc(getPath func() string) http.Handler {
 	var mu sync.Mutex
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
+		path := getPath()
 		switch r.Method {
 		case http.MethodGet:
 			mu.Lock()
@@ -59,7 +65,7 @@ func newConfigEditorHandler(path string) http.Handler {
 				http.Error(w, "could not read configuration file", http.StatusInternalServerError)
 				return
 			}
-			response := editableConfig{YAML: string(data), Revision: configRevision(data)}
+			response := editableConfig{YAML: string(data), Revision: configRevision(data), File: filepath.Base(path)}
 			if r.URL.Query().Get("parsed") == "1" {
 				response.Config, err = controller.Parse(data)
 				if err == nil {
@@ -174,7 +180,7 @@ func newConfigEditorHandler(path string) http.Handler {
 			}
 			logger.Info("configuration saved from editor")
 			w.Header().Set("Content-Type", "application/json")
-			response := editableConfig{Revision: configRevision(updated)}
+			response := editableConfig{Revision: configRevision(updated), File: filepath.Base(path)}
 			if r.Method == http.MethodPatch {
 				response.Config = cfg
 			}

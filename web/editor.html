@@ -53,6 +53,37 @@
     #save { background: #238636; border-color: #2ea043; }
     #status { white-space: pre-wrap; overflow-wrap: anywhere; }
     #status.error { color: #ff7b72; }
+
+    #save-as-dialog {
+      position: fixed;
+      inset: auto;
+      margin: auto;
+      width: min(90vw, 320px);
+      padding: 18px;
+      border: 1px solid #53688f;
+      border-radius: 8px;
+      background: #16213e;
+      color: #e0e0e0;
+      overflow: auto;
+    }
+    #save-as-dialog::backdrop { background: rgba(0, 0, 0, 0.5); }
+    #save-as-dialog h2 { margin: 0 0 12px; font-size: 1.1rem; }
+    #save-as-dialog fieldset { margin: 0; padding: 0; border: 0; }
+    #save-as-dialog label { display: block; margin: 10px 0; font-weight: 600; }
+    #save-as-dialog input {
+      display: block;
+      width: 100%;
+      margin-top: 4px;
+      padding: 7px;
+      border: 1px solid #53688f;
+      border-radius: 4px;
+      background: #0d172b;
+      color: #fff;
+      font: inherit;
+    }
+    #save-as-error { color: #ff9a9a; white-space: pre-wrap; overflow-wrap: anywhere; margin: 8px 0; }
+    .dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+    .dialog-actions button { padding: 8px 14px; cursor: pointer; }
   </style>
 </head>
 <body>
@@ -66,15 +97,38 @@
     <textarea id="yaml" spellcheck="false" autocomplete="off" disabled></textarea>
     <div class="actions">
       <button id="save" type="button" disabled>Save</button>
+      <button id="save-as" type="button" disabled>Save as…</button>
       <button id="reload" type="button" disabled>Reload from disk</button>
       <span id="status" role="status" aria-live="polite">Loading configuration…</span>
     </div>
   </main>
+
+  <dialog id="save-as-dialog" aria-labelledby="save-as-dialog-title">
+    <form id="save-as-form">
+      <h2 id="save-as-dialog-title">Save configuration as</h2>
+      <fieldset>
+        <label>Filename <input name="filename" type="text" autocomplete="off" required></label>
+        <p id="save-as-error" role="alert"></p>
+        <div class="dialog-actions">
+          <button type="button" id="save-as-cancel">Cancel</button>
+          <button type="submit" id="save-as-submit">Save</button>
+        </div>
+      </fieldset>
+    </form>
+  </dialog>
+
   <script>
     const editor = document.getElementById("yaml");
     const save = document.getElementById("save");
+    const saveAs = document.getElementById("save-as");
     const reload = document.getElementById("reload");
     const status = document.getElementById("status");
+    const saveAsDialog = document.getElementById("save-as-dialog");
+    const saveAsForm = document.getElementById("save-as-form");
+    const saveAsInput = saveAsForm ? saveAsForm.querySelector("input[name='filename']") : null;
+    const saveAsError = document.getElementById("save-as-error");
+    const saveAsCancel = document.getElementById("save-as-cancel");
+
     let revision = "";
     let original = "";
     let busy = false;
@@ -87,6 +141,7 @@
     function updateControls() {
       editor.disabled = busy || !revision;
       save.disabled = busy || !revision || editor.value === original;
+      saveAs.disabled = busy || !revision;
       reload.disabled = busy;
     }
 
@@ -102,6 +157,10 @@
         editor.value = config.yaml;
         original = config.yaml;
         revision = config.revision;
+        const fileLabel = document.querySelector("label[for='yaml']");
+        if (fileLabel && config.file) {
+          fileLabel.textContent = config.file;
+        }
         showStatus("Configuration loaded.");
       } catch (error) {
         showStatus("Could not load configuration: " + error.message, true);
@@ -132,6 +191,64 @@
         busy = false;
         updateControls();
       }
+    }
+
+    saveAs.addEventListener("click", () => {
+      let currentName = document.querySelector("label[for='yaml']")?.textContent || "config.yaml";
+      currentName = currentName.replace(/\.(yaml|yml)$/i, "");
+      if (saveAsInput) saveAsInput.value = currentName;
+      if (saveAsError) saveAsError.textContent = "";
+      if (saveAsDialog) {
+        if (typeof saveAsDialog.showModal === "function") saveAsDialog.showModal();
+        else saveAsDialog.setAttribute("open", "");
+      }
+      if (saveAsInput) {
+        saveAsInput.focus();
+        saveAsInput.select();
+      }
+    });
+
+    if (saveAsCancel) {
+      saveAsCancel.addEventListener("click", () => {
+        if (saveAsDialog) saveAsDialog.close();
+      });
+    }
+
+    if (saveAsForm) {
+      saveAsForm.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        if (!saveAsInput) return;
+        let name = saveAsInput.value.trim();
+        if (!name) return;
+        name += ".yaml";
+
+        busy = true;
+        updateControls();
+        showStatus("Saving as " + name + "…");
+        try {
+          const response = await fetch("/api/config/saveas", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ file: name, yaml: editor.value }),
+          });
+          if (!response.ok) throw new Error((await response.text()).trim());
+          const result = await response.json();
+          original = editor.value;
+          if (result.revision) revision = result.revision;
+          const fileLabel = document.querySelector("label[for='yaml']");
+          if (fileLabel && result.active) {
+            fileLabel.textContent = result.active;
+          }
+          if (saveAsDialog) saveAsDialog.close();
+          showStatus("Saved as " + result.active + ". Controllers will reload automatically.");
+        } catch (error) {
+          showStatus("Could not save as: " + error.message, true);
+          if (saveAsError) saveAsError.textContent = error.message;
+        } finally {
+          busy = false;
+          updateControls();
+        }
+      });
     }
 
     editor.addEventListener("input", updateControls);

@@ -91,26 +91,26 @@ func run() error {
 	hub.SetDispatch(hub.Dispatch)
 
 	configJSON, _ := json.Marshal(cfg)
-	var configMu sync.RWMutex
+	configMgr := NewConfigFileManager("config.yaml", configJSON, ".", hub)
+
 	webui.RegisterPageHandlers(mux, "web", func(r *http.Request) webui.AccessURLs {
 		return webui.AccessURLs{
 			MDNS: discoveryURL(discovery, port),
 			IP:   controllerURL(r, port),
 		}
-	}, configJSON)
+	}, configMgr.ConfigJSON)
 
 	// Serve layout configuration as JSON for dynamic grid rendering.
 	mux.HandleFunc("/api/config", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		w.Header().Set("Cache-Control", "no-cache")
-		configMu.RLock()
-		defer configMu.RUnlock()
-		_, _ = w.Write(configJSON)
+		_, _ = w.Write(configMgr.ConfigJSON())
 	})
-	registerConfigEditor(mux, "config.yaml", "web")
+	registerConfigEditor(mux, configMgr.ActiveFilePath, "web")
+	registerConfigFileManager(mux, configMgr)
 
 	stopped := make(chan struct{})
-	go monitorConfig("config.yaml", hub, stopped, &configMu, &configJSON)
+	go monitorConfig(configMgr, stopped)
 
 	registerStaticFiles(mux, "web")
 
@@ -205,7 +205,8 @@ func clearLogHandler(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-func monitorConfig(path string, hub *server.Hub, stopped <-chan struct{}, configMu *sync.RWMutex, configJSON *[]byte) {
+func monitorConfig(mgr *ConfigFileManager, stopped <-chan struct{}) {
+	var currentMonitoredFile string
 	var lastAccepted []byte
 	hasAccepted := false
 
@@ -217,7 +218,17 @@ func monitorConfig(path string, hub *server.Hub, stopped <-chan struct{}, config
 		case <-stopped:
 			return
 		case <-ticker.C:
-			data, err := os.ReadFile(path)
+			activePath := mgr.ActiveFilePath()
+			if activePath != currentMonitoredFile {
+				currentMonitoredFile = activePath
+				hasAccepted = false
+				lastAccepted = nil
+			}
+			if activePath == "" {
+				continue
+			}
+
+			data, err := os.ReadFile(activePath)
 			if err != nil {
 				logger.Warn("config reload failed: " + err.Error())
 				continue
@@ -241,16 +252,15 @@ func monitorConfig(path string, hub *server.Hub, stopped <-chan struct{}, config
 				continue
 			}
 
-			configMu.Lock()
-			changed := !bytes.Equal(*configJSON, updatedJSON)
-			*configJSON = updatedJSON
-			configMu.Unlock()
+			changed := mgr.UpdateConfigJSONIfDifferent(updatedJSON)
 			lastAccepted = data
 			hasAccepted = true
 
 			if changed {
-				logger.Info("config reload applied")
-				hub.Broadcast(map[string]any{"action": "config_changed"})
+				logger.Info("config reload applied for " + activePath)
+				if mgr.hub != nil {
+					mgr.hub.Broadcast(map[string]any{"action": "config_changed"})
+				}
 			}
 		}
 	}

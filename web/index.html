@@ -16,7 +16,9 @@
       <div id="status-indicator"></div>
       <span id="status-text">Connecting…</span>
       <span id="mode-control">
+        <select id="config-select" aria-label="Select configuration" title="Select configuration"></select>
         <button type="button" id="edit-mode" aria-label="Edit mode" aria-pressed="false" title="Switch to edit mode">Edit</button>
+        <button type="button" id="save-as-button" aria-label="Save as new configuration" title="Save current configuration as a new file">Save as…</button>
       </span>
     </div>
     <div id="layout-container" class="grid-container"></div>
@@ -63,6 +65,20 @@
         <button type="button" id="button-cancel">Cancel</button>
         <button type="submit" id="button-save" disabled>Save</button>
       </div>
+      </fieldset>
+    </form>
+  </dialog>
+
+  <dialog id="save-as-dialog" aria-labelledby="save-as-dialog-title">
+    <form id="save-as-form">
+      <h2 id="save-as-dialog-title">Save configuration as</h2>
+      <fieldset>
+        <label>Filename <input name="filename" type="text" autocomplete="off" required></label>
+        <p id="save-as-error" role="alert"></p>
+        <div class="dialog-actions">
+          <button type="button" id="save-as-cancel">Cancel</button>
+          <button type="submit" id="save-as-submit">Save</button>
+        </div>
       </fieldset>
     </form>
   </dialog>

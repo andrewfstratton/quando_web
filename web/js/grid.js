@@ -27,6 +27,135 @@ const GRID = (function () {
     }
   }
 
+  async function fetchConfigs() {
+    try {
+      const resp = await fetch("/api/configs");
+      if (!resp.ok) throw new Error("HTTP " + resp.status);
+      return await resp.json();
+    } catch {
+      return null;
+    }
+  }
+
+  async function updateConfigSelect() {
+    const select = document.getElementById("config-select");
+    if (!select) return;
+
+    const data = await fetchConfigs();
+    if (!data || !data.files || data.files.length === 0) {
+      select.style.display = "none";
+      return;
+    }
+
+    select.style.display = "";
+    select.innerHTML = "";
+    data.files.forEach((file) => {
+      const option = document.createElement("option");
+      option.value = file;
+      option.textContent = file;
+      if (file === data.active) {
+        option.selected = true;
+      }
+      select.appendChild(option);
+    });
+    select.value = data.active;
+  }
+
+  function setupConfigSelect() {
+    const select = document.getElementById("config-select");
+    if (!select) return;
+
+    select.addEventListener("change", async () => {
+      const selectedFile = select.value;
+      if (!selectedFile) return;
+
+      try {
+        const resp = await fetch("/api/config/select", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ file: selectedFile }),
+        });
+        if (!resp.ok) {
+          const errText = await resp.text();
+          showError("Could not switch configuration: " + errText);
+          await updateConfigSelect();
+          return;
+        }
+        const currentConfig = await fetchLayout();
+        if (currentConfig) {
+          activeConfig = currentConfig;
+          renderLayouts(activeConfig);
+        }
+      } catch (err) {
+        showError("Could not switch configuration: " + err.message);
+        await updateConfigSelect();
+      }
+    });
+  }
+
+  function setupSaveAs() {
+    const button = document.getElementById("save-as-button");
+    const dialog = document.getElementById("save-as-dialog");
+    const form = document.getElementById("save-as-form");
+    const input = form ? form.querySelector("input[name='filename']") : null;
+    const errorEl = document.getElementById("save-as-error");
+    const cancelBtn = document.getElementById("save-as-cancel");
+    if (!button || !dialog || !form) return;
+
+    button.addEventListener("click", () => {
+      const select = document.getElementById("config-select");
+      let currentName = select ? select.value : "config.yaml";
+      currentName = currentName.replace(/\.(yaml|yml)$/i, "");
+      if (input) input.value = currentName;
+      if (errorEl) errorEl.textContent = "";
+      if (typeof dialog.showModal === "function") {
+        dialog.showModal();
+      } else {
+        dialog.setAttribute("open", "");
+      }
+      if (input) {
+        input.focus();
+        input.select();
+      }
+    });
+
+    if (cancelBtn) {
+      cancelBtn.addEventListener("click", () => {
+        dialog.close();
+      });
+    }
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!input) return;
+      let name = input.value.trim();
+      if (!name) return;
+      name += ".yaml";
+
+      try {
+        const resp = await fetch("/api/config/saveas", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ file: name }),
+        });
+        if (!resp.ok) {
+          const errText = await resp.text();
+          if (errorEl) errorEl.textContent = errText || "Could not save configuration";
+          return;
+        }
+        dialog.close();
+        await updateConfigSelect();
+        const currentConfig = await fetchLayout();
+        if (currentConfig) {
+          activeConfig = currentConfig;
+          renderLayouts(activeConfig);
+        }
+      } catch (err) {
+        if (errorEl) errorEl.textContent = err.message || "Could not save configuration";
+      }
+    });
+  }
+
   // ── Rendering ──────────────────────────────────────────────
 
   function needsDarkText(context, el, brightened) {
@@ -996,6 +1125,11 @@ const GRID = (function () {
 
   return {
     async init() {
+      // Setup config dropdown
+      await updateConfigSelect();
+      setupConfigSelect();
+      setupSaveAs();
+
       // Try to get layout from server
       const config = await fetchLayout();
       activeConfig = config || (typeof layoutConfig !== "undefined" ? layoutConfig : null);

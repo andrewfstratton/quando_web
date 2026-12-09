@@ -26,7 +26,7 @@ func TestPageHandlersServeDashboardAndClientWithoutRedirect(t *testing.T) {
 	mux := http.NewServeMux()
 	RegisterPageHandlers(mux, webDir, func(*http.Request) AccessURLs {
 		return AccessURLs{IP: "http://192.0.2.1:8080"}
-	}, []byte(`{"buttons":[]}`))
+	}, func() []byte { return []byte(`{"buttons":[]}`) })
 
 	tests := []struct {
 		path string
@@ -69,7 +69,7 @@ func TestDashboardPageShowsAddressClientQRAndLiveLogWithoutController(t *testing
 	webDir := filepath.Join("..", "..", "web")
 	RegisterPageHandlers(mux, webDir, func(r *http.Request) AccessURLs {
 		return AccessURLs{MDNS: "http://quando-pc.local:8080", IP: "http://" + r.Host}
-	}, []byte(`{"buttons":[]}`))
+	}, func() []byte { return []byte(`{"buttons":[]}`) })
 
 	recorder := httptest.NewRecorder()
 	mux.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "http://192.0.2.1:8080/", nil))
@@ -123,7 +123,7 @@ func TestAccessURLsFallbackAndUpdates(t *testing.T) {
 	access := AccessURLs{IP: "http://192.0.2.1:8080"}
 	RegisterPageHandlers(mux, webDir, func(*http.Request) AccessURLs {
 		return access
-	}, nil)
+	}, func() []byte { return nil })
 
 	recorder := httptest.NewRecorder()
 	mux.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "/", nil))
@@ -147,7 +147,7 @@ func TestClientPageShowsControlsAndFeedbackWithoutServerDashboard(t *testing.T) 
 	webDir := filepath.Join("..", "..", "web")
 	RegisterPageHandlers(mux, webDir, func(*http.Request) AccessURLs {
 		return AccessURLs{IP: "http://192.0.2.1:8080"}
-	}, []byte(`{"orientation":"landscape"}`))
+	}, func() []byte { return []byte(`{"orientation":"landscape"}`) })
 
 	recorder := httptest.NewRecorder()
 	mux.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "/client", nil))

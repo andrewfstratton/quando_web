@@ -9,7 +9,6 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"sync"
 	"testing"
 	"time"
 
@@ -148,7 +147,7 @@ func TestConfigEditorRoutes(t *testing.T) {
 		t.Fatal(err)
 	}
 	mux := http.NewServeMux()
-	registerConfigEditor(mux, path, filepath.Join("..", "..", "web"))
+	registerConfigEditor(mux, func() string { return path }, filepath.Join("..", "..", "web"))
 	page := httptest.NewRecorder()
 	mux.ServeHTTP(page, httptest.NewRequest(http.MethodGet, "/edit", nil))
 	if page.Code != http.StatusOK || !strings.Contains(page.Body.String(), `id="yaml"`) || page.Header().Get("Cache-Control") != "no-store" {
@@ -162,7 +161,8 @@ func TestConfigEditorRoutes(t *testing.T) {
 }
 
 func TestMonitorAppliesSavedConfiguration(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "config.yaml")
+	dir := t.TempDir()
+	path := filepath.Join(dir, "config.yaml")
 	initial := []byte("orientation: landscape\n")
 	if err := os.WriteFile(path, initial, 0600); err != nil {
 		t.Fatal(err)
@@ -175,7 +175,6 @@ func TestMonitorAppliesSavedConfiguration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var mu sync.RWMutex
 	hub := server.NewHub(nil, nil)
 	httpServer := httptest.NewServer(http.HandlerFunc(hub.ServeWS))
 	defer httpServer.Close()
@@ -184,17 +183,22 @@ func TestMonitorAppliesSavedConfiguration(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer client.Close()
+	for hub.Connected() == 0 {
+		time.Sleep(10 * time.Millisecond)
+	}
 	stopped := make(chan struct{})
 	defer close(stopped)
 
+	configMgr := NewConfigFileManager("config.yaml", configJSON, dir, hub)
+
 	updated := "orientation: portrait\n"
-	handler := newConfigEditorHandler(path)
+	handler := newConfigEditorHandlerFunc(configMgr.ActiveFilePath)
 	response := editorRequest(t, handler, http.MethodPut, editableConfig{YAML: updated, Revision: configRevision(initial)})
 	if response.Code != http.StatusOK {
 		t.Fatalf("save = %d %q", response.Code, response.Body.String())
 	}
 	// Starting the monitor after the save exercises changes made before its first read.
-	go monitorConfig(path, hub, stopped, &mu, &configJSON)
+	go monitorConfig(configMgr, stopped)
 	if err := client.SetReadDeadline(time.Now().Add(3 * time.Second)); err != nil {
 		t.Fatal(err)
 	}
@@ -205,10 +209,8 @@ func TestMonitorAppliesSavedConfiguration(t *testing.T) {
 	if notification["action"] != "config_changed" {
 		t.Fatalf("notification = %v", notification)
 	}
-	mu.RLock()
-	defer mu.RUnlock()
 	var current controller.Config
-	if err := json.Unmarshal(configJSON, &current); err != nil {
+	if err := json.Unmarshal(configMgr.ConfigJSON(), &current); err != nil {
 		t.Fatal(err)
 	}
 	if current.Orientation != "portrait" {

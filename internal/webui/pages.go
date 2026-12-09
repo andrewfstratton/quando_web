@@ -20,7 +20,7 @@ type AccessURLs struct {
 	IP   string `json:"ip"`
 }
 
-func RegisterPageHandlers(mux *http.ServeMux, webDir string, accessForRequest func(*http.Request) AccessURLs, configJSON []byte) {
+func RegisterPageHandlers(mux *http.ServeMux, webDir string, accessForRequest func(*http.Request) AccessURLs, getConfigJSON func() []byte) {
 	mux.HandleFunc("/api/access", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		w.Header().Set("Cache-Control", "no-store")
@@ -90,7 +90,7 @@ func RegisterPageHandlers(mux *http.ServeMux, webDir string, accessForRequest fu
 			http.Error(w, "controller page unavailable", http.StatusNotFound)
 			return
 		}
-		configScript := `<script>window.layoutConfig=` + string(configJSON) + `;</script>`
+		configScript := `<script>window.layoutConfig=` + string(getConfigJSON()) + `;</script>`
 		html := strings.ReplaceAll(string(content), "{{CONFIG_JSON}}", configScript)
 		serveHTML(w, html)
 	})
