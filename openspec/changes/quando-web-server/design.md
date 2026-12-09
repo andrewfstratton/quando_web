@@ -47,7 +47,7 @@ quando_web/
 │   │   └── ws.go                    # WebSocket hub + message dispatcher
 │   │
 │   ├── input/
-│   │   ├── simulator.go             # robotgo wrappers (key toggle, mouse, type)
+│   │   ├── simulator.go             # robotgo wrappers (key toggle, type)
 │   │   ├── combo.go                 # Press/release with modifier ref counting
 │   │   └── cleanup.go               # Disconnect handler: walk held combos → release
 │   │
@@ -91,29 +91,18 @@ refCounts := map[string]int{ "Ctrl": 2, "Shift": 1 }
 - On `release` or disconnect: decrement; only call robotgo's release when count hits zero
 - Prevents stuck keys when multiple buttons share a modifier
 
-### 3. Sequence Actions
-A single JSON message carries an ordered list of sub-actions:
-```json
-{ "action": "sequence", "steps": [
-    { "type": "press",  "key": "Shift" },
-    { "type": "type",   "text": "Hello" },
-    { "type": "release","key": "Shift" }
-]}
-```
-The server processes steps sequentially, maintaining modifier state across them.
-
-### 4. Disconnect Cleanup Algorithm
+### 3. Disconnect Cleanup Algorithm
 1. Snapshot device's held combos into a list
 2. For each combo: decrement refcount for its key and all modifiers
 3. If any refcount drops to zero → send physical `release` via robotgo
 4. Remove the device from the active table
 
-### 5. Browser Discovery
+### 4. Browser Discovery
 - Server embeds its own LAN IP + port into `index.html` at startup
 - A small QR code library (e.g., `qrcode-terminal` on server side, or client-side `qrcode.js`) renders it in the HTML page
 - No separate endpoint needed — one URL covers everything
 
-### 6. Configuration File Format (YAML)
+### 5. Configuration File Format (YAML)
 ```yaml
 orientation: landscape          # portrait | landscape | auto
 portrait:                       # used when orientation == "auto"
@@ -125,18 +114,15 @@ landscape:                      # always present (default layout)
           color: blue
           action:
             type: key
-            key: A
+            keys: A
         - label: "B"
           color: red
           action:
-            type: sequence
-            steps:
-              - type: press;  key: Shift
-              - type: type;   text: "!"
-              - type: release; key: Shift
+            type: key
+            keys: B
 ```
 
-### 7. Runtime Configuration Reload
+### 6. Runtime Configuration Reload
 - Monitor `config.yaml` while the server is running. Parse a changed file into a new configuration before replacing the active configuration.
 - Serve the active configuration through `/api/config` and inject it into newly loaded client pages.
 - After a valid configuration is activated, broadcast `{"action":"config_changed"}` to connected clients over WebSocket.

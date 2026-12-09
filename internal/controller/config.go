@@ -77,14 +77,12 @@ func (keys *KeyList) UnmarshalYAML(node *yaml.Node) error {
 
 // Action describes what a button does. type is one of:
 //
-//	key       - hold-to-hold: press on touch-down, release on touch-up/drag-off
-//	sequence  - tap-to-fire: send the whole steps list as one "sequence" message
-//	type      - tap-to-fire: send a single "type" message
+//	key   - hold-to-hold: press on touch-down, release on touch-up/drag-off
+//	type  - tap-to-fire: send a single "type" message
 type Action struct {
-	Type   string  `yaml:"type" json:"type"` // key | sequence | type
-	Keys   KeyList `yaml:"keys" json:"keys"`
-	Text   string  `yaml:"text" json:"text"`
-	Steps  []Step  `yaml:"steps" json:"steps"`
+	Type string   `yaml:"type" json:"type"` // key | type
+	Keys KeyList  `yaml:"keys" json:"keys"`
+	Text string   `yaml:"text" json:"text"`
 }
 
 func (a *Action) UnmarshalYAML(node *yaml.Node) error {
@@ -93,22 +91,6 @@ func (a *Action) UnmarshalYAML(node *yaml.Node) error {
 	}
 	type action Action
 	return node.Decode((*action)(a))
-}
-
-// Step is one sub-action inside a sequence. Its type matches the WS action names
-// (press, release, type) so the server can dispatch it directly.
-type Step struct {
-	Type   string  `yaml:"type" json:"type"` // press | release | type
-	Keys   KeyList `yaml:"keys" json:"keys"`
-	Text   string  `yaml:"text" json:"text"`
-}
-
-func (s *Step) UnmarshalYAML(node *yaml.Node) error {
-	if err := rejectRemovedFields(node, map[string]string{"key": "keys", "modifiers": "keys"}); err != nil {
-		return err
-	}
-	type step Step
-	return node.Decode((*step)(s))
 }
 
 func rejectRemovedFields(node *yaml.Node, removed map[string]string) error {
@@ -212,7 +194,7 @@ func (c *Config) Validate() error {
 			}
 			if b.Kind == "label" {
 				if b.Toggle || b.Action.Type != "" || len(b.Action.Keys) != 0 ||
-					b.Action.Text != "" || len(b.Action.Steps) != 0 {
+					b.Action.Text != "" {
 					return fmt.Errorf("%s label %d must not have an action or toggle", context, i+1)
 				}
 				continue
@@ -224,15 +206,6 @@ func (c *Config) Validate() error {
 			if b.Action.Type == "key" {
 				if err := validateKeys(b.Action.Keys); err != nil {
 					return fmt.Errorf("%s button %d (%q): %w", context, i+1, b.Label, err)
-				}
-			}
-			if b.Action.Type == "sequence" {
-				for j, step := range b.Action.Steps {
-					if step.Type == "press" || step.Type == "release" {
-						if err := validateKeys(step.Keys); err != nil {
-							return fmt.Errorf("%s button %d (%q) step %d: %w", context, i+1, b.Label, j+1, err)
-						}
-					}
 				}
 			}
 		}

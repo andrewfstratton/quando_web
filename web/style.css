@@ -318,12 +318,10 @@ body {
   box-shadow: 0 0 6px #71ff93;
 }
 #button-dialog div[data-action="key"] label,
-#button-dialog div[data-action="sequence"] label,
 #button-dialog div[data-action="type"] label {
   display: block;
 }
 #button-dialog div[data-action="key"] label > span,
-#button-dialog div[data-action="sequence"] label > span,
 #button-dialog div[data-action="type"] label > span {
   display: block;
   text-align: left;

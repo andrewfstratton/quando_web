@@ -214,7 +214,7 @@ portrait:
 			var labels []string
 			for _, button := range buttons {
 				labels = append(labels, button.Label)
-				if button.Label == "New button" && (button.Action.Type != "sequence" || len(button.Action.Steps) != 0) {
+				if button.Label == "New button" && button.Action.Type != "key" {
 					t.Fatalf("new button should do nothing until configured: %+v", button)
 				}
 			}
@@ -668,9 +668,6 @@ func TestButtonEditorRejectsInvalidSettingsWithoutWriting(t *testing.T) {
 		{"threshold": 250},
 		{"glow_threshold": nil, "label": "changed"},
 		{"action": map[string]any{"keys": []string{}}},
-		{"action": map[string]any{"type": "sequence", "steps": "- type: press\n  key: a\n"}},
-		{"action": map[string]any{"type": "sequence", "steps": "not a list"}},
-		{"action": map[string]any{"type": "sequence", "steps": "[]\n---\n[]\n"}},
 	} {
 		response := editorRequest(t, handler, http.MethodPatch, map[string]any{
 			"revision": configRevision([]byte(initial)), "layout": "landscape", "row": 0, "button": 0, "changes": changes,
@@ -716,75 +713,3 @@ func TestButtonEditorChangesDifferentActionSettings(t *testing.T) {
 	}
 }
 
-func TestButtonEditorSequenceYAMLAndAliases(t *testing.T) {
-	initial := `landscape:
-  rows:
-    - buttons:
-        - label: Sequence
-          action:
-            type: sequence
-            steps:
-              - type: press
-                keys: [Shift, b]
-                custom_step: preserved
-              - type: release
-                keys: [Shift, b]
-`
-	path := filepath.Join(t.TempDir(), "config.yaml")
-	if err := os.WriteFile(path, []byte(initial), 0600); err != nil {
-		t.Fatal(err)
-	}
-	handler := newConfigEditorHandler(path)
-	url := "/api/config/yaml?parsed=1&layout=landscape&row=0&button=0&revision=" + configRevision([]byte(initial))
-	response := httptest.NewRecorder()
-	handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, url, nil))
-	var snapshot editableConfig
-	if response.Code != http.StatusOK {
-		t.Fatalf("load sequence = %d %q", response.Code, response.Body.String())
-	}
-	if err := json.Unmarshal(response.Body.Bytes(), &snapshot); err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(snapshot.Steps, "custom_step: preserved") {
-		t.Fatalf("sequence YAML lost custom field: %q", snapshot.Steps)
-	}
-	steps := strings.Replace(snapshot.Steps, "Shift", "Ctrl", 2)
-	response = editorRequest(t, handler, http.MethodPatch, map[string]any{
-		"revision": snapshot.Revision, "layout": "landscape", "row": 0, "button": 0,
-		"changes": map[string]any{"action": map[string]any{"steps": steps}},
-	})
-	if response.Code != http.StatusOK {
-		t.Fatalf("save sequence = %d %q", response.Code, response.Body.String())
-	}
-	saved, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(string(saved), "custom_step: preserved") {
-		t.Fatalf("saved sequence lost custom field: %s", saved)
-	}
-
-	aliased := `landscape:
-  rows:
-    - buttons:
-        - &shared {label: Shared, action: {type: key, keys: a}}
-        - *shared
-`
-	for _, index := range []int{0, 1} {
-		row := 0
-		label := "Changed"
-		_, err := editButtonYAML([]byte(aliased), buttonEdit{
-			Layout: "landscape", Row: &row, Button: &index, Changes: buttonChanges{Label: &label},
-		})
-		if err == nil || !strings.Contains(err.Error(), "anchors and aliases") {
-			t.Fatalf("editing alias %d: %v", index, err)
-		}
-		row, index, label := 0, 0, "Changed"
-		_, err = editButtonYAML([]byte(initial+"---\nother: document\n"), buttonEdit{
-			Layout: "landscape", Row: &row, Button: &index, Changes: buttonChanges{Label: &label},
-		})
-		if err == nil || !strings.Contains(err.Error(), "multiple YAML documents") {
-			t.Fatalf("editing multiple documents: %v", err)
-		}
-	}
-}

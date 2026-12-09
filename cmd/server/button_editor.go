@@ -48,7 +48,6 @@ type actionChanges struct {
 	Type   *string   `json:"type"`
 	Keys   *[]string `json:"keys"`
 	Text   *string   `json:"text"`
-	Steps  *string   `json:"steps"`
 }
 
 func parseEditableYAML(data []byte) (*yaml.Node, error) {
@@ -209,7 +208,6 @@ func removeYAMLField(mapping *yaml.Node, name string) error {
 func newPlaceholderButton() (*yaml.Node, error) {
 	type placeholderAction struct {
 		Type  string `yaml:"type"`
-		Steps []any  `yaml:"steps"`
 	}
 	var added yaml.Node
 	if err := added.Encode(struct {
@@ -219,7 +217,7 @@ func newPlaceholderButton() (*yaml.Node, error) {
 	}{
 		Label:  "New button",
 		Color:  "#3498db",
-		Action: placeholderAction{Type: "sequence", Steps: []any{}},
+		Action: placeholderAction{Type: "key"},
 	}); err != nil {
 		return nil, err
 	}
@@ -239,7 +237,7 @@ func editButtonYAML(data []byte, edit buttonEdit) ([]byte, error) {
 	changes := edit.Changes
 	hasChanges := !(changes.Kind == nil && changes.Label == nil && changes.Color == nil && changes.Toggle == nil &&
 		(changes.Action == nil || (changes.Action.Type == nil && changes.Action.Keys == nil &&
-			changes.Action.Text == nil && changes.Action.Steps == nil)))
+			changes.Action.Text == nil)))
 	if edit.Delete && (edit.Insert != "" || edit.InsertRow != "" || hasChanges) {
 		return nil, fmt.Errorf("delete cannot include insertion or button changes")
 	}
@@ -420,25 +418,6 @@ func editButtonYAML(data []byte, edit buttonEdit) ([]byte, error) {
 				return nil, err
 			}
 		}
-		if a.Steps != nil {
-			decoder := yaml.NewDecoder(strings.NewReader(*a.Steps))
-			var steps, extra yaml.Node
-			if err := decoder.Decode(&steps); err != nil {
-				return nil, fmt.Errorf("parse sequence steps: %w", err)
-			}
-			if err := decoder.Decode(&extra); err != io.EOF {
-				if err != nil {
-					return nil, fmt.Errorf("parse sequence steps: %w", err)
-				}
-				return nil, fmt.Errorf("sequence steps must contain one YAML document")
-			}
-			if len(steps.Content) != 1 || steps.Content[0].Kind != yaml.SequenceNode {
-				return nil, fmt.Errorf("sequence steps must be a YAML list")
-			}
-			if err := setYAMLField(action, "steps", steps.Content[0]); err != nil {
-				return nil, err
-			}
-		}
 	}
 	return encodeEditedYAML(doc)
 }
@@ -454,42 +433,4 @@ func encodeEditedYAML(doc *yaml.Node) ([]byte, error) {
 		return nil, err
 	}
 	return output.Bytes(), nil
-}
-
-func buttonStepsYAML(data []byte, layout, rowText, buttonText string) (string, error) {
-	row, err := strconv.Atoi(rowText)
-	if err != nil {
-		return "", fmt.Errorf("invalid row")
-	}
-	index, err := strconv.Atoi(buttonText)
-	if err != nil {
-		return "", fmt.Errorf("invalid button")
-	}
-	doc, err := parseEditableYAML(data)
-	if err != nil {
-		return "", err
-	}
-	button, err := selectButton(doc, layout, row, index)
-	if err != nil {
-		return "", err
-	}
-	action, err := mappingValue(button, "action")
-	if err != nil {
-		return "", err
-	}
-	steps, err := mappingValue(action, "steps")
-	if err != nil {
-		return "", err
-	}
-	if steps == nil {
-		return "[]\n", nil
-	}
-	if err := editableNode(steps); err != nil {
-		return "", err
-	}
-	data, err = yaml.Marshal(steps)
-	if err != nil {
-		return "", err
-	}
-	return string(data), nil
 }

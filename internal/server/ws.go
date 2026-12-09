@@ -21,7 +21,6 @@ type Message struct {
 	Action string   `json:"action"`
 	Keys   []string `json:"keys"`
 	Text   string   `json:"text"`
-	Steps  []Step   `json:"steps"`
 }
 
 func (m *Message) UnmarshalJSON(data []byte) error {
@@ -30,21 +29,6 @@ func (m *Message) UnmarshalJSON(data []byte) error {
 	}
 	type message Message
 	return json.Unmarshal(data, (*message)(m))
-}
-
-// Step is one sub-action in a sequence message.
-type Step struct {
-	Type   string   `json:"type"`
-	Keys   []string `json:"keys"`
-	Text   string   `json:"text"`
-}
-
-func (s *Step) UnmarshalJSON(data []byte) error {
-	if err := rejectRemovedKeyFields(data); err != nil {
-		return err
-	}
-	type step Step
-	return json.Unmarshal(data, (*step)(s))
 }
 
 func rejectRemovedKeyFields(data []byte) error {
@@ -191,31 +175,12 @@ func (h *Hub) Dispatch(conn *websocket.Conn, message Message) {
 		err = input.ReleaseKeys(deviceID, message.Keys)
 	case "type":
 		err = input.TypeString(message.Text)
-	case "sequence":
-		for _, step := range message.Steps {
-			if err = h.dispatchStep(deviceID, step); err != nil {
-				break
-			}
-		}
 	default:
 		err = fmt.Errorf("unsupported action %q", message.Action)
 	}
 
 	if err != nil {
 		h.WriteError(conn, err.Error())
-	}
-}
-
-func (h *Hub) dispatchStep(deviceID string, step Step) error {
-	switch step.Type {
-	case "press":
-		return input.PressKeys(deviceID, step.Keys)
-	case "release":
-		return input.ReleaseKeys(deviceID, step.Keys)
-	case "type":
-		return input.TypeString(step.Text)
-	default:
-		return fmt.Errorf("unsupported sequence step %q", step.Type)
 	}
 }
 

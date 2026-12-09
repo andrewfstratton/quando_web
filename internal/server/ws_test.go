@@ -28,7 +28,6 @@ func TestWebSocketReceivesKeyArrays(t *testing.T) {
 
 	for _, payload := range []string{
 		`{"action":"press","keys":["w","a"]}`,
-		`{"action":"sequence","steps":[{"type":"release","keys":["Shift","b"]}]}`,
 	} {
 		if err := client.WriteMessage(websocket.TextMessage, []byte(payload)); err != nil {
 			t.Fatal(err)
@@ -40,8 +39,8 @@ func TestWebSocketReceivesKeyArrays(t *testing.T) {
 			if i == 0 && !reflect.DeepEqual(message.Keys, []string{"w", "a"}) {
 				t.Fatalf("message keys = %v", message.Keys)
 			}
-			if i == 1 && (len(message.Steps) != 1 || !reflect.DeepEqual(message.Steps[0].Keys, []string{"Shift", "b"})) {
-				t.Fatalf("sequence steps = %+v", message.Steps)
+			if i == 1 && message.Action != "release" {
+				t.Fatalf("message action = %q", message.Action)
 			}
 		case <-time.After(3 * time.Second):
 			t.Fatal("timed out waiting for message")
@@ -70,8 +69,6 @@ func TestWebSocketRejectsRemovedKeyFields(t *testing.T) {
 	}{
 		{`{"action":"press","key":"a"}`, "key"},
 		{`{"action":"press","keys":["a"],"modifiers":["Shift"]}`, "modifiers"},
-		{`{"action":"sequence","steps":[{"type":"press","key":"a"}]}`, "key"},
-		{`{"action":"sequence","steps":[{"type":"release","keys":["a"],"modifiers":[]}]}`, "modifiers"},
 		{`{"action":"press","Key":null}`, "Key"},
 	} {
 		if err := client.WriteMessage(websocket.TextMessage, []byte(tc.payload)); err != nil {

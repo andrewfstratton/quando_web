@@ -9,13 +9,13 @@
 ## Phase 2: Core Server & WebSocket Hub (6 hours)
 - [x] T10 Write HTTP server in `cmd/server/main.go`: bind port 80, fallback to 8080 if `bind failed`
 - [x] T11 Implement `/ws` upgrade handler using gorilla/websocket; register new device on open, run cleanup on close
-- [x] T12 Build message dispatcher that routes JSON actions (`press`, `release`, `type`, `click`, `move`, `goto`, `sequence`) to the input package
+- [x] T12 Build message dispatcher that routes JSON actions (`press`, `release`, `type`) to the input package
 - [x] T13 Inject server IP + port into served `index.html` so the QR code is always current
 
 ## Phase 3: Input Simulation & Modifier Ref Counting (8 hours)
-- [x] T20 Implement `simulator.go`: thin wrappers around robotgo calls (`KeyToggle`, `TypeString`, `MouseMove`, `MoveRel`, `MouseClick`)
+- [x] T20 Implement `simulator.go`: thin wrappers around robotgo calls (`KeyToggle`, `TypeString`)
 - [x] T21 Build combo tracker in `combo.go` with per-device held-combo table and modifier refcounts
-- [x] T22 Wire press/release/sequence actions through the combo tracker — modifiers increment on press, decrement on release; only physical release when refcount hits zero
+- [x] T22 Wire press/release actions through the combo tracker — modifiers increment on press, decrement on release; only physical release when refcount hits zero
 - [x] T23 Implement disconnect cleanup in `cleanup.go`: snapshot held combos → walk decrements → send physical releases for zero-count keys
 
 ## Phase 4: Tray Icon & Logging Integration (3 hours)

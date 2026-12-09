@@ -104,20 +104,6 @@ func TestKeyArraysRoundTripConfiguration(t *testing.T) {
             keys:
               - w
               - a
-        - label: sequence
-          action:
-            type: sequence
-            steps:
-              - type: press
-                keys:
-                  - Shift
-                  - b
-              - type: release
-                keys:
-                  - b
-                  - Shift
-              - type: press
-                keys: b
         - label: inline
           action:
             type: key
@@ -144,9 +130,6 @@ func TestKeyArraysRoundTripConfiguration(t *testing.T) {
 				Buttons []struct {
 					Action struct {
 						Keys  []string `json:"keys"`
-						Steps []struct {
-							Keys []string `json:"keys"`
-						} `json:"steps"`
 					} `json:"action"`
 				} `json:"buttons"`
 			} `json:"rows"`
@@ -163,8 +146,6 @@ func TestKeyArraysRoundTripConfiguration(t *testing.T) {
 	}{
 		{"single key", buttons[0].Action.Keys, []string{"a"}},
 		{"multiline keys", buttons[1].Action.Keys, []string{"w", "a"}},
-		{"multiline step", buttons[2].Action.Steps[0].Keys, []string{"Shift", "b"}},
-		{"single step", buttons[2].Action.Steps[2].Keys, []string{"b"}},
 		{"inline keys", buttons[3].Action.Keys, []string{"Ctrl", "a"}},
 		{"digit key", buttons[4].Action.Keys, []string{"1"}},
 	}
@@ -198,8 +179,6 @@ func TestLoadRejectsRemovedKeyFields(t *testing.T) {
 	}{
 		{"action key", "{type: key, key: a}", "key"},
 		{"action modifiers", "{type: key, keys: a, modifiers: [Shift]}", "modifiers"},
-		{"sequence key", "{type: sequence, steps: [{type: press, key: a}]}", "key"},
-		{"sequence modifiers", "{type: sequence, steps: [{type: release, keys: a, modifiers: [Shift]}]}", "modifiers"},
 		{"merged key", "{<<: {key: a}, type: key, keys: a}", "key"},
 		{"merged modifiers alias", "{<<: *old, type: key, keys: a}", "modifiers"},
 	} {
@@ -236,8 +215,6 @@ func TestValidateRequiresKeysForPressAndRelease(t *testing.T) {
 	for _, action := range []Action{
 		{Type: "key"},
 		{Type: "key", Keys: KeyList{" "}},
-		{Type: "sequence", Steps: []Step{{Type: "press"}}},
-		{Type: "sequence", Steps: []Step{{Type: "release", Keys: KeyList{""}}}},
 	} {
 		cfg := &Config{Landscape: Layout{Rows: []Row{{Buttons: []Button{{Action: action}}}}}}
 		if err := cfg.Validate(); err == nil {

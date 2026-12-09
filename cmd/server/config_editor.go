@@ -25,7 +25,6 @@ type editableConfig struct {
 	Revision string             `json:"revision"`
 	File     string             `json:"file,omitempty"`
 	Config   *controller.Config `json:"config,omitempty"`
-	Steps    string             `json:"steps,omitempty"`
 }
 
 func registerConfigEditor(mux *http.ServeMux, getPath func() string, webDir string) {
@@ -74,17 +73,6 @@ func newConfigEditorHandlerFunc(getPath func() string) http.Handler {
 				if err != nil {
 					http.Error(w, "invalid configuration: "+err.Error(), http.StatusBadRequest)
 					return
-				}
-				if layout := r.URL.Query().Get("layout"); layout != "" {
-					if r.URL.Query().Get("revision") != response.Revision {
-						http.Error(w, "configuration changed; reopen the button", http.StatusConflict)
-						return
-					}
-					response.Steps, err = buttonStepsYAML(data, layout, r.URL.Query().Get("row"), r.URL.Query().Get("button"))
-					if err != nil {
-						http.Error(w, err.Error(), http.StatusBadRequest)
-						return
-					}
 				}
 			}
 			w.Header().Set("Content-Type", "application/json")

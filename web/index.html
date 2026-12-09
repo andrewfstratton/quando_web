@@ -45,13 +45,11 @@
       <label data-button-only><span>Action</span>
         <select name="type">
           <option value="key">Key</option>
-          <option value="sequence">Sequence</option>
           <option value="type">Type text</option>
 
         </select>
       </label>
       <div data-action="key"><label>Keys (one per line) <textarea name="keys" rows="3"></textarea></label></div>
-      <div data-action="sequence"><label>Sequence steps (YAML) <textarea name="steps" rows="6" spellcheck="false"></textarea></label></div>
       <div data-action="type"><label>Text <textarea name="text" rows="3"></textarea></label></div>
 
       <p id="button-error" role="alert"></p>

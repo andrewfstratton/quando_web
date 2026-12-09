@@ -585,7 +585,7 @@ const GRID = (function () {
       }
     } else if (actionType === "key" && !isToggle) {
       sendAction("release", el, pendingAction);
-    } else if (!outside && (actionType === "sequence" || actionType === "type")) {
+    } else if (!outside && actionType === "type") {
       sendAction(actionType, el, pendingAction);
     }
 
@@ -625,8 +625,6 @@ const GRID = (function () {
       }
     } else if (type === "type") {
       msg.text = config.text;
-    } else if (type === "sequence") {
-      msg.steps = config.steps;
     }
 
     if (window._wsClient) {
@@ -673,7 +671,7 @@ const GRID = (function () {
         newIndex = index + (side === "after" ? 1 : 0);
         const buttons = [...rows[row].buttons];
         buttons.splice(newIndex, 0, {
-          label: "New button", color: "#3498db", action: { type: "sequence", steps: [] }, toggle: false,
+          label: "New button", color: "#3498db", action: { type: "key", keys: [] }, toggle: false,
         });
         rows[row] = { ...rows[row], buttons };
       }
@@ -681,7 +679,7 @@ const GRID = (function () {
       renderLayouts(activeConfig, layout);
       const added = document.querySelector(`.btn[data-layout="${layout}"][data-row="${newRow}"][data-button="${newIndex}"]`);
       if (!added) throw new Error("Could not find the new component in the layout");
-      await openButtonEditor(added, "[]\n", { originalConfig, anchorRow: row, anchorButton: index, side, kind });
+      await openButtonEditor(added, { originalConfig, anchorRow: row, anchorButton: index, side, kind });
       if (!document.getElementById("button-dialog").open) {
         activeConfig = originalConfig;
         renderLayouts(activeConfig, layout);
@@ -916,7 +914,7 @@ const GRID = (function () {
     updateButtonContrast(context, el);
   }
 
-  async function openButtonEditor(el, initialSteps, newRow = null) {
+  async function openButtonEditor(el, newRow = null) {
     if (openingEditor || document.getElementById("button-dialog").open) return;
     const layout = el.dataset.layout;
     const row = Number(el.dataset.row);
@@ -924,20 +922,6 @@ const GRID = (function () {
     const revision = editorRevision;
     const button = activeConfig[layout].rows[row].buttons[index];
     const action = button.action || {};
-    let steps = initialSteps || "[]\n";
-    if (action.type === "sequence" && initialSteps === undefined) {
-      openingEditor = true;
-      try {
-        const query = new URLSearchParams({ layout, row, button: index, revision });
-        const snapshot = await editorSnapshot("&" + query);
-        steps = snapshot.steps;
-      } catch (error) {
-        showError("Could not open button: " + error.message);
-        return;
-      } finally {
-        openingEditor = false;
-      }
-    }
     if (!editMode || revision !== editorRevision || !el.isConnected) return;
     const form = document.getElementById("button-form");
     const fields = form.elements;
@@ -958,7 +942,7 @@ const GRID = (function () {
     const customOption = form.querySelector("option[data-custom]");
     if (customOption) customOption.remove();
     if (button.kind === "label") {
-      fields.type.value = "sequence";
+      fields.type.value = "key";
     } else if (![...fields.type.options].some((option) => option.value === action.type)) {
       const option = document.createElement("option");
       option.value = action.type || "";
@@ -970,11 +954,10 @@ const GRID = (function () {
       fields.type.value = action.type || "";
     }
     fields.keys.value = (action.keys || []).join("\n");
-    fields.steps.value = steps;
     fields.text.value = action.text || "";
     selectedButton = {
-      layout, row, index, button, steps, revision, el, newRow,
-      isNew: initialSteps !== undefined, labelDefaultsApplied: false,
+      layout, row, index, button, revision, el, newRow,
+      isNew: newRow !== null, labelDefaultsApplied: false,
       pickerColor: fields.color.value, originalColor: el.style.backgroundColor,
       originalContrast: ["needs-dark-text", "needs-dark-text-active", "contrast-unknown"]
         .filter((name) => el.classList.contains(name)),
@@ -1012,8 +995,6 @@ const GRID = (function () {
     if (type === "key") {
       const keys = fields.keys.value.split("\n").map((key) => key.trim()).filter(Boolean);
       changed(actionChanges, "keys", keys, action.keys || []);
-    } else if (type === "sequence") {
-      changed(actionChanges, "steps", fields.steps.value, action.type === "sequence" ? selectedButton.steps : "");
     } else if (type === "type") {
       changed(actionChanges, "text", fields.text.value, action.text || "");
     }
