@@ -210,7 +210,83 @@ func (m *ConfigFileManager) SaveAs(filename string, yamlContent *string) (string
 	return filename, data, nil
 }
 
+func (m *ConfigFileManager) DeleteActiveFile() error {
+	files, err := m.ListConfigFiles()
+	if err != nil {
+		return err
+	}
+	if len(files) <= 1 {
+		return errors.New("cannot delete the last remaining configuration file")
+	}
+
+	m.mu.RLock()
+	active := m.activeFile
+	m.mu.RUnlock()
+
+	var nextActive string
+	for _, f := range files {
+		if f != active {
+			nextActive = f
+			break
+		}
+	}
+	if nextActive == "" {
+		return errors.New("no alternative configuration file found")
+	}
+
+	if err := m.SelectConfigFile(nextActive); err != nil {
+		return fmt.Errorf("could not switch configuration before deletion: %w", err)
+	}
+
+	fullPath := filepath.Join(m.configDir, active)
+	if err := os.Remove(fullPath); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return fmt.Errorf("could not delete configuration file: %w", err)
+	}
+
+	logger.Info("deleted configuration file " + active)
+	return nil
+}
+
 func registerConfigFileManager(mux *http.ServeMux, mgr *ConfigFileManager) {
+	mux.HandleFunc("/api/config", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-cache")
+		switch r.Method {
+		case http.MethodGet:
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write(mgr.ConfigJSON())
+		case http.MethodDelete:
+			if err := mgr.DeleteActiveFile(); err != nil {
+				http.Error(w, err.Error(), http.StatusBadRequest)
+				return
+			}
+			w.Header().Set("Content-Type", "application/json")
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"active":  mgr.ActiveFile(),
+				"success": true,
+			})
+		default:
+			w.Header().Set("Allow", "GET, DELETE")
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		}
+	})
+
+	mux.HandleFunc("/api/config/delete", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		if r.Method != http.MethodPost && r.Method != http.MethodDelete {
+			w.Header().Set("Allow", "POST, DELETE")
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
+		if err := mgr.DeleteActiveFile(); err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"active":  mgr.ActiveFile(),
+			"success": true,
+		})
+	})
 	mux.HandleFunc("/api/configs", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-cache")
 		switch r.Method {

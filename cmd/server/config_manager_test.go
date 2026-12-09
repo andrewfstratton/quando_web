@@ -160,3 +160,38 @@ func TestConfigFileManagerSaveAs(t *testing.T) {
 		t.Fatalf("saved file content = %q, err = %v", savedData, err)
 	}
 }
+
+func TestConfigFileManagerDelete(t *testing.T) {
+	dir := t.TempDir()
+	file1 := filepath.Join(dir, "config.yaml")
+	file2 := filepath.Join(dir, "game.yaml")
+	yaml1 := []byte("orientation: landscape\n")
+	yaml2 := []byte("orientation: portrait\n")
+	if err := os.WriteFile(file1, yaml1, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(file2, yaml2, 0600); err != nil {
+		t.Fatal(err)
+	}
+
+	cfg1, _ := controller.Parse(yaml1)
+	json1, _ := json.Marshal(cfg1)
+
+	mgr := NewConfigFileManager("config.yaml", json1, dir, nil)
+	mux := http.NewServeMux()
+	registerConfigFileManager(mux, mgr)
+
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodDelete, "/api/config", nil)
+	mux.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("DELETE /api/config status = %d, body = %s", rec.Code, rec.Body.String())
+	}
+	if mgr.ActiveFile() != "game.yaml" {
+		t.Fatalf("active file after delete = %q, want game.yaml", mgr.ActiveFile())
+	}
+	if _, err := os.Stat(file1); !os.IsNotExist(err) {
+		t.Fatalf("config.yaml should have been deleted, err = %v", err)
+	}
+}

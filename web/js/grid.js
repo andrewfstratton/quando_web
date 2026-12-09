@@ -37,123 +37,239 @@ const GRID = (function () {
     }
   }
 
-  async function updateConfigSelect() {
-    const select = document.getElementById("config-select");
-    if (!select) return;
+  let activeFileName = "config.yaml";
 
-    const data = await fetchConfigs();
-    if (!data || !data.files || data.files.length === 0) {
-      select.style.display = "none";
-      return;
+  async function fetchConfigs() {
+    try {
+      const resp = await fetch("/api/configs");
+      if (!resp.ok) throw new Error("HTTP " + resp.status);
+      return await resp.json();
+    } catch {
+      return null;
     }
-
-    select.style.display = "";
-    select.innerHTML = "";
-    data.files.forEach((file) => {
-      const option = document.createElement("option");
-      option.value = file;
-      option.textContent = file;
-      if (file === data.active) {
-        option.selected = true;
-      }
-      select.appendChild(option);
-    });
-    select.value = data.active;
   }
 
-  function setupConfigSelect() {
-    const select = document.getElementById("config-select");
-    if (!select) return;
-
-    select.addEventListener("change", async () => {
-      const selectedFile = select.value;
-      if (!selectedFile) return;
-
-      try {
-        const resp = await fetch("/api/config/select", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ file: selectedFile }),
-        });
-        if (!resp.ok) {
-          const errText = await resp.text();
-          showError("Could not switch configuration: " + errText);
-          await updateConfigSelect();
-          return;
-        }
-        const currentConfig = await fetchLayout();
-        if (currentConfig) {
-          activeConfig = currentConfig;
-          renderLayouts(activeConfig);
-        }
-      } catch (err) {
-        showError("Could not switch configuration: " + err.message);
-        await updateConfigSelect();
-      }
-    });
+  async function updateConfigState() {
+    const data = await fetchConfigs();
+    if (data && data.active) {
+      activeFileName = data.active;
+    }
+    return data;
   }
 
-  function setupSaveAs() {
-    const button = document.getElementById("save-as-button");
-    const dialog = document.getElementById("save-as-dialog");
-    const form = document.getElementById("save-as-form");
-    const input = form ? form.querySelector("input[name='filename']") : null;
-    const errorEl = document.getElementById("save-as-error");
-    const cancelBtn = document.getElementById("save-as-cancel");
-    if (!button || !dialog || !form) return;
+  function setupMenu() {
+    const menuButton = document.getElementById("menu-button");
+    const menuDropdown = document.getElementById("menu-dropdown");
+    const openMenuBtn = document.getElementById("menu-open");
+    const saveAsMenuBtn = document.getElementById("menu-save-as");
+    const deleteMenuBtn = document.getElementById("menu-delete");
 
-    button.addEventListener("click", () => {
-      const select = document.getElementById("config-select");
-      let currentName = select ? select.value : "config.yaml";
-      currentName = currentName.replace(/\.(yaml|yml)$/i, "");
-      if (input) input.value = currentName;
-      if (errorEl) errorEl.textContent = "";
-      if (typeof dialog.showModal === "function") {
-        dialog.showModal();
-      } else {
-        dialog.setAttribute("open", "");
-      }
-      if (input) {
-        input.focus();
-        input.select();
-      }
-    });
+    const openDialog = document.getElementById("open-dialog");
+    const openForm = document.getElementById("open-form");
+    const openSelect = document.getElementById("open-file-select");
+    const openError = document.getElementById("open-error");
+    const openCancel = document.getElementById("open-cancel");
 
-    if (cancelBtn) {
-      cancelBtn.addEventListener("click", () => {
-        dialog.close();
+    const saveAsDialog = document.getElementById("save-as-dialog");
+    const saveAsForm = document.getElementById("save-as-form");
+    const saveAsInput = saveAsForm ? saveAsForm.querySelector("input[name='filename']") : null;
+    const saveAsError = document.getElementById("save-as-error");
+    const saveAsCancel = document.getElementById("save-as-cancel");
+
+    const deleteDialog = document.getElementById("delete-dialog");
+    const deleteForm = document.getElementById("delete-form");
+    const deleteMessage = document.getElementById("delete-message");
+    const deleteError = document.getElementById("delete-error");
+    const deleteCancel = document.getElementById("delete-cancel");
+
+    if (menuButton && menuDropdown) {
+      menuButton.addEventListener("click", (e) => {
+        e.stopPropagation();
+        menuDropdown.hidden = !menuDropdown.hidden;
+      });
+
+      document.addEventListener("click", (e) => {
+        if (!menuContainerContains(e.target)) {
+          menuDropdown.hidden = true;
+        }
+      });
+
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") {
+          menuDropdown.hidden = true;
+          if (openDialog && openDialog.open) openDialog.close();
+          if (saveAsDialog && saveAsDialog.open) saveAsDialog.close();
+          if (deleteDialog && deleteDialog.open) deleteDialog.close();
+        }
       });
     }
 
-    form.addEventListener("submit", async (e) => {
-      e.preventDefault();
-      if (!input) return;
-      let name = input.value.trim();
-      if (!name) return;
-      name += ".yaml";
+    function menuContainerContains(target) {
+      const container = document.getElementById("menu-container");
+      return container && container.contains(target);
+    }
 
-      try {
-        const resp = await fetch("/api/config/saveas", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ file: name }),
+    // Open setup
+    if (openMenuBtn && openDialog && openForm && openSelect) {
+      openMenuBtn.addEventListener("click", async () => {
+        menuDropdown.hidden = true;
+        const data = await updateConfigState();
+        if (data && data.files) {
+          openSelect.innerHTML = "";
+          data.files.forEach((file) => {
+            const option = document.createElement("option");
+            option.value = file;
+            option.textContent = file;
+            if (file === activeFileName) option.selected = true;
+            openSelect.appendChild(option);
+          });
+          openSelect.value = activeFileName;
+        }
+        if (openError) openError.textContent = "";
+        if (typeof openDialog.showModal === "function") {
+          openDialog.showModal();
+        } else {
+          openDialog.setAttribute("open", "");
+        }
+      });
+
+      if (openCancel) {
+        openCancel.addEventListener("click", () => {
+          openDialog.close();
         });
-        if (!resp.ok) {
-          const errText = await resp.text();
-          if (errorEl) errorEl.textContent = errText || "Could not save configuration";
-          return;
-        }
-        dialog.close();
-        await updateConfigSelect();
-        const currentConfig = await fetchLayout();
-        if (currentConfig) {
-          activeConfig = currentConfig;
-          renderLayouts(activeConfig);
-        }
-      } catch (err) {
-        if (errorEl) errorEl.textContent = err.message || "Could not save configuration";
       }
-    });
+
+      openForm.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const selectedFile = openSelect.value;
+        if (!selectedFile) return;
+
+        try {
+          const resp = await fetch("/api/config/select", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ file: selectedFile }),
+          });
+          if (!resp.ok) {
+            const errText = await resp.text();
+            if (openError) openError.textContent = errText || "Could not open configuration";
+            return;
+          }
+          openDialog.close();
+          await updateConfigState();
+          const currentConfig = await fetchLayout();
+          if (currentConfig) {
+            activeConfig = currentConfig;
+            renderLayouts(activeConfig);
+          }
+        } catch (err) {
+          if (openError) openError.textContent = err.message || "Could not open configuration";
+        }
+      });
+    }
+
+    // Save As setup
+    if (saveAsMenuBtn && saveAsDialog && saveAsForm) {
+      saveAsMenuBtn.addEventListener("click", async () => {
+        menuDropdown.hidden = true;
+        await updateConfigState();
+        let currentName = activeFileName || "config.yaml";
+        currentName = currentName.replace(/\.(yaml|yml)$/i, "");
+        if (saveAsInput) saveAsInput.value = currentName;
+        if (saveAsError) saveAsError.textContent = "";
+        if (typeof saveAsDialog.showModal === "function") {
+          saveAsDialog.showModal();
+        } else {
+          saveAsDialog.setAttribute("open", "");
+        }
+        if (saveAsInput) {
+          saveAsInput.focus();
+          saveAsInput.select();
+        }
+      });
+
+      if (saveAsCancel) {
+        saveAsCancel.addEventListener("click", () => {
+          saveAsDialog.close();
+        });
+      }
+
+      saveAsForm.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        if (!saveAsInput) return;
+        let name = saveAsInput.value.trim();
+        if (!name) return;
+        name += ".yaml";
+
+        try {
+          const resp = await fetch("/api/config/saveas", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ file: name }),
+          });
+          if (!resp.ok) {
+            const errText = await resp.text();
+            if (saveAsError) saveAsError.textContent = errText || "Could not save configuration";
+            return;
+          }
+          saveAsDialog.close();
+          await updateConfigState();
+          const currentConfig = await fetchLayout();
+          if (currentConfig) {
+            activeConfig = currentConfig;
+            renderLayouts(activeConfig);
+          }
+        } catch (err) {
+          if (saveAsError) saveAsError.textContent = err.message || "Could not save configuration";
+        }
+      });
+    }
+
+    // Delete setup
+    if (deleteMenuBtn && deleteDialog && deleteForm) {
+      deleteMenuBtn.addEventListener("click", async () => {
+        menuDropdown.hidden = true;
+        await updateConfigState();
+        if (deleteMessage) {
+          deleteMessage.textContent = `Are you sure you want to delete configuration "${activeFileName}"?`;
+        }
+        if (deleteError) deleteError.textContent = "";
+        if (typeof deleteDialog.showModal === "function") {
+          deleteDialog.showModal();
+        } else {
+          deleteDialog.setAttribute("open", "");
+        }
+      });
+
+      if (deleteCancel) {
+        deleteCancel.addEventListener("click", () => {
+          deleteDialog.close();
+        });
+      }
+
+      deleteForm.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        try {
+          const resp = await fetch("/api/config", {
+            method: "DELETE",
+          });
+          if (!resp.ok) {
+            const errText = await resp.text();
+            if (deleteError) deleteError.textContent = errText || "Could not delete configuration";
+            return;
+          }
+          deleteDialog.close();
+          await updateConfigState();
+          const currentConfig = await fetchLayout();
+          if (currentConfig) {
+            activeConfig = currentConfig;
+            renderLayouts(activeConfig);
+          }
+        } catch (err) {
+          if (deleteError) deleteError.textContent = err.message || "Could not delete configuration";
+        }
+      });
+    }
   }
 
   // ── Rendering ──────────────────────────────────────────────
@@ -543,13 +659,13 @@ const GRID = (function () {
 
   async function insertButton(selection) {
     if (!selection || addingButton || openingEditor || !editMode ||
-        document.getElementById("button-dialog").open || document.getElementById("edit-mode").disabled) return;
+        document.getElementById("button-dialog").open || document.getElementById("menu-mode").disabled) return;
     const { el, side, kind } = selection;
     const layout = el ? el.dataset.layout : selection.layout;
     const row = el ? Number(el.dataset.row) : 0;
     const index = el ? Number(el.dataset.button) : 0;
     addingButton = true;
-    const modeButton = document.getElementById("edit-mode");
+    const modeButton = document.getElementById("menu-mode");
     modeButton.disabled = true;
     let originalConfig = null;
     try {
@@ -590,7 +706,7 @@ const GRID = (function () {
 
   async function deleteButton(el) {
     if (addingButton || openingEditor || !editMode ||
-        document.getElementById("button-dialog").open || document.getElementById("edit-mode").disabled) return;
+        document.getElementById("button-dialog").open || document.getElementById("menu-mode").disabled) return;
     const layout = el.dataset.layout;
     const row = Number(el.dataset.row);
     const button = Number(el.dataset.button);
@@ -601,7 +717,7 @@ const GRID = (function () {
       (last ? " This will also delete its row." : "");
     if (!window.confirm(message)) return;
     addingButton = true;
-    const modeButton = document.getElementById("edit-mode");
+    const modeButton = document.getElementById("menu-mode");
     modeButton.disabled = true;
     let conflict = false;
     try {
@@ -711,7 +827,9 @@ const GRID = (function () {
   }
 
   async function switchMode() {
-    const modeButton = document.getElementById("edit-mode");
+    const modeButton = document.getElementById("menu-mode");
+    const menuDropdown = document.getElementById("menu-dropdown");
+    if (menuDropdown) menuDropdown.hidden = true;
     modeButton.disabled = true;
     try {
       const snapshot = await editorSnapshot();
@@ -720,6 +838,7 @@ const GRID = (function () {
       editorRevision = snapshot.revision;
       editMode = !editMode;
       renderLayouts(activeConfig);
+      modeButton.textContent = editMode ? "Control" : "Edit";
       modeButton.setAttribute("aria-pressed", String(editMode));
       modeButton.title = editMode ? "Switch to control mode" : "Switch to edit mode";
       document.getElementById("controller").classList.toggle("editing", editMode);
@@ -967,7 +1086,8 @@ const GRID = (function () {
   }
 
   function setupEditor() {
-    document.getElementById("edit-mode").addEventListener("click", switchMode);
+    const menuModeBtn = document.getElementById("menu-mode");
+    if (menuModeBtn) menuModeBtn.addEventListener("click", switchMode);
     const form = document.getElementById("button-form");
     form.elements.type.addEventListener("change", updateActionFields);
     form.elements.kind.addEventListener("change", () => {
@@ -1125,10 +1245,9 @@ const GRID = (function () {
 
   return {
     async init() {
-      // Setup config dropdown
-      await updateConfigSelect();
-      setupConfigSelect();
-      setupSaveAs();
+      // Setup menu actions
+      await updateConfigState();
+      setupMenu();
 
       // Try to get layout from server
       const config = await fetchLayout();

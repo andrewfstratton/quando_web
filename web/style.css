@@ -91,64 +91,68 @@ body {
   outline-offset: 1px;
 }
 
-#save-as-button {
-  display: none;
-  border: 1px solid #53688f;
-  border-radius: 4px;
-  padding: 4px 8px;
-  background: #25375c;
-  color: #fff;
-  font-size: 0.8rem;
-  cursor: pointer;
-  touch-action: manipulation;
-}
-
-#controller.editing #save-as-button {
-  display: inline-flex;
-}
-
-#save-as-button:hover {
-  background: #324773;
-}
-
-#edit-mode {
+#menu-container {
   position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  margin-left: auto;
+}
+
+#menu-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
   border: 1px solid #53688f;
   border-radius: 4px;
-  padding: 4px 8px;
   background: #25375c;
   color: #fff;
   cursor: pointer;
+  padding: 0;
   touch-action: manipulation;
 }
+#menu-button:hover {
+  background: #324773;
+}
 
-#edit-mode::before {
-  content: "";
-  width: 28px;
-  height: 16px;
-  border: 1px solid #53688f;
-  border-radius: 8px;
-  background: #101a2d;
-}
-#edit-mode::after {
-  content: "";
+#menu-dropdown {
   position: absolute;
-  left: 11px;
-  top: 50%;
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: #6d7988;
-  transform: translateY(-50%);
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 100;
+  min-width: 140px;
+  border: 1px solid #53688f;
+  border-radius: 6px;
+  background: #16213e;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+  padding: 4px;
 }
-#edit-mode[aria-pressed="true"]::after {
-  background: #71ff93;
-  box-shadow: 0 0 6px #71ff93;
-  transform: translate(12px, -50%);
+#menu-dropdown[hidden] {
+  display: none;
 }
+#menu-dropdown button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: #fff;
+  font: inherit;
+  cursor: pointer;
+}
+#menu-dropdown button:hover {
+  background: #25375c;
+}
+#menu-dropdown button.danger {
+  color: #ff7b72;
+}
+#menu-dropdown button.danger:hover {
+  background: #3c1f23;
+}
+
 #controller.editing .btn { outline: 2px dashed #fff; outline-offset: -4px; }
 
 .button-add {
@@ -269,6 +273,35 @@ body {
 .dialog-actions { display: flex; justify-content: flex-end; gap: 8px; }
 .dialog-actions button { padding: 8px 14px; cursor: pointer; touch-action: manipulation; }
 
+#open-dialog {
+  position: fixed;
+  inset: auto;
+  margin: auto;
+  width: min(90vw, 320px);
+  padding: 18px;
+  border: 1px solid #53688f;
+  border-radius: 8px;
+  background: #16213e;
+  color: #e0e0e0;
+  overflow: auto;
+}
+#open-dialog::backdrop { background: rgba(0, 0, 0, 0.5); }
+#open-dialog h2 { margin: 0 0 12px; font-size: 1.1rem; }
+#open-dialog fieldset { margin: 0; padding: 0; border: 0; }
+#open-dialog label { display: block; margin: 10px 0; }
+#open-dialog select {
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+  padding: 7px;
+  border: 1px solid #53688f;
+  border-radius: 4px;
+  background: #0d172b;
+  color: #fff;
+  font: inherit;
+}
+#open-error { color: #ff9a9a; white-space: pre-wrap; overflow-wrap: anywhere; margin: 8px 0; }
+
 #save-as-dialog {
   position: fixed;
   inset: auto;
@@ -297,6 +330,25 @@ body {
   font: inherit;
 }
 #save-as-error { color: #ff9a9a; white-space: pre-wrap; overflow-wrap: anywhere; margin: 8px 0; }
+
+#delete-dialog {
+  position: fixed;
+  inset: auto;
+  margin: auto;
+  width: min(90vw, 340px);
+  padding: 18px;
+  border: 1px solid #53688f;
+  border-radius: 8px;
+  background: #16213e;
+  color: #e0e0e0;
+  overflow: auto;
+}
+#delete-dialog::backdrop { background: rgba(0, 0, 0, 0.5); }
+#delete-dialog h2 { margin: 0 0 12px; font-size: 1.1rem; }
+#delete-dialog p { margin: 0 0 12px; }
+#delete-error { color: #ff9a9a; white-space: pre-wrap; overflow-wrap: anywhere; margin: 8px 0; }
+.danger-btn { background: #da3633 !important; border-color: #f85149 !important; color: #fff !important; }
+.danger-btn:hover { background: #b62324 !important; }
 
 /* Layout container */
 

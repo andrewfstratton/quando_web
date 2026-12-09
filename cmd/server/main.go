@@ -100,12 +100,6 @@ func run() error {
 		}
 	}, configMgr.ConfigJSON)
 
-	// Serve layout configuration as JSON for dynamic grid rendering.
-	mux.HandleFunc("/api/config", func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		w.Header().Set("Cache-Control", "no-cache")
-		_, _ = w.Write(configMgr.ConfigJSON())
-	})
 	registerConfigEditor(mux, configMgr.ActiveFilePath, "web")
 	registerConfigFileManager(mux, configMgr)
 

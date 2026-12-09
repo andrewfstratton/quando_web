@@ -15,11 +15,15 @@
     <div id="status-bar">
       <div id="status-indicator"></div>
       <span id="status-text">Connecting…</span>
-      <span id="mode-control">
-        <select id="config-select" aria-label="Select configuration" title="Select configuration"></select>
-        <button type="button" id="edit-mode" aria-label="Edit mode" aria-pressed="false" title="Switch to edit mode">Edit</button>
-        <button type="button" id="save-as-button" aria-label="Save as new configuration" title="Save current configuration as a new file">Save as…</button>
-      </span>
+      <div id="menu-container">
+        <button type="button" id="menu-button" aria-label="Menu" title="Menu">☰</button>
+        <div id="menu-dropdown" hidden>
+          <button type="button" id="menu-mode" aria-pressed="false">Edit</button>
+          <button type="button" id="menu-open">Open…</button>
+          <button type="button" id="menu-save-as">Save as…</button>
+          <button type="button" id="menu-delete" class="danger">Delete</button>
+        </div>
+      </div>
     </div>
     <div id="layout-container" class="grid-container"></div>
   </div>
@@ -69,6 +73,22 @@
     </form>
   </dialog>
 
+  <dialog id="open-dialog" aria-labelledby="open-dialog-title">
+    <form id="open-form">
+      <h2 id="open-dialog-title">Open configuration</h2>
+      <fieldset>
+        <label>Configuration file
+          <select id="open-file-select" required></select>
+        </label>
+        <p id="open-error" role="alert"></p>
+        <div class="dialog-actions">
+          <button type="button" id="open-cancel">Cancel</button>
+          <button type="submit" id="open-submit">Open</button>
+        </div>
+      </fieldset>
+    </form>
+  </dialog>
+
   <dialog id="save-as-dialog" aria-labelledby="save-as-dialog-title">
     <form id="save-as-form">
       <h2 id="save-as-dialog-title">Save configuration as</h2>
@@ -80,6 +100,18 @@
           <button type="submit" id="save-as-submit">Save</button>
         </div>
       </fieldset>
+    </form>
+  </dialog>
+
+  <dialog id="delete-dialog" aria-labelledby="delete-dialog-title">
+    <form id="delete-form">
+      <h2 id="delete-dialog-title">Delete configuration</h2>
+      <p id="delete-message">Are you sure you want to delete the current configuration file?</p>
+      <p id="delete-error" role="alert"></p>
+      <div class="dialog-actions">
+        <button type="button" id="delete-cancel">Cancel</button>
+        <button type="submit" id="delete-submit" class="danger-btn">Delete</button>
+      </div>
     </form>
   </dialog>
 
