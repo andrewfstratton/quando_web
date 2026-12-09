@@ -37,13 +37,58 @@ body {
 #status-bar {
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: min(16px, 4vw);
+  justify-content: space-between;
   padding: 6px 12px;
   font-size: 0.8rem;
   background: #16213e;
   border-bottom: 1px solid #0f3460;
   flex-shrink: 0;
+  position: relative;
+}
+
+#history-controls {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  z-index: 1;
+}
+
+#history-controls button {
+  background: #21262d;
+  color: #c9d1d9;
+  border: 1px solid #30363d;
+  border-radius: 4px;
+  width: 28px;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+}
+
+#history-controls button:hover:not(:disabled) {
+  background: #30363d;
+  color: #fff;
+}
+
+#history-controls button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+#status-container {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  z-index: 1;
+}
+
+#menu-container {
+  z-index: 1;
 }
 
 #status-indicator {

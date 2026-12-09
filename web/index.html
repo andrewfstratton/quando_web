@@ -13,8 +13,18 @@
 
   <div id="controller">
     <div id="status-bar">
-      <div id="status-indicator"></div>
-      <span id="status-text">Connecting…</span>
+      <div id="history-controls">
+        <button type="button" id="undo-button" aria-label="Undo" title="Undo" disabled>
+          <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7v6h6"></path><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"></path></svg>
+        </button>
+        <button type="button" id="redo-button" aria-label="Redo" title="Redo" disabled>
+          <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M21 7v6h-6"></path><path d="M3 17a9 9 0 0 1 9-9 9 9 0 0 1 6 2.3l3 2.7"></path></svg>
+        </button>
+      </div>
+      <div id="status-container">
+        <div id="status-indicator"></div>
+        <span id="status-text">Connecting…</span>
+      </div>
       <div id="menu-container">
         <button type="button" id="menu-button" aria-label="Menu" title="Menu">☰</button>
         <div id="menu-dropdown" hidden>

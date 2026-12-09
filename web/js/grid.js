@@ -4,6 +4,8 @@
 const GRID = (function () {
   const activePointers = new Map();
   const pressedCounts = new Map();
+  const undoStack = [];
+  const redoStack = [];
   let activeConfig = null;
   let editMode = false;
   let editorRevision = "";
@@ -40,6 +42,77 @@ const GRID = (function () {
     return await resp.text();
   }
 
+  function updateUndoRedoButtons() {
+    const undoBtn = document.getElementById("undo-button");
+    const redoBtn = document.getElementById("redo-button");
+    if (undoBtn) undoBtn.disabled = !editMode || undoStack.length === 0;
+    if (redoBtn) redoBtn.disabled = !editMode || redoStack.length === 0;
+  }
+
+  async function undoButtonEdit() {
+    if (undoStack.length === 0 || !editMode || savingButton) return;
+    const currentSnapshot = {
+      yaml: (await editorSnapshot()).yaml,
+      config: JSON.parse(JSON.stringify(activeConfig)),
+      revision: editorRevision,
+    };
+    const prevState = undoStack.pop();
+    redoStack.push(currentSnapshot);
+    updateUndoRedoButtons();
+    savingButton = true;
+    try {
+      const result = await apiFetch("/api/config/yaml", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ yaml: prevState.yaml, revision: editorRevision }),
+      });
+      activeConfig = prevState.config;
+      editorRevision = result.revision;
+      renderLayouts(activeConfig);
+      updateUndoRedoButtons();
+      showError("Undo applied.");
+    } catch (error) {
+      redoStack.pop();
+      undoStack.push(prevState);
+      updateUndoRedoButtons();
+      showError("Could not undo: " + error.message);
+    } finally {
+      savingButton = false;
+    }
+  }
+
+  async function redoButtonEdit() {
+    if (redoStack.length === 0 || !editMode || savingButton) return;
+    const currentSnapshot = {
+      yaml: (await editorSnapshot()).yaml,
+      config: JSON.parse(JSON.stringify(activeConfig)),
+      revision: editorRevision,
+    };
+    const nextState = redoStack.pop();
+    undoStack.push(currentSnapshot);
+    updateUndoRedoButtons();
+    savingButton = true;
+    try {
+      const result = await apiFetch("/api/config/yaml", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ yaml: nextState.yaml, revision: editorRevision }),
+      });
+      activeConfig = nextState.config;
+      editorRevision = result.revision;
+      renderLayouts(activeConfig);
+      updateUndoRedoButtons();
+      showError("Redo applied.");
+    } catch (error) {
+      undoStack.pop();
+      redoStack.push(nextState);
+      updateUndoRedoButtons();
+      showError("Could not redo: " + error.message);
+    } finally {
+      savingButton = false;
+    }
+  }
+
   // ── Layout & Config Management ─────────────────────────────
 
   async function fetchLayout() {
@@ -74,6 +147,8 @@ const GRID = (function () {
     const openMenuBtn = document.getElementById("menu-open");
     const saveAsMenuBtn = document.getElementById("menu-save-as");
     const deleteMenuBtn = document.getElementById("menu-delete");
+    const undoButton = document.getElementById("undo-button");
+    const redoButton = document.getElementById("redo-button");
 
     const openDialog = document.getElementById("open-dialog");
     const openForm = document.getElementById("open-form");
@@ -112,7 +187,28 @@ const GRID = (function () {
           if (saveAsDialog?.open) saveAsDialog.close();
           if (deleteDialog?.open) deleteDialog.close();
         }
+        if ((e.ctrlKey || e.metaKey) && !document.querySelector("dialog[open]")) {
+          const key = e.key.toLowerCase();
+          if (key === "z" && !e.shiftKey) {
+            if (editMode && undoStack.length > 0) {
+              e.preventDefault();
+              void undoButtonEdit();
+            }
+          } else if ((key === "y") || (key === "z" && e.shiftKey)) {
+            if (editMode && redoStack.length > 0) {
+              e.preventDefault();
+              void redoButtonEdit();
+            }
+          }
+        }
       });
+    }
+
+    if (undoButton) {
+      undoButton.addEventListener("click", () => void undoButtonEdit());
+    }
+    if (redoButton) {
+      redoButton.addEventListener("click", () => void redoButtonEdit());
     }
 
     function menuContainerContains(target) {
@@ -154,6 +250,9 @@ const GRID = (function () {
             body: JSON.stringify({ file: selectedFile }),
           });
           openDialog.close();
+          undoStack.length = 0;
+          redoStack.length = 0;
+          updateUndoRedoButtons();
           await updateConfigState();
           const currentConfig = await fetchLayout();
           if (currentConfig) {
@@ -197,6 +296,9 @@ const GRID = (function () {
             body: JSON.stringify({ file: name }),
           });
           saveAsDialog.close();
+          undoStack.length = 0;
+          redoStack.length = 0;
+          updateUndoRedoButtons();
           await updateConfigState();
           const currentConfig = await fetchLayout();
           if (currentConfig) {
@@ -228,6 +330,9 @@ const GRID = (function () {
         try {
           await apiFetch("/api/config", { method: "DELETE" });
           deleteDialog.close();
+          undoStack.length = 0;
+          redoStack.length = 0;
+          updateUndoRedoButtons();
           await updateConfigState();
           const currentConfig = await fetchLayout();
           if (currentConfig) {
@@ -605,53 +710,6 @@ const GRID = (function () {
 
   // ── Event Delegation & Editor Actions ──────────────────────
 
-  async function insertButton(selection) {
-    if (!selection || addingButton || openingEditor || !editMode ||
-        document.getElementById("button-dialog").open || document.getElementById("menu-mode").disabled) return;
-    const { el, side, kind } = selection;
-    const layout = el ? el.dataset.layout : selection.layout;
-    const row = el ? Number(el.dataset.row) : 0;
-    const index = el ? Number(el.dataset.button) : 0;
-    addingButton = true;
-    const modeButton = document.getElementById("menu-mode");
-    modeButton.disabled = true;
-    let originalConfig = null;
-    try {
-      originalConfig = activeConfig;
-      const rows = [...(activeConfig[layout].rows || [])];
-      let newRow = 0;
-      let newIndex = 0;
-      if (kind === "row") {
-        newRow = rows.length === 0 ? 0 : row + (side === "after" ? 1 : 0);
-        rows.splice(newRow, 0, { buttons: [{ kind: "label", label: "", color: "", action: {}, toggle: false }] });
-      } else {
-        newRow = row;
-        newIndex = index + (side === "after" ? 1 : 0);
-        const buttons = [...rows[row].buttons];
-        buttons.splice(newIndex, 0, {
-          label: "New button", color: "#3498db", action: { type: "key", keys: [] }, toggle: false,
-        });
-        rows[row] = { ...rows[row], buttons };
-      }
-      activeConfig = { ...activeConfig, [layout]: { ...activeConfig[layout], rows } };
-      renderLayouts(activeConfig, layout);
-      const added = document.querySelector(`.btn[data-layout="${layout}"][data-row="${newRow}"][data-button="${newIndex}"]`);
-      if (!added) throw new Error("Could not find the new component in the layout");
-      await openButtonEditor(added, { originalConfig, anchorRow: row, anchorButton: index, side, kind });
-      if (!document.getElementById("button-dialog").open) {
-        activeConfig = originalConfig;
-        renderLayouts(activeConfig, layout);
-      }
-    } catch (error) {
-      activeConfig = originalConfig;
-      renderLayouts(activeConfig, layout);
-      showError("Could not add " + kind + ": " + error.message);
-    } finally {
-      addingButton = false;
-      modeButton.disabled = false;
-    }
-  }
-
   async function deleteButton(el) {
     if (addingButton || openingEditor || !editMode ||
         document.getElementById("button-dialog").open || document.getElementById("menu-mode").disabled) return;
@@ -669,6 +727,15 @@ const GRID = (function () {
     modeButton.disabled = true;
     let conflict = false;
     try {
+      const snapshot = await editorSnapshot();
+      undoStack.push({
+        yaml: snapshot.yaml,
+        config: snapshot.config,
+        revision: snapshot.revision,
+      });
+      redoStack.length = 0;
+      updateUndoRedoButtons();
+
       const response = await fetch("/api/config/yaml", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
@@ -786,6 +853,7 @@ const GRID = (function () {
       modeButton.setAttribute("aria-pressed", String(editMode));
       modeButton.title = editMode ? "Switch to control mode" : "Switch to edit mode";
       document.getElementById("controller").classList.toggle("editing", editMode);
+      updateUndoRedoButtons();
     } catch (error) {
       showError("Could not switch mode: " + error.message);
     } finally {
@@ -973,6 +1041,15 @@ const GRID = (function () {
     form.querySelector("fieldset").disabled = true;
     document.getElementById("button-error").textContent = "";
     try {
+      const snapshot = await editorSnapshot();
+      undoStack.push({
+        yaml: snapshot.yaml,
+        config: snapshot.config,
+        revision: snapshot.revision,
+      });
+      redoStack.length = 0;
+      updateUndoRedoButtons();
+
       const draft = selectedButton.newRow;
       const target = !draft
         ? { row: selectedButton.row, button: selectedButton.index }
