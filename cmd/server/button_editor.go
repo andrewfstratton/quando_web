@@ -356,6 +356,16 @@ func editButtonYAML(data []byte, edit buttonEdit) ([]byte, error) {
 			if err := removeYAMLField(button, "kind"); err != nil {
 				return nil, err
 			}
+			if err := removeYAMLField(button, "toggle"); err != nil {
+				return nil, err
+			}
+		case "toggle":
+			if err := removeYAMLField(button, "kind"); err != nil {
+				return nil, err
+			}
+			if err := setYAMLValue(button, "toggle", true); err != nil {
+				return nil, err
+			}
 		default:
 			return nil, fmt.Errorf("invalid item kind %q", *changes.Kind)
 		}

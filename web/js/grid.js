@@ -851,12 +851,22 @@ const GRID = (function () {
 
   function updateActionFields() {
     const form = document.getElementById("button-form");
-    const isLabel = form.elements.kind.value === "label";
+    const kind = form.elements.kind.value;
+    const isLabel = kind === "label";
+    const isToggle = kind === "toggle";
+
     form.querySelectorAll("[data-button-only]").forEach((group) => {
       group.hidden = isLabel;
     });
+
+    const actionLabel = form.elements.type.closest("label");
+    if (actionLabel) {
+      actionLabel.hidden = isToggle;
+    }
+
     form.querySelectorAll("[data-action]").forEach((group) => {
-      group.hidden = isLabel || group.dataset.action !== form.elements.type.value;
+      const activeType = isToggle ? "key" : form.elements.type.value;
+      group.hidden = isLabel || group.dataset.action !== activeType;
     });
   }
 
@@ -939,7 +949,13 @@ const GRID = (function () {
     if (!editMode || revision !== editorRevision || !el.isConnected) return;
     const form = document.getElementById("button-form");
     const fields = form.elements;
-    fields.kind.value = button.kind === "label" ? "label" : "button";
+    let kindValue = "button";
+    if (button.kind === "label") {
+      kindValue = "label";
+    } else if (button.toggle) {
+      kindValue = "toggle";
+    }
+    fields.kind.value = kindValue;
     fields.label.value = button.label || "";
     try {
       fields.color.value = pickerColor(el);
@@ -947,7 +963,6 @@ const GRID = (function () {
       showError("Could not open button: " + error.message);
       return;
     }
-    fields.toggle.checked = Boolean(button.toggle);
     const customOption = form.querySelector("option[data-custom]");
     if (customOption) customOption.remove();
     if (button.kind === "label") {
@@ -996,10 +1011,16 @@ const GRID = (function () {
     };
     changed(changes, "label", fields.label.value, original.label || "");
     changed(changes, "color", fields.color.value, selectedButton.pickerColor);
-    changed(changes, "kind", fields.kind.value, original.kind === "label" ? "label" : "button");
-    if (fields.kind.value === "label") return changes;
-    changed(changes, "toggle", fields.toggle.checked, Boolean(original.toggle));
-    const type = fields.type.value;
+    let originalKind = "button";
+    if (original.kind === "label") {
+      originalKind = "label";
+    } else if (original.toggle) {
+      originalKind = "toggle";
+    }
+    changed(changes, "kind", fields.kind.value, originalKind);
+    const kind = fields.kind.value;
+    if (kind === "label") return changes;
+    const type = kind === "toggle" ? "key" : fields.type.value;
     changed(actionChanges, "type", type, action.type || "");
     if (type === "key") {
       const keys = fields.keys.value.split("\n").map((key) => key.trim()).filter(Boolean);
@@ -1089,6 +1110,7 @@ const GRID = (function () {
     const menuModeBtn = document.getElementById("menu-mode");
     if (menuModeBtn) menuModeBtn.addEventListener("click", switchMode);
     const form = document.getElementById("button-form");
+    form.elements.kind.addEventListener("change", updateActionFields);
     form.elements.type.addEventListener("change", updateActionFields);
     form.elements.kind.addEventListener("change", () => {
       if (form.elements.kind.value === "label" && selectedButton &&

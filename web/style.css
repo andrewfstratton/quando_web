@@ -231,10 +231,10 @@ body {
   position: fixed;
   inset: auto;
   margin: 0;
-  width: min(80vw, 240px);
-  max-width: 80vw;
-  max-height: min(50vh, var(--editor-limit, 50vh));
-  padding: 18px;
+  width: min(90vw, 300px);
+  max-width: 90vw;
+  max-height: min(70vh, var(--editor-limit, 70vh));
+  padding: 16px;
   border: 1px solid #53688f;
   border-radius: 8px;
   background: #16213e;
@@ -253,8 +253,97 @@ body {
 #button-dialog[data-side="bottom"] { bottom: var(--editor-inset); }
 #button-dialog h2 { margin: 0 0 12px; font-size: 1.1rem; }
 #button-dialog fieldset { margin: 0; padding: 0; border: 0; }
-#button-dialog label { display: block; margin: 10px 0; }
-#button-dialog input:not([type="checkbox"]), #button-dialog select, #button-dialog textarea {
+#button-dialog label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 8px 0;
+  font-size: 0.9rem;
+  min-width: 0;
+}
+#button-dialog label > span {
+  text-align: right;
+  flex: 1 1 auto;
+  min-width: 0;
+  color: #c9d1d9;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#button-dialog label.checkbox {
+  justify-content: space-between;
+  cursor: pointer;
+}
+#button-dialog label.checkbox > span {
+  text-align: left;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#button-dialog label.checkbox input[type="checkbox"] {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 40px;
+  height: 22px;
+  border: 1px solid #53688f;
+  border-radius: 11px;
+  background: #0d172b;
+  position: relative;
+  cursor: pointer;
+  transition: background 0.2s, border-color 0.2s;
+  margin: 0;
+  flex-shrink: 0;
+}
+#button-dialog label.checkbox input[type="checkbox"]::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #6d7988;
+  transition: transform 0.2s, background 0.2s, box-shadow 0.2s;
+}
+#button-dialog label.checkbox input[type="checkbox"]:checked {
+  background: #238636;
+  border-color: #2ea043;
+}
+#button-dialog label.checkbox input[type="checkbox"]:checked::after {
+  transform: translateX(18px);
+  background: #71ff93;
+  box-shadow: 0 0 6px #71ff93;
+}
+#button-dialog div[data-action="key"] label,
+#button-dialog div[data-action="sequence"] label,
+#button-dialog div[data-action="type"] label {
+  display: block;
+}
+#button-dialog div[data-action="key"] label > span,
+#button-dialog div[data-action="sequence"] label > span,
+#button-dialog div[data-action="type"] label > span {
+  display: block;
+  text-align: left;
+  flex: none;
+  margin-bottom: 4px;
+}
+#button-dialog input:not([type="checkbox"]), #button-dialog select {
+  flex: 1 1 50%;
+  min-width: 0;
+  max-width: none;
+  margin-top: 0;
+  padding: 6px;
+  border: 1px solid #53688f;
+  border-radius: 4px;
+  background: #0d172b;
+  color: #fff;
+  font: inherit;
+  touch-action: auto;
+}
+#button-dialog textarea {
   display: block;
   width: 100%;
   margin-top: 4px;
@@ -264,13 +353,13 @@ body {
   background: #0d172b;
   color: #fff;
   font: inherit;
-  touch-action: auto;
+  resize: vertical;
+  font-family: monospace;
 }
-#button-dialog input[type="color"] { height: 44px; padding: 3px; cursor: pointer; }
-#button-dialog textarea { resize: vertical; font-family: monospace; }
+#button-dialog input[type="color"] { height: 36px; padding: 2px; cursor: pointer; }
 #button-dialog [hidden] { display: none; }
 #button-error { color: #ff9a9a; white-space: pre-wrap; overflow-wrap: anywhere; }
-.dialog-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
 .dialog-actions button { padding: 8px 14px; cursor: pointer; touch-action: manipulation; }
 
 #open-dialog {

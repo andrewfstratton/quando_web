@@ -33,16 +33,16 @@
     <form id="button-form">
       <h2 id="button-dialog-title">Component settings</h2>
       <fieldset>
-      <label>Item type
+      <label><span>Item type</span>
         <select name="kind">
           <option value="button">Button</option>
+          <option value="toggle">Toggle Button</option>
           <option value="label">Label</option>
         </select>
       </label>
-      <label>Label <input name="label" type="text"></label>
-      <label>Fill Colour <input name="color" type="color" value="#3498db"></label>
-      <label class="checkbox" data-button-only><input name="toggle" type="checkbox"> Toggle button</label>
-      <label data-button-only>Action
+      <label><span>Label</span> <input name="label" type="text"></label>
+      <label><span>Fill Colour</span> <input name="color" type="color" value="#3498db"></label>
+      <label data-button-only><span>Action</span>
         <select name="type">
           <option value="key">Key</option>
           <option value="sequence">Sequence</option>
@@ -55,14 +55,14 @@
       <div data-action="key"><label>Keys (one per line) <textarea name="keys" rows="3"></textarea></label></div>
       <div data-action="sequence"><label>Sequence steps (YAML) <textarea name="steps" rows="6" spellcheck="false"></textarea></label></div>
       <div data-action="type"><label>Text <textarea name="text" rows="3"></textarea></label></div>
-      <div data-action="click"><label>Mouse button <input name="button" type="text" placeholder="left"></label></div>
+      <div data-action="click"><label><span>Mouse button</span> <input name="button" type="text" placeholder="left"></label></div>
       <div data-action="move">
-        <label>Horizontal offset <input name="dx" type="number" step="1"></label>
-        <label>Vertical offset <input name="dy" type="number" step="1"></label>
+        <label><span>Horizontal offset</span> <input name="dx" type="number" step="1"></label>
+        <label><span>Vertical offset</span> <input name="dy" type="number" step="1"></label>
       </div>
       <div data-action="goto">
-        <label>X <input name="x" type="number" step="1"></label>
-        <label>Y <input name="y" type="number" step="1"></label>
+        <label><span>X</span> <input name="x" type="number" step="1"></label>
+        <label><span>Y</span> <input name="y" type="number" step="1"></label>
       </div>
       <p id="button-error" role="alert"></p>
       <div class="dialog-actions">
