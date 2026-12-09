@@ -840,7 +840,8 @@ const GRID = (function () {
     const viewport = landscape ? window.innerWidth : window.innerHeight;
     const available = side === "left" ? rect.left : side === "right" ? viewport - rect.right
       : side === "top" ? rect.top : viewport - rect.bottom;
-    dialog.style.setProperty("--editor-limit", Math.max(160, available) + "px");
+    const limit = landscape ? Math.max(160, available) : Math.max(160, viewport * 0.5);
+    dialog.style.setProperty("--editor-limit", limit + "px");
     const dialogRect = dialog.getBoundingClientRect();
     const size = landscape ? dialogRect.width : dialogRect.height;
     const inset = Math.max(0, Math.min(viewport * 0.1, viewport * 0.5 - size, available - size));

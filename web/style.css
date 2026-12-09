@@ -233,7 +233,7 @@ body {
   margin: 0;
   width: min(90vw, 300px);
   max-width: 90vw;
-  max-height: min(70vh, var(--editor-limit, 70vh));
+  max-height: min(50vh, var(--editor-limit, 50vh));
   padding: 16px;
   border: 1px solid #53688f;
   border-radius: 8px;
