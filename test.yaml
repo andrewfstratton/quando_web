@@ -25,11 +25,17 @@ landscape: # Default layout for landscape mode
             type: key
             keys: Backspace
     - buttons:
-        - label: "▲"
+        - label: "a"
           color: "#c92ecc"
           action:
             type: key
-            keys: Up
+            keys: a
+        - label: Shift
+          color: '#3498db'
+          action:
+            type: key
+            steps: []
+            keys: Shift
 portrait: # Used by auto orientation
   rows:
     - buttons:

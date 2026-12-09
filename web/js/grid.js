@@ -11,17 +11,40 @@ const GRID = (function () {
   let openingEditor = false;
   let savingButton = false;
   let addingButton = false;
+  let activeFileName = "config.yaml";
 
   // ── Toggle state: maps button element -> boolean (on/off) ──
   const toggleStates = new Map();
 
-  // ── Layout config ──────────────────────────────────────────
+  // ── Helper Utilities ───────────────────────────────────────
+
+  function showDialog(dialog) {
+    if (!dialog) return;
+    if (typeof dialog.showModal === "function") {
+      dialog.showModal();
+    } else {
+      dialog.setAttribute("open", "");
+    }
+  }
+
+  async function apiFetch(url, options = {}) {
+    const resp = await fetch(url, options);
+    if (!resp.ok) {
+      const errText = await resp.text();
+      throw new Error(errText.trim() || "HTTP " + resp.status);
+    }
+    const contentType = resp.headers.get("content-type");
+    if (contentType && contentType.includes("application/json")) {
+      return await resp.json();
+    }
+    return await resp.text();
+  }
+
+  // ── Layout & Config Management ─────────────────────────────
 
   async function fetchLayout() {
     try {
-      const resp = await fetch("/api/config");
-      if (!resp.ok) throw new Error("HTTP " + resp.status);
-      return await resp.json();
+      return await apiFetch("/api/config");
     } catch {
       return null;
     }
@@ -29,21 +52,7 @@ const GRID = (function () {
 
   async function fetchConfigs() {
     try {
-      const resp = await fetch("/api/configs");
-      if (!resp.ok) throw new Error("HTTP " + resp.status);
-      return await resp.json();
-    } catch {
-      return null;
-    }
-  }
-
-  let activeFileName = "config.yaml";
-
-  async function fetchConfigs() {
-    try {
-      const resp = await fetch("/api/configs");
-      if (!resp.ok) throw new Error("HTTP " + resp.status);
-      return await resp.json();
+      return await apiFetch("/api/configs");
     } catch {
       return null;
     }
@@ -56,6 +65,8 @@ const GRID = (function () {
     }
     return data;
   }
+
+  // ── Menu Setup ─────────────────────────────────────────────
 
   function setupMenu() {
     const menuButton = document.getElementById("menu-button");
@@ -97,9 +108,9 @@ const GRID = (function () {
       document.addEventListener("keydown", (e) => {
         if (e.key === "Escape") {
           menuDropdown.hidden = true;
-          if (openDialog && openDialog.open) openDialog.close();
-          if (saveAsDialog && saveAsDialog.open) saveAsDialog.close();
-          if (deleteDialog && deleteDialog.open) deleteDialog.close();
+          if (openDialog?.open) openDialog.close();
+          if (saveAsDialog?.open) saveAsDialog.close();
+          if (deleteDialog?.open) deleteDialog.close();
         }
       });
     }
@@ -114,7 +125,7 @@ const GRID = (function () {
       openMenuBtn.addEventListener("click", async () => {
         menuDropdown.hidden = true;
         const data = await updateConfigState();
-        if (data && data.files) {
+        if (data?.files) {
           openSelect.innerHTML = "";
           data.files.forEach((file) => {
             const option = document.createElement("option");
@@ -126,18 +137,10 @@ const GRID = (function () {
           openSelect.value = activeFileName;
         }
         if (openError) openError.textContent = "";
-        if (typeof openDialog.showModal === "function") {
-          openDialog.showModal();
-        } else {
-          openDialog.setAttribute("open", "");
-        }
+        showDialog(openDialog);
       });
 
-      if (openCancel) {
-        openCancel.addEventListener("click", () => {
-          openDialog.close();
-        });
-      }
+      if (openCancel) openCancel.addEventListener("click", () => openDialog.close());
 
       openForm.addEventListener("submit", async (e) => {
         e.preventDefault();
@@ -145,16 +148,11 @@ const GRID = (function () {
         if (!selectedFile) return;
 
         try {
-          const resp = await fetch("/api/config/select", {
+          await apiFetch("/api/config/select", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ file: selectedFile }),
           });
-          if (!resp.ok) {
-            const errText = await resp.text();
-            if (openError) openError.textContent = errText || "Could not open configuration";
-            return;
-          }
           openDialog.close();
           await updateConfigState();
           const currentConfig = await fetchLayout();
@@ -173,26 +171,17 @@ const GRID = (function () {
       saveAsMenuBtn.addEventListener("click", async () => {
         menuDropdown.hidden = true;
         await updateConfigState();
-        let currentName = activeFileName || "config.yaml";
-        currentName = currentName.replace(/\.(yaml|yml)$/i, "");
+        let currentName = (activeFileName || "config.yaml").replace(/\.(yaml|yml)$/i, "");
         if (saveAsInput) saveAsInput.value = currentName;
         if (saveAsError) saveAsError.textContent = "";
-        if (typeof saveAsDialog.showModal === "function") {
-          saveAsDialog.showModal();
-        } else {
-          saveAsDialog.setAttribute("open", "");
-        }
+        showDialog(saveAsDialog);
         if (saveAsInput) {
           saveAsInput.focus();
           saveAsInput.select();
         }
       });
 
-      if (saveAsCancel) {
-        saveAsCancel.addEventListener("click", () => {
-          saveAsDialog.close();
-        });
-      }
+      if (saveAsCancel) saveAsCancel.addEventListener("click", () => saveAsDialog.close());
 
       saveAsForm.addEventListener("submit", async (e) => {
         e.preventDefault();
@@ -202,16 +191,11 @@ const GRID = (function () {
         name += ".yaml";
 
         try {
-          const resp = await fetch("/api/config/saveas", {
+          await apiFetch("/api/config/saveas", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ file: name }),
           });
-          if (!resp.ok) {
-            const errText = await resp.text();
-            if (saveAsError) saveAsError.textContent = errText || "Could not save configuration";
-            return;
-          }
           saveAsDialog.close();
           await updateConfigState();
           const currentConfig = await fetchLayout();
@@ -234,30 +218,15 @@ const GRID = (function () {
           deleteMessage.textContent = `Are you sure you want to delete configuration "${activeFileName}"?`;
         }
         if (deleteError) deleteError.textContent = "";
-        if (typeof deleteDialog.showModal === "function") {
-          deleteDialog.showModal();
-        } else {
-          deleteDialog.setAttribute("open", "");
-        }
+        showDialog(deleteDialog);
       });
 
-      if (deleteCancel) {
-        deleteCancel.addEventListener("click", () => {
-          deleteDialog.close();
-        });
-      }
+      if (deleteCancel) deleteCancel.addEventListener("click", () => deleteDialog.close());
 
       deleteForm.addEventListener("submit", async (e) => {
         e.preventDefault();
         try {
-          const resp = await fetch("/api/config", {
-            method: "DELETE",
-          });
-          if (!resp.ok) {
-            const errText = await resp.text();
-            if (deleteError) deleteError.textContent = errText || "Could not delete configuration";
-            return;
-          }
+          await apiFetch("/api/config", { method: "DELETE" });
           deleteDialog.close();
           await updateConfigState();
           const currentConfig = await fetchLayout();
@@ -272,7 +241,7 @@ const GRID = (function () {
     }
   }
 
-  // ── Rendering ──────────────────────────────────────────────
+  // ── Rendering & Contrast ───────────────────────────────────
 
   function needsDarkText(context, el, brightened) {
     const backgrounds = [];
@@ -344,6 +313,7 @@ const GRID = (function () {
         // Initialize toggle state (default: off)
         toggleStates.set(el, false);
         rowElement.appendChild(el);
+
         if (editMode) {
           const remove = document.createElement("button");
           remove.type = "button";
@@ -472,7 +442,7 @@ const GRID = (function () {
     renderGrid(layout && layout.rows ? layout.rows : [], layoutContainer, usePortrait ? "portrait" : "landscape");
   }
 
-  // ── Drag-off detection ─────────────────────────────────────
+  // ── Drag-off & Action Configuration ────────────────────────
 
   function isOutsideButton(el, x, y) {
     const rect = el.getBoundingClientRect();
@@ -534,7 +504,7 @@ const GRID = (function () {
     return config;
   }
 
-  // ── Button event handlers ──────────────────────────────────
+  // ── Button Event Handlers ──────────────────────────────────
 
   function handleButtonPress(el) {
     const state = {
@@ -546,19 +516,15 @@ const GRID = (function () {
 
     const threshold = activeConfig ? activeConfig.glow_threshold : 0;
     const isToggle = el.dataset.toggle === "true";
-    const toggleOn = toggleStates.get(el) || false;
 
     if (state.actionType === "key" && !isToggle) {
-      // Hold-to-hold: press immediately
       sendAction("press", el, state.pendingAction);
-      // Schedule glow if threshold > 0
       if (threshold > 0) {
         state.glowTimer = setTimeout(() => {
           el.classList.add("glow");
         }, threshold);
       }
     }
-    // For action-type buttons and toggle buttons, don't fire yet — wait for release or drag-off
     return state;
   }
 
@@ -569,19 +535,14 @@ const GRID = (function () {
     const toggleOn = toggleStates.get(el) || false;
 
     if (isToggle && !outside) {
-      // Toggle button: flip state and send appropriate action
       const newState = !toggleOn;
       toggleStates.set(el, newState);
       el.classList.toggle("toggle-on", newState);
 
       if (newState) {
-        // Button becoming ON: send press action
         sendAction("press", el, pendingAction);
-      } else {
-        // Button becoming OFF: send release action (except for "type" which does nothing)
-        if (actionType !== "type") {
-          sendAction("release", el, pendingAction);
-        }
+      } else if (actionType !== "type") {
+        sendAction("release", el, pendingAction);
       }
     } else if (actionType === "key" && !isToggle) {
       sendAction("release", el, pendingAction);
@@ -589,7 +550,6 @@ const GRID = (function () {
       sendAction(actionType, el, pendingAction);
     }
 
-    // Clean up
     if (state.glowTimer) {
       clearTimeout(state.glowTimer);
       state.glowTimer = null;
@@ -614,7 +574,7 @@ const GRID = (function () {
     }
   }
 
-  // ── Action sending ─────────────────────────────────────────
+  // ── Action Sending & Error Display ─────────────────────────
 
   function sendAction(type, el, config) {
     const msg = { action: type };
@@ -635,8 +595,6 @@ const GRID = (function () {
     }
   }
 
-  // ── Error display ──────────────────────────────────────────
-
   function showError(message) {
     const toast = document.getElementById("error-toast");
     if (!toast) return;
@@ -645,7 +603,7 @@ const GRID = (function () {
     setTimeout(() => toast.classList.remove("visible"), 3000);
   }
 
-  // ── Event delegation ───────────────────────────────────────
+  // ── Event Delegation & Editor Actions ──────────────────────
 
   async function insertButton(selection) {
     if (!selection || addingButton || openingEditor || !editMode ||
@@ -789,8 +747,6 @@ const GRID = (function () {
       finishPress(e.pointerId, 0, 0, true);
     });
 
-    // ── Prevent context menu on buttons ──
-
     gridContainer.addEventListener("contextmenu", (e) => {
       if (e.target.closest(".btn")) {
         e.preventDefault();
@@ -799,9 +755,7 @@ const GRID = (function () {
   }
 
   async function editorSnapshot(params = "") {
-    const response = await fetch("/api/config/yaml?parsed=1" + params, { cache: "no-store" });
-    if (!response.ok) throw new Error((await response.text()).trim());
-    return response.json();
+    return await apiFetch("/api/config/yaml?parsed=1" + params, { cache: "no-store" });
   }
 
   function releaseHeldControls() {
@@ -886,7 +840,6 @@ const GRID = (function () {
     const viewport = landscape ? window.innerWidth : window.innerHeight;
     const available = side === "left" ? rect.left : side === "right" ? viewport - rect.right
       : side === "top" ? rect.top : viewport - rect.bottom;
-    // Keep the editor usable when the selected button fills most of the screen.
     dialog.style.setProperty("--editor-limit", Math.max(160, available) + "px");
     const dialogRect = dialog.getBoundingClientRect();
     const size = landscape ? dialogRect.width : dialogRect.height;
@@ -965,7 +918,7 @@ const GRID = (function () {
     document.getElementById("button-error").textContent = "";
     updateActionFields();
     updateSaveButton();
-    document.getElementById("button-dialog").showModal();
+    showDialog(document.getElementById("button-dialog"));
     positionButtonEditor();
   }
 
@@ -1026,13 +979,11 @@ const GRID = (function () {
           ? { row: draft.anchorRow, insert_row: draft.side }
           : { row: draft.anchorRow, button: draft.anchorButton, insert: draft.side };
       const request = { revision: selectedButton.revision, layout: selectedButton.layout, ...target, changes };
-      const response = await fetch("/api/config/yaml", {
+      const result = await apiFetch("/api/config/yaml", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(request),
       });
-      if (!response.ok) throw new Error((await response.text()).trim());
-      const result = await response.json();
       activeConfig = result.config;
       editorRevision = result.revision;
       renderLayouts(activeConfig);
@@ -1141,7 +1092,7 @@ const GRID = (function () {
     new ResizeObserver(positionButtonEditor).observe(dialog);
   }
 
-  // ── WebSocket error handling ───────────────────────────────
+  // ── WebSocket Handlers & Status ────────────────────────────
 
   function setupWSHandlers() {
     if (!window._wsClient) return;
@@ -1198,8 +1149,6 @@ const GRID = (function () {
     }
   }
 
-  // ── Status bar ─────────────────────────────────────────────
-
   function updateStatus(state) {
     const indicator = document.getElementById("status-indicator");
     const text = document.getElementById("status-text");
@@ -1207,14 +1156,11 @@ const GRID = (function () {
       indicator.classList.toggle("connected", state === "connected");
     }
     if (text) {
-      text.textContent =
-        state === "connected"
-          ? "Connected"
-          : "Disconnected";
+      text.textContent = state === "connected" ? "Connected" : "Disconnected";
     }
   }
 
-  // ── Orientation handling ───────────────────────────────────
+  // ── Orientation Handling ───────────────────────────────────
 
   function handleOrientationChange(config) {
     if (config && config.orientation === "auto" && !document.getElementById("button-dialog").open) {
@@ -1227,26 +1173,19 @@ const GRID = (function () {
 
   return {
     async init() {
-      // Setup menu actions
       await updateConfigState();
       setupMenu();
 
-      // Try to get layout from server
       const config = await fetchLayout();
       activeConfig = config || (typeof layoutConfig !== "undefined" ? layoutConfig : null);
       if (activeConfig) {
-        // Fallback to server-injected config
         renderLayouts(activeConfig);
       }
 
-      // Setup event listeners
       setupEventListeners();
       setupEditor();
-
-      // Setup WebSocket
       setupWSHandlers();
 
-      // Listen for orientation changes
       const orientationMedia = window.matchMedia("(orientation: landscape)");
       const onOrientationChange = () => {
         handleOrientationChange(activeConfig);
@@ -1257,7 +1196,6 @@ const GRID = (function () {
         orientationMedia.addListener(onOrientationChange);
       }
 
-      // Hide loading overlay
       const overlay = document.getElementById("loading-overlay");
       if (overlay) overlay.classList.add("hidden");
     },
