@@ -13,9 +13,6 @@
 #   auto         - choose the layout matching the device orientation
 
 orientation: auto
-# Long-press glow delay in milliseconds; 0 disables the glow for all buttons.
-
-glow_threshold: 0
 landscape: # Default layout for landscape mode
   rows:
     - buttons:

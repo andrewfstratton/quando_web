@@ -70,7 +70,7 @@ const GRID = (function () {
     const undoBtn = document.getElementById("undo-button");
     const redoBtn = document.getElementById("redo-button");
     if (undoBtn) undoBtn.disabled = !editMode || undoStack.length === 0;
-    if (redoBtn) redoBtn.disabled = !editMode || undoStack.length === 0;
+    if (redoBtn) redoBtn.disabled = !editMode || redoStack.length === 0;
   }
 
   async function undoButtonEdit() {
@@ -260,7 +260,9 @@ const GRID = (function () {
         showDialog(openDialog);
       });
 
-      if (openCancel) openCancel.addEventListener("click", () => openDialog.close());
+      if (openCancel) {
+        openCancel.addEventListener("click", () => openDialog.close());
+      }
 
       openForm.addEventListener("submit", async (e) => {
         e.preventDefault();
@@ -304,7 +306,9 @@ const GRID = (function () {
         }
       });
 
-      if (saveAsCancel) saveAsCancel.addEventListener("click", () => saveAsDialog.close());
+      if (saveAsCancel) {
+        saveAsCancel.addEventListener("click", () => saveAsDialog.close());
+      }
 
       saveAsForm.addEventListener("submit", async (e) => {
         e.preventDefault();
@@ -347,7 +351,9 @@ const GRID = (function () {
         showDialog(deleteDialog);
       });
 
-      if (deleteCancel) deleteCancel.addEventListener("click", () => deleteDialog.close());
+      if (deleteCancel) {
+        deleteCancel.addEventListener("click", () => deleteDialog.close());
+      }
 
       deleteForm.addEventListener("submit", async (e) => {
         e.preventDefault();
@@ -633,26 +639,19 @@ const GRID = (function () {
     return config;
   }
 
-  // ── Button Event Handlers ────────────────────────────────==
+  // ── Button Event Handlers ──────────────────────────────────
 
   function handleButtonPress(el) {
     const state = {
       el,
       actionType: el.dataset.actionType,
       pendingAction: getActionConfig(el),
-      glowTimer: null,
     };
 
-    const threshold = activeConfig ? activeConfig.glow_threshold : 0;
     const isToggle = el.dataset.toggle === "true";
 
     if (state.actionType === "key" && !isToggle) {
       sendAction("press", el, state.pendingAction);
-      if (threshold > 0) {
-        state.glowTimer = setTimeout(() => {
-          el.classList.add("glow");
-        }, threshold);
-      }
     }
     return state;
   }
@@ -678,12 +677,6 @@ const GRID = (function () {
     } else if (!outside && actionType === "type") {
       sendAction(actionType, el, pendingAction);
     }
-
-    if (state.glowTimer) {
-      clearTimeout(state.glowTimer);
-      state.glowTimer = null;
-    }
-    el.classList.remove("glow");
   }
 
   function finishPress(pointerId, clientX, clientY, cancelled) {
@@ -944,7 +937,7 @@ const GRID = (function () {
 
     const actionLabel = form.elements.type.closest("label");
     if (actionLabel) {
-      actionLabel.hidden = isLabel || isToggle;
+      actionLabel.hidden = isToggle || isLabel;
     }
 
     form.querySelectorAll("[data-action]").forEach((group) => {
@@ -1178,7 +1171,7 @@ const GRID = (function () {
       document.getElementById("button-dialog").close();
 
       if (isKeyWithoutKeys) {
-        showError("Warning: No keys have been set.");
+        showError("Warning: No valid action (keys) has been set.");
       }
     } catch (error) {
       document.getElementById("button-error").textContent = error.message;
@@ -1518,7 +1511,6 @@ const GRID = (function () {
 
   // ── Public API ─────────────────────────────────────────────
 
-  // ... (rest of init)
   return {
     async init() {
       await updateConfigState();

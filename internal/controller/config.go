@@ -14,10 +14,9 @@ import (
 
 // Config is the top-level structure parsed from config.yaml.
 type Config struct {
-	Orientation   string `yaml:"orientation" json:"orientation"` // portrait | landscape | auto
-	GlowThreshold int    `yaml:"glow_threshold" json:"glow_threshold"`
-	Portrait      Layout `yaml:"portrait" json:"portrait"`
-	Landscape     Layout `yaml:"landscape" json:"landscape"`
+	Orientation string `yaml:"orientation" json:"orientation"` // portrait | landscape | auto
+	Portrait    Layout `yaml:"portrait" json:"portrait"`
+	Landscape   Layout `yaml:"landscape" json:"landscape"`
 }
 
 // Layout holds an ordered list of rows for one orientation.
@@ -184,9 +183,6 @@ func (c *Config) AllLayouts() map[string][]Row {
 // Validate checks the config for logical errors. It returns the first error
 // found or nil if the config is valid.
 func (c *Config) Validate() error {
-	if c.GlowThreshold < 0 || c.GlowThreshold > 1<<31-1 {
-		return fmt.Errorf("glow_threshold must be between 0 and 2147483647 milliseconds")
-	}
 	checkButtons := func(btns []Button, context string) error {
 		for i, b := range btns {
 			if b.Kind != "" && b.Kind != "button" && b.Kind != "label" {
