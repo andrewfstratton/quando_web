@@ -656,6 +656,63 @@ body {
   text-align: center;
 }
 
+/* ========== Key Chips & Autocomplete ========== */
+
+.key-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  margin-top: 4px;
+}
+
+.key-chip {
+  background: #21262d;
+  color: #c9d1d9;
+  border: 1px solid #30363d;
+  border-radius: 4px;
+  padding: 2px 5px;
+  font-size: 0.7rem;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+  padding: 3px 7px;
+  font-size: 0.75rem;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.key-chip:hover {
+  background: #30363d;
+  color: #fff;
+  border-color: #58a6ff;
+}
+
+#key-autocomplete {
+  position: absolute;
+  background: #16213e;
+  border: 1px solid #53688f;
+  border-radius: 6px;
+  max-height: 140px;
+  overflow-y: auto;
+  z-index: 1000;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+  width: calc(100% - 32px);
+  margin-top: 2px;
+}
+
+.key-autocomplete-item {
+  padding: 6px 10px;
+  font-size: 0.85rem;
+  color: #c9d1d9;
+  cursor: pointer;
+}
+
+.key-autocomplete-item:hover,
+.key-autocomplete-item.selected {
+  background: #1f6feb;
+  color: #fff;
+}
+
 #error-toast.visible {
   transform: translateX(-50%) translateY(0);
   opacity: 1;

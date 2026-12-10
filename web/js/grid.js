@@ -1095,6 +1095,126 @@ const GRID = (function () {
     }
   }
 
+  function setupKeyAutocomplete() {
+    const form = document.getElementById("button-form");
+    if (!form) return;
+    const textarea = form.elements.keys;
+    const dropdown = document.getElementById("key-autocomplete");
+    if (!textarea || !dropdown) return;
+
+    const standardKeys = [
+      "Shift", "Ctrl", "Control", "Alt", "Win", "Meta", "Cmd",
+      "PageUp", "PageDown", "Home", "End", "Insert", "Delete",
+      "Backspace", "Enter", "Space", "Tab", "Escape",
+      "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight",
+      "Up", "Down", "Left", "Right",
+      "CapsLock", "PrintScreen", "ScrollLock", "Pause",
+      "F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F12"
+    ];
+
+    function hideDropdown() {
+      dropdown.hidden = true;
+      dropdown.innerHTML = "";
+    }
+
+    function showDropdown(matches, queryStart, queryEnd) {
+      if (matches.length === 0) {
+        hideDropdown();
+        return;
+      }
+      dropdown.innerHTML = "";
+      matches.forEach((key, index) => {
+        const item = document.createElement("div");
+        item.className = "key-autocomplete-item" + (index === 0 ? " selected" : "");
+        item.textContent = key;
+        item.addEventListener("mousedown", (e) => {
+          e.preventDefault();
+          selectKey(key, queryStart, queryEnd);
+        });
+        dropdown.appendChild(item);
+      });
+      dropdown.hidden = false;
+    }
+
+    function selectKey(key, queryStart, queryEnd) {
+      const val = textarea.value;
+      const newVal = val.substring(0, queryStart) + key + val.substring(queryEnd);
+      textarea.value = newVal;
+      const newCursor = queryStart + key.length;
+      textarea.setSelectionRange(newCursor, newCursor);
+      textarea.focus();
+      hideDropdown();
+      textarea.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+
+    function updateAutocomplete() {
+      const pos = textarea.selectionStart;
+      const val = textarea.value;
+      const lineStart = val.lastIndexOf("\n", pos - 1) + 1;
+      const currentWord = val.substring(lineStart, pos).trim();
+
+      if (currentWord.length === 0) {
+        hideDropdown();
+        return;
+      }
+
+      const matches = standardKeys.filter((k) =>
+        k.toLowerCase().startsWith(currentWord.toLowerCase()) && k.toLowerCase() !== currentWord.toLowerCase()
+      );
+      showDropdown(matches, lineStart, pos);
+    }
+
+    textarea.addEventListener("input", updateAutocomplete);
+    textarea.addEventListener("click", updateAutocomplete);
+    textarea.addEventListener("keyup", (e) => {
+      if (["ArrowUp", "ArrowDown", "Enter", "Tab"].includes(e.key) && !dropdown.hidden) {
+        const items = dropdown.querySelectorAll(".key-autocomplete-item");
+        const selected = dropdown.querySelector(".key-autocomplete-item.selected");
+        let idx = Array.from(items).indexOf(selected);
+        if (e.key === "ArrowDown") {
+          e.preventDefault();
+          idx = (idx + 1) % items.length;
+          items.forEach((item, i) => item.classList.toggle("selected", i === idx));
+        } else if (e.key === "ArrowUp") {
+          e.preventDefault();
+          idx = (idx - 1 + items.length) % items.length;
+          items.forEach((item, i) => item.classList.toggle("selected", i === idx));
+        } else if ((e.key === "Enter" || e.key === "Tab") && selected) {
+          e.preventDefault();
+          selected.dispatchEvent(new MouseEvent("mousedown"));
+        }
+        return;
+      }
+      updateAutocomplete();
+    });
+
+    textarea.addEventListener("blur", () => {
+      setTimeout(hideDropdown, 200);
+    });
+
+    const chipsContainer = form.querySelector(".key-chips");
+    if (chipsContainer) {
+      chipsContainer.addEventListener("click", (e) => {
+        const chip = e.target.closest(".key-chip");
+        if (!chip) return;
+        const keyName = chip.dataset.key;
+        if (!keyName) return;
+        const val = textarea.value;
+        const pos = textarea.selectionStart;
+        const before = val.substring(0, pos);
+        const after = val.substring(pos);
+        const separator = before.length > 0 && !before.endsWith("\n") ? "\n" : "";
+        const newVal = before + separator + keyName + (after.startsWith("\n") ? "" : "\n") + after;
+        textarea.value = newVal;
+        const newPos = before.length + separator.length + keyName.length + (after.startsWith("\n") ? 0 : 1);
+        textarea.setSelectionRange(newPos, newPos);
+        textarea.focus();
+        hideDropdown();
+        textarea.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+    }
+  }
+
   function setupEditor() {
     const menuModeBtn = document.getElementById("menu-mode");
     if (menuModeBtn) menuModeBtn.addEventListener("click", switchMode);
@@ -1125,6 +1245,7 @@ const GRID = (function () {
     form.addEventListener("input", previewChangedField);
     form.addEventListener("change", previewChangedField);
     form.addEventListener("submit", saveButton);
+    setupKeyAutocomplete();
     const dialog = document.getElementById("button-dialog");
     let backdropPressed = false;
     const outsideDialog = (event) => {
@@ -1170,7 +1291,7 @@ const GRID = (function () {
     new ResizeObserver(positionButtonEditor).observe(dialog);
   }
 
-  // ── WebSocket Handlers & Status ────────────────────────────
+  // ── WebSocket Handlers & Status ─────────────────────────────
 
   function setupWSHandlers() {
     if (!window._wsClient) return;

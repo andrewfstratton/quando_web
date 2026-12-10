@@ -59,7 +59,46 @@
 
         </select>
       </label>
-      <div data-action="key"><label>Keys (one per line) <textarea name="keys" rows="3"></textarea></label></div>
+      <div data-action="key">
+        <label>Keys (one per line) <textarea name="keys" rows="3" autocomplete="off" spellcheck="false"></textarea></label>
+        <div class="key-chips">
+          <button type="button" class="key-chip" data-key="Shift">Shift</button>
+          <button type="button" class="key-chip" data-key="Ctrl">Ctrl</button>
+          <button type="button" class="key-chip" data-key="Alt">Alt</button>
+          <button type="button" class="key-chip" data-key="Win">Win</button>
+          <button type="button" class="key-chip" data-key="Backspace">Backspace</button>
+          <button type="button" class="key-chip" data-key="Enter">Enter</button>
+          <button type="button" class="key-chip" data-key="Space">Space</button>
+          <button type="button" class="key-chip" data-key="Tab">Tab</button>
+          <button type="button" class="key-chip" data-key="Escape">Escape</button>
+          <button type="button" class="key-chip" data-key="PageUp">PgUp</button>
+          <button type="button" class="key-chip" data-key="PageDown">PgDn</button>
+          <button type="button" class="key-chip" data-key="Home">Home</button>
+          <button type="button" class="key-chip" data-key="End">End</button>
+          <button type="button" class="key-chip" data-key="ArrowUp">↑ Up</button>
+          <button type="button" class="key-chip" data-key="ArrowDown">↓ Down</button>
+          <button type="button" class="key-chip" data-key="ArrowLeft">← Left</button>
+          <button type="button" class="key-chip" data-key="ArrowRight">→ Right</button>
+          <button type="button" class="key-chip" data-key="Delete">Delete</button>
+          <button type="button" class="key-chip" data-key="CapsLock">CapsLock</button>
+          <button type="button" class="key-chip" data-key="PrintScreen">PrtScn</button>
+          <button type="button" class="key-chip" data-key="ScrollLock">ScrLk</button>
+          <button type="button" class="key-chip" data-key="Pause">Pause</button>
+          <button type="button" class="key-chip" data-key="F1">F1</button>
+          <button type="button" class="key-chip" data-key="F2">F2</button>
+          <button type="button" class="key-chip" data-key="F3">F3</button>
+          <button type="button" class="key-chip" data-key="F4">F4</button>
+          <button type="button" class="key-chip" data-key="F5">F5</button>
+          <button type="button" class="key-chip" data-key="F6">F6</button>
+          <button type="button" class="key-chip" data-key="F7">F7</button>
+          <button type="button" class="key-chip" data-key="F8">F8</button>
+          <button type="button" class="key-chip" data-key="F9">F9</button>
+          <button type="button" class="key-chip" data-key="F10">F10</button>
+          <button type="button" class="key-chip" data-key="F11">F11</button>
+          <button type="button" class="key-chip" data-key="F12">F12</button>
+        </div>
+        <div id="key-autocomplete" class="key-autocomplete" hidden></div>
+      </div>
       <div data-action="type"><label>Text <textarea name="text" rows="3"></textarea></label></div>
 
       <p id="button-error" role="alert"></p>
