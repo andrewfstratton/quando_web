@@ -3,7 +3,6 @@ package main
 import (
 	"encoding/json"
 	"net/http"
-	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -712,4 +711,3 @@ func TestButtonEditorChangesDifferentActionSettings(t *testing.T) {
 		})
 	}
 }
-

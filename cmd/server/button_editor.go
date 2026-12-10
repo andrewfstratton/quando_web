@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"strconv"
 	"strings"
 
 	"gopkg.in/yaml.v3"
@@ -45,9 +44,9 @@ func (c *buttonChanges) UnmarshalJSON(data []byte) error {
 }
 
 type actionChanges struct {
-	Type   *string   `json:"type"`
-	Keys   *[]string `json:"keys"`
-	Text   *string   `json:"text"`
+	Type *string   `json:"type"`
+	Keys *[]string `json:"keys"`
+	Text *string   `json:"text"`
 }
 
 func parseEditableYAML(data []byte) (*yaml.Node, error) {
@@ -207,7 +206,7 @@ func removeYAMLField(mapping *yaml.Node, name string) error {
 
 func newPlaceholderButton() (*yaml.Node, error) {
 	type placeholderAction struct {
-		Type  string `yaml:"type"`
+		Type string `yaml:"type"`
 	}
 	var added yaml.Node
 	if err := added.Encode(struct {

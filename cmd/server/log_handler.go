@@ -12,6 +12,10 @@ import (
 )
 
 func registerLogHandlers(mux *http.ServeMux, webDir string) {
+	mux.HandleFunc("/favicon.ico", func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusNoContent)
+	})
+
 	mux.HandleFunc("/log", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet {
 			w.Header().Set("Allow", http.MethodGet)
@@ -29,19 +33,7 @@ func registerLogHandlers(mux *http.ServeMux, webDir string) {
 		_, _ = w.Write(content)
 	})
 
-	mux.HandleFunc("/log/clear", func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodPost {
-			w.Header().Set("Allow", http.MethodPost)
-			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
-			return
-		}
-		if err := logger.Clear(); err != nil {
-			logger.Error("clear log: " + err.Error())
-			http.Error(w, "log clear failed", http.StatusInternalServerError)
-			return
-		}
-		w.WriteHeader(http.StatusNoContent)
-	})
+	mux.HandleFunc("/log/clear", clearLogHandler)
 
 	mux.HandleFunc("/log/tail", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet {
@@ -84,4 +76,18 @@ func registerLogHandlers(mux *http.ServeMux, webDir string) {
 		w.Header().Set("Cache-Control", "no-cache")
 		json.NewEncoder(w).Encode(resp)
 	})
+}
+
+func clearLogHandler(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		w.Header().Set("Allow", http.MethodPost)
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	if err := logger.Clear(); err != nil {
+		logger.Error("clear log: " + err.Error())
+		http.Error(w, "log clear failed", http.StatusInternalServerError)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }

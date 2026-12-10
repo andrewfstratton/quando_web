@@ -675,10 +675,11 @@ body {
   cursor: pointer;
   touch-action: manipulation;
 }
-  padding: 3px 7px;
-  font-size: 0.75rem;
-  cursor: pointer;
-  touch-action: manipulation;
+
+.key-chip:disabled {
+  opacity: 0.4;
+  cursor: default;
+  background: #161b22;
 }
 
 .key-chip:hover {
@@ -755,4 +756,11 @@ body {
     max-width: 1200px;
     margin: 0 auto;
   }
+}
+
+.key-warning {
+  font-size: 0.8rem;
+  color: #ff9a9a;
+  opacity: 0.85;
+  margin-top: 4px;
 }

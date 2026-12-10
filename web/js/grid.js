@@ -15,6 +15,23 @@ const GRID = (function () {
   let addingButton = false;
   let activeFileName = "config.yaml";
 
+  const standardKeys = [
+    "Shift", "Ctrl", "Control", "Alt", "Win", "Meta", "Cmd",
+    "PageUp", "PageDown", "Home", "End", "Insert", "Delete",
+    "Backspace", "Enter", "Space", "Tab", "Escape",
+    "Up", "Down", "Left", "Right",
+    "CapsLock", "PrintScreen", "ScrollLock", "Pause",
+    "F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F12",
+    "VolumeUp", "VolumeDown", "VolumeMute"
+  ];
+
+  function isKeyValid(k) {
+    if (!k) return false;
+    if (standardKeys.some((sk) => sk.toLowerCase() === k.toLowerCase())) return true;
+    if (/^[a-zA-Z0-9]$/.test(k)) return true;
+    return false;
+  }
+
   // ── Toggle state: maps button element -> boolean (on/off) ──
   const toggleStates = new Map();
 
@@ -975,7 +992,12 @@ const GRID = (function () {
     } else {
       fields.type.value = action.type || "";
     }
-    fields.keys.value = (action.keys || []).join("\n");
+    fields.keys.value = (action.keys || []).map((k) => {
+      if (k === "AudioVolumeUp") return "VolumeUp";
+      if (k === "AudioVolumeDown") return "VolumeDown";
+      if (k === "AudioVolumeMute") return "VolumeMute";
+      return k;
+    }).join(" ");
     fields.text.value = action.text || "";
     selectedButton = {
       layout, row, index, button, revision, el, newRow,
@@ -1015,8 +1037,20 @@ const GRID = (function () {
     const type = kind === "toggle" ? "key" : fields.type.value;
     changed(actionChanges, "type", type, action.type || "");
     if (type === "key") {
-      const keys = fields.keys.value.split("\n").map((key) => key.trim()).filter(Boolean);
-      changed(actionChanges, "keys", keys, action.keys || []);
+      const tokens = fields.keys.value.split(/\s+/).map((key) => key.trim()).filter(Boolean);
+      const validKeys = [];
+      const invalidKeys = [];
+      tokens.forEach((k) => {
+        if (isKeyValid(k)) {
+          validKeys.push(k);
+        } else {
+          invalidKeys.push(k);
+        }
+      });
+      if (invalidKeys.length > 0) {
+        showError("Removed invalid key(s): " + invalidKeys.join(", "));
+      }
+      changed(actionChanges, "keys", validKeys, action.keys || []);
     } else if (type === "type") {
       changed(actionChanges, "text", fields.text.value, action.text || "");
     }
@@ -1102,16 +1136,6 @@ const GRID = (function () {
     const dropdown = document.getElementById("key-autocomplete");
     if (!textarea || !dropdown) return;
 
-    const standardKeys = [
-      "Shift", "Ctrl", "Control", "Alt", "Win", "Meta", "Cmd",
-      "PageUp", "PageDown", "Home", "End", "Insert", "Delete",
-      "Backspace", "Enter", "Space", "Tab", "Escape",
-      "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight",
-      "Up", "Down", "Left", "Right",
-      "CapsLock", "PrintScreen", "ScrollLock", "Pause",
-      "F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F12"
-    ];
-
     function hideDropdown() {
       dropdown.hidden = true;
       dropdown.innerHTML = "";
@@ -1150,8 +1174,11 @@ const GRID = (function () {
     function updateAutocomplete() {
       const pos = textarea.selectionStart;
       const val = textarea.value;
-      const lineStart = val.lastIndexOf("\n", pos - 1) + 1;
-      const currentWord = val.substring(lineStart, pos).trim();
+      let start = pos;
+      while (start > 0 && !/\s/.test(val[start - 1])) {
+        start--;
+      }
+      const currentWord = val.substring(start, pos).trim();
 
       if (currentWord.length === 0) {
         hideDropdown();
@@ -1161,11 +1188,44 @@ const GRID = (function () {
       const matches = standardKeys.filter((k) =>
         k.toLowerCase().startsWith(currentWord.toLowerCase()) && k.toLowerCase() !== currentWord.toLowerCase()
       );
-      showDropdown(matches, lineStart, pos);
+      showDropdown(matches, start, pos);
     }
 
-    textarea.addEventListener("input", updateAutocomplete);
-    textarea.addEventListener("click", updateAutocomplete);
+    function updateKeyWarnings() {
+      const warningEl = document.getElementById("key-warning");
+      if (!warningEl) return;
+      const tokens = textarea.value.split(/\s+/).map((key) => key.trim()).filter(Boolean);
+      const invalid = tokens.filter((k) => !isKeyValid(k));
+      if (invalid.length > 0) {
+        warningEl.textContent = `Invalid key(s): ${invalid.join(", ")} (will be removed on save)`;
+        warningEl.hidden = false;
+      } else {
+        warningEl.textContent = "";
+        warningEl.hidden = true;
+      }
+    }
+
+    textarea.addEventListener("input", () => {
+      updateAutocomplete();
+      updateKeyWarnings();
+    });
+    textarea.addEventListener("click", () => {
+      updateAutocomplete();
+      updateKeyWarnings();
+    });
+    textarea.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        if (!dropdown.hidden) {
+          const selected = dropdown.querySelector(".key-autocomplete-item.selected");
+          if (selected) {
+            e.preventDefault();
+            selected.dispatchEvent(new MouseEvent("mousedown"));
+            return;
+          }
+        }
+        e.preventDefault();
+      }
+    });
     textarea.addEventListener("keyup", (e) => {
       if (["ArrowUp", "ArrowDown", "Enter", "Tab"].includes(e.key) && !dropdown.hidden) {
         const items = dropdown.querySelectorAll(".key-autocomplete-item");
@@ -1186,6 +1246,7 @@ const GRID = (function () {
         return;
       }
       updateAutocomplete();
+      updateKeyWarnings();
     });
 
     textarea.addEventListener("blur", () => {
@@ -1203,16 +1264,19 @@ const GRID = (function () {
         const pos = textarea.selectionStart;
         const before = val.substring(0, pos);
         const after = val.substring(pos);
-        const separator = before.length > 0 && !before.endsWith("\n") ? "\n" : "";
-        const newVal = before + separator + keyName + (after.startsWith("\n") ? "" : "\n") + after;
+        const separator = before.length > 0 && !/\s$/.test(before) ? " " : "";
+        const addition = separator + keyName + " ";
+        const newVal = before + addition + after;
         textarea.value = newVal;
-        const newPos = before.length + separator.length + keyName.length + (after.startsWith("\n") ? 0 : 1);
+        const newPos = before.length + addition.length;
         textarea.setSelectionRange(newPos, newPos);
         textarea.focus();
         hideDropdown();
         textarea.dispatchEvent(new Event("input", { bubbles: true }));
       });
     }
+
+    updateKeyWarnings();
   }
 
   function setupEditor() {
@@ -1358,28 +1422,18 @@ const GRID = (function () {
       text.textContent = state === "connected" ? "Connected" : "Disconnected";
     }
   }
-
-  // ── Orientation Handling ───────────────────────────────────
-
-  function handleOrientationChange(config) {
-    if (config && config.orientation === "auto" && !document.getElementById("button-dialog").open) {
-      const grid = document.querySelector("#layout-container .grid");
-      if (!grid || grid.dataset.layout !== autoOrientation(config)) renderLayouts(config);
-    }
-  }
-
-  // ── Public API ─────────────────────────────────────────────
-
   return {
     async init() {
       await updateConfigState();
       setupMenu();
 
-      const config = await fetchLayout();
-      activeConfig = config || (typeof layoutConfig !== "undefined" ? layoutConfig : null);
-      if (activeConfig) {
-        renderLayouts(activeConfig);
-      }
+      (async () => {
+        const config = await fetchLayout();
+        activeConfig = config || (typeof layoutConfig !== "undefined" ? layoutConfig : null);
+        if (activeConfig) {
+          renderLayouts(activeConfig);
+        }
+      })();
 
       setupEventListeners();
       setupEditor();
