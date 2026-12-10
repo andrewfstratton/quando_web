@@ -758,9 +758,63 @@ body {
   }
 }
 
-.key-warning {
-  font-size: 0.8rem;
-  color: #ff9a9a;
-  opacity: 0.85;
+.field-label {
+  display: block;
+  text-align: left;
+  margin-bottom: 4px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: #c9d1d9;
+  cursor: pointer;
+}
+
+.key-input-container {
+  position: relative;
+  width: 100%;
   margin-top: 4px;
+}
+
+.key-backdrop {
+  position: absolute;
+  inset: 0;
+  padding: 7px;
+  border: 1px solid #53688f;
+  border-radius: 4px;
+  background: #0d172b;
+  color: #fff;
+  font: 14px/1.5 monospace;
+  white-space: pre-wrap;
+  word-wrap: break-word;
+  pointer-events: none;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+#button-dialog textarea[name="keys"] {
+  position: relative;
+  background: transparent;
+  color: transparent;
+  caret-color: #fff;
+  z-index: 2;
+  margin-top: 0;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  padding: 7px;
+  font: 14px/1.5 monospace;
+  width: 100%;
+  resize: vertical;
+}
+
+#button-dialog textarea[name="keys"]:focus {
+  outline: none;
+}
+
+.key-input-container:focus-within .key-backdrop {
+  border-color: #58a6ff;
+  outline: 2px solid #58a6ff;
+}
+
+.invalid-key {
+  color: #ff9a9a;
+  text-decoration: underline wavy #ff9a9a;
 }

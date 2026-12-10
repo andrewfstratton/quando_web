@@ -25,10 +25,17 @@ const GRID = (function () {
     "VolumeUp", "VolumeDown", "VolumeMute"
   ];
 
+  function normalizeKeyName(k) {
+    if (!k) return k;
+    if (k.length === 1) return k;
+    return k.charAt(0).toUpperCase() + k.slice(1);
+  }
+
   function isKeyValid(k) {
     if (!k) return false;
-    if (standardKeys.some((sk) => sk.toLowerCase() === k.toLowerCase())) return true;
-    if (/^[a-zA-Z0-9]$/.test(k)) return true;
+    const norm = normalizeKeyName(k);
+    if (standardKeys.some((sk) => sk.toLowerCase() === norm.toLowerCase())) return true;
+    if (/^[a-zA-Z0-9]$/.test(norm)) return true;
     return false;
   }
 
@@ -63,7 +70,7 @@ const GRID = (function () {
     const undoBtn = document.getElementById("undo-button");
     const redoBtn = document.getElementById("redo-button");
     if (undoBtn) undoBtn.disabled = !editMode || undoStack.length === 0;
-    if (redoBtn) redoBtn.disabled = !editMode || redoStack.length === 0;
+    if (redoBtn) redoBtn.disabled = !editMode || undoStack.length === 0;
   }
 
   async function undoButtonEdit() {
@@ -626,7 +633,7 @@ const GRID = (function () {
     return config;
   }
 
-  // ── Button Event Handlers ──────────────────────────────────
+  // ── Button Event Handlers ────────────────────────────────==
 
   function handleButtonPress(el) {
     const state = {
@@ -992,12 +999,29 @@ const GRID = (function () {
     } else {
       fields.type.value = action.type || "";
     }
-    fields.keys.value = (action.keys || []).map((k) => {
+    const joinedKeys = (action.keys || []).map((k) => {
       if (k === "AudioVolumeUp") return "VolumeUp";
       if (k === "AudioVolumeDown") return "VolumeDown";
       if (k === "AudioVolumeMute") return "VolumeMute";
       return k;
     }).join(" ");
+    fields.keys.value = joinedKeys ? joinedKeys + " " : "";
+    const backdrop = document.getElementById("key-backdrop");
+    if (backdrop) {
+      const parts = fields.keys.value.split(/(\s+)/);
+      backdrop.innerHTML = parts.map((part) => {
+        if (/^\s+$/.test(part)) {
+          return part.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+        }
+        const trimmed = part.trim();
+        if (!trimmed) return "";
+        const escaped = trimmed.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+        if (!isKeyValid(trimmed)) {
+          return `<span class="invalid-key">${escaped}</span>`;
+        }
+        return escaped;
+      }).join("");
+    }
     fields.text.value = action.text || "";
     selectedButton = {
       layout, row, index, button, revision, el, newRow,
@@ -1038,18 +1062,7 @@ const GRID = (function () {
     changed(actionChanges, "type", type, action.type || "");
     if (type === "key") {
       const tokens = fields.keys.value.split(/\s+/).map((key) => key.trim()).filter(Boolean);
-      const validKeys = [];
-      const invalidKeys = [];
-      tokens.forEach((k) => {
-        if (isKeyValid(k)) {
-          validKeys.push(k);
-        } else {
-          invalidKeys.push(k);
-        }
-      });
-      if (invalidKeys.length > 0) {
-        showError("Removed invalid key(s): " + invalidKeys.join(", "));
-      }
+      const validKeys = [...new Set(tokens.filter((k) => isKeyValid(k)).map((k) => normalizeKeyName(k)))];
       changed(actionChanges, "keys", validKeys, action.keys || []);
     } else if (type === "type") {
       changed(actionChanges, "text", fields.text.value, action.text || "");
@@ -1067,6 +1080,16 @@ const GRID = (function () {
     event.preventDefault();
     if (!selectedButton || savingButton) return;
     const form = event.currentTarget;
+    const fields = form.elements;
+
+    if (fields.keys && fields.kind && fields.kind.value !== "label") {
+      const tokens = fields.keys.value.split(/\s+/).map((key) => key.trim()).filter(Boolean);
+      const invalidKeys = tokens.filter((k) => !isKeyValid(k));
+      if (invalidKeys.length > 0) {
+        showError("Removed invalid key(s): " + invalidKeys.join(", "));
+      }
+    }
+
     const changes = buttonChanges();
     if (!selectedButton.newRow && !Object.keys(changes).length) {
       return;
@@ -1191,27 +1214,32 @@ const GRID = (function () {
       showDropdown(matches, start, pos);
     }
 
-    function updateKeyWarnings() {
-      const warningEl = document.getElementById("key-warning");
-      if (!warningEl) return;
-      const tokens = textarea.value.split(/\s+/).map((key) => key.trim()).filter(Boolean);
-      const invalid = tokens.filter((k) => !isKeyValid(k));
-      if (invalid.length > 0) {
-        warningEl.textContent = `Invalid key(s): ${invalid.join(", ")} (will be removed on save)`;
-        warningEl.hidden = false;
-      } else {
-        warningEl.textContent = "";
-        warningEl.hidden = true;
-      }
+    function updateKeyBackdrop() {
+      const backdrop = document.getElementById("key-backdrop");
+      if (!backdrop) return;
+      const val = textarea.value;
+      const parts = val.split(/(\s+)/);
+      backdrop.innerHTML = parts.map((part) => {
+        if (/^\s+$/.test(part)) {
+          return part.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+        }
+        const trimmed = part.trim();
+        if (!trimmed) return "";
+        const escaped = trimmed.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+        if (!isKeyValid(trimmed)) {
+          return `<span class="invalid-key">${escaped}</span>`;
+        }
+        return escaped;
+      }).join("");
     }
 
     textarea.addEventListener("input", () => {
       updateAutocomplete();
-      updateKeyWarnings();
+      updateKeyBackdrop();
     });
     textarea.addEventListener("click", () => {
       updateAutocomplete();
-      updateKeyWarnings();
+      updateKeyBackdrop();
     });
     textarea.addEventListener("keydown", (e) => {
       if (e.key === "Enter") {
@@ -1246,7 +1274,7 @@ const GRID = (function () {
         return;
       }
       updateAutocomplete();
-      updateKeyWarnings();
+      updateKeyBackdrop();
     });
 
     textarea.addEventListener("blur", () => {
@@ -1276,7 +1304,7 @@ const GRID = (function () {
       });
     }
 
-    updateKeyWarnings();
+    updateKeyBackdrop();
   }
 
   function setupEditor() {
@@ -1422,6 +1450,19 @@ const GRID = (function () {
       text.textContent = state === "connected" ? "Connected" : "Disconnected";
     }
   }
+
+  // ── Orientation Handling ───────────────────────────────────
+
+  function handleOrientationChange(config) {
+    if (config && config.orientation === "auto" && !document.getElementById("button-dialog").open) {
+      const grid = document.querySelector("#layout-container .grid");
+      if (!grid || grid.dataset.layout !== autoOrientation(config)) renderLayouts(config);
+    }
+  }
+
+  // ── Public API ─────────────────────────────────────────────
+
+  // ... (rest of init)
   return {
     async init() {
       await updateConfigState();

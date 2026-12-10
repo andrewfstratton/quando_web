@@ -60,8 +60,11 @@
         </select>
       </label>
       <div data-action="key">
-        <label>Keys (space separated) <textarea name="keys" rows="1" autocomplete="off" spellcheck="false"></textarea></label>
-        <div id="key-warning" class="key-warning" hidden></div>
+        <label for="keys-input" class="field-label">Keys (space separated)</label>
+        <div class="key-input-container">
+          <div id="key-backdrop" class="key-backdrop" aria-hidden="true"></div>
+          <textarea id="keys-input" name="keys" rows="1" autocomplete="off" spellcheck="false"></textarea>
+        </div>
         <div class="key-chips">
           <button type="button" class="key-chip" data-key="Shift">Shift</button>
           <button type="button" class="key-chip" data-key="Ctrl">Ctrl</button>
