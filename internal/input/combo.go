@@ -53,6 +53,18 @@ func normalizeKey(key string) (string, string, error) {
 		label = "Shift"
 	case "win", "meta", "cmd":
 		label = "Win"
+	case "volumeup", "audiovolumeup", "audio_vol_up":
+		label = "audio_vol_up"
+	case "volumedown", "audiovolumedown", "audio_vol_down":
+		label = "audio_vol_down"
+	case "mute", "volumemute", "audiovolumemute", "audio_mute":
+		label = "audio_mute"
+	case "scrolllock", "scroll_lock":
+		label = "scroll_lock"
+	case "pause", "pausebreak", "pause_break":
+		label = "pause_break"
+	case "printscreen", "print":
+		label = "printscreen"
 	}
 	return strings.ToLower(label), label, nil
 }

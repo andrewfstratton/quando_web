@@ -225,9 +225,6 @@ func (c *Config) Validate() error {
 }
 
 func validateKeys(keys KeyList) error {
-	if len(keys) == 0 {
-		return fmt.Errorf("at least one key is required")
-	}
 	for _, key := range keys {
 		if strings.TrimSpace(key) == "" {
 			return fmt.Errorf("key must not be empty")

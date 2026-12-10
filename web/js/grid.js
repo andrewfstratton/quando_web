@@ -734,6 +734,53 @@ const GRID = (function () {
 
   // ── Event Delegation & Editor Actions ──────────────────────
 
+  async function insertButton(selection) {
+    if (!selection || addingButton || openingEditor || !editMode ||
+        document.getElementById("button-dialog").open || document.getElementById("menu-mode").disabled) return;
+    const { el, side, kind } = selection;
+    const layout = el ? el.dataset.layout : selection.layout;
+    const row = el ? Number(el.dataset.row) : 0;
+    const index = el ? Number(el.dataset.button) : 0;
+    addingButton = true;
+    const modeButton = document.getElementById("menu-mode");
+    modeButton.disabled = true;
+    let originalConfig = null;
+    try {
+      originalConfig = activeConfig;
+      const rows = [...(activeConfig[layout].rows || [])];
+      let newRow = 0;
+      let newIndex = 0;
+      if (kind === "row") {
+        newRow = rows.length === 0 ? 0 : row + (side === "after" ? 1 : 0);
+        rows.splice(newRow, 0, { buttons: [{ kind: "label", label: "", color: "", action: {}, toggle: false }] });
+      } else {
+        newRow = row;
+        newIndex = index + (side === "after" ? 1 : 0);
+        const buttons = [...rows[row].buttons];
+        buttons.splice(newIndex, 0, {
+          label: "New button", color: "#3498db", action: { type: "key", keys: [] }, toggle: false,
+        });
+        rows[row] = { ...rows[row], buttons };
+      }
+      activeConfig = { ...activeConfig, [layout]: { ...activeConfig[layout], rows } };
+      renderLayouts(activeConfig, layout);
+      const added = document.querySelector(`.btn[data-layout="${layout}"][data-row="${newRow}"][data-button="${newIndex}"]`);
+      if (!added) throw new Error("Could not find the new component in the layout");
+      await openButtonEditor(added, { originalConfig, anchorRow: row, anchorButton: index, side, kind });
+      if (!document.getElementById("button-dialog").open) {
+        activeConfig = originalConfig;
+        renderLayouts(activeConfig, layout);
+      }
+    } catch (error) {
+      activeConfig = originalConfig;
+      renderLayouts(activeConfig, layout);
+      showError("Could not add " + kind + ": " + error.message);
+    } finally {
+      addingButton = false;
+      modeButton.disabled = false;
+    }
+  }
+
   async function deleteButton(el) {
     if (addingButton || openingEditor || !editMode ||
         document.getElementById("button-dialog").open || document.getElementById("menu-mode").disabled) return;
@@ -897,7 +944,7 @@ const GRID = (function () {
 
     const actionLabel = form.elements.type.closest("label");
     if (actionLabel) {
-      actionLabel.hidden = isToggle;
+      actionLabel.hidden = isLabel || isToggle;
     }
 
     form.querySelectorAll("[data-action]").forEach((group) => {
@@ -1091,6 +1138,11 @@ const GRID = (function () {
     }
 
     const changes = buttonChanges();
+    const kind = fields.kind?.value;
+    const type = kind === "toggle" ? "key" : fields.type?.value;
+    const isKeyWithoutKeys = kind !== "label" && type === "key" &&
+      (!changes.action || !changes.action.keys || changes.action.keys.length === 0);
+
     if (!selectedButton.newRow && !Object.keys(changes).length) {
       return;
     }
@@ -1124,6 +1176,10 @@ const GRID = (function () {
       renderLayouts(activeConfig);
       selectedButton.newRow = null;
       document.getElementById("button-dialog").close();
+
+      if (isKeyWithoutKeys) {
+        showError("Warning: No keys have been set.");
+      }
     } catch (error) {
       document.getElementById("button-error").textContent = error.message;
     } finally {

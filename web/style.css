@@ -250,7 +250,7 @@ body {
 .row-add {
   position: absolute;
   z-index: 2;
-  right: 0;
+  left: 0;
   width: var(--row-add-width);
   height: min(26px, 40cqh);
   padding: 0;
@@ -270,7 +270,7 @@ body {
 .row-add-top { top: 0; }
 .row-add-between { top: calc(100% + var(--row-gap) / 2); }
 .row-add-bottom { top: auto; bottom: -6px; transform: none; }
-.empty-row-add { top: 50%; right: 6px; width: 60px; height: 26px; font-size: 12px; }
+.empty-row-add { top: 50%; left: 6px; width: 60px; height: 26px; font-size: 12px; }
 
 #button-dialog {
   position: fixed;
@@ -400,7 +400,7 @@ body {
   font-family: monospace;
 }
 #button-dialog input[type="color"] { height: 36px; padding: 2px; cursor: pointer; }
-#button-dialog [hidden] { display: none; }
+#button-dialog [hidden] { display: none !important; }
 #button-error { color: #ff9a9a; white-space: pre-wrap; overflow-wrap: anywhere; }
 .dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
 .dialog-actions button { padding: 8px 14px; cursor: pointer; touch-action: manipulation; }

@@ -19,6 +19,17 @@ glow_threshold: 0
 landscape: # Default layout for landscape mode
   rows:
     - buttons:
+        - label: + Vol
+          color: '#2b7e20'
+          action:
+            type: key
+            keys: VolumeUp
+        - label: ""
+          color: '#1a1a2e'
+          kind: label
+        - label: ""
+          color: '#1a1a2e'
+          kind: label
         - label: "Alt Tab"
           color: "#3498db"
           action:
@@ -35,16 +46,21 @@ landscape: # Default layout for landscape mode
               - Shift
               - b
     - buttons:
-        - label: "▲"
+        - label: '- Vol'
+          color: '#2b8f24'
+          action:
+            type: key
+            keys: VolumeDown
+        - label: "Scroll Lock"
           color: "#c92ecc"
           action:
             type: key
-            keys: Up
+            keys: ScrollLock
         - label: "a"
           color: "#f39c12"
           action:
             type: key
-            keys: a
+            keys: []
         - label: "Shift Lock"
           color: "#9b59b6"
           toggle: true
@@ -57,6 +73,11 @@ landscape: # Default layout for landscape mode
             type: key
             keys: Shift
     - buttons:
+        - label: Mute
+          color: '#1c5e17'
+          action:
+            type: key
+            keys: VolumeMute
         - label: "Space"
           color: "#2aeac3"
           action:
