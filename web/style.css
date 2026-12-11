@@ -53,6 +53,46 @@ body {
   z-index: 1;
 }
 
+#top-right-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  z-index: 1;
+}
+
+.mode-toggle {
+  display: inline-flex;
+  background: #0d172b;
+  border: 1px solid #53688f;
+  border-radius: 16px;
+  padding: 2px;
+  gap: 2px;
+  height: 28px;
+  box-sizing: border-box;
+}
+
+.mode-btn {
+  background: transparent;
+  color: #a0a0c0;
+  border: none;
+  border-radius: 14px;
+  padding: 0 10px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s, color 0.2s;
+  touch-action: manipulation;
+}
+
+.mode-btn.active {
+  background: #1f6feb;
+  color: #fff;
+}
+
+.mode-btn:hover:not(.active) {
+  color: #fff;
+}
+
 #history-controls button {
   background: #21262d;
   color: #c9d1d9;

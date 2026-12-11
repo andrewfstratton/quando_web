@@ -25,13 +25,18 @@
         <div id="status-indicator"></div>
         <span id="status-text">Connecting…</span>
       </div>
-      <div id="menu-container">
-        <button type="button" id="menu-button" aria-label="Menu" title="Menu">☰</button>
-        <div id="menu-dropdown" hidden>
-          <button type="button" id="menu-mode" aria-pressed="false">Edit</button>
-          <button type="button" id="menu-open">Open…</button>
-          <button type="button" id="menu-save-as">Save as…</button>
-          <button type="button" id="menu-delete" class="danger">Delete</button>
+      <div id="top-right-controls">
+        <div id="mode-toggle" class="mode-toggle" role="radiogroup" aria-label="Mode">
+          <button type="button" id="mode-control-btn" class="mode-btn active" role="radio" aria-checked="true">Control</button>
+          <button type="button" id="mode-edit-btn" class="mode-btn" role="radio" aria-checked="false">Edit</button>
+        </div>
+        <div id="menu-container">
+          <button type="button" id="menu-button" aria-label="Menu" title="Menu">☰</button>
+          <div id="menu-dropdown" hidden>
+            <button type="button" id="menu-open">Open…</button>
+            <button type="button" id="menu-save-as">Save as…</button>
+            <button type="button" id="menu-delete" class="danger">Delete</button>
+          </div>
         </div>
       </div>
     </div>

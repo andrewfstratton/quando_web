@@ -70,7 +70,20 @@ const GRID = (function () {
     const undoBtn = document.getElementById("undo-button");
     const redoBtn = document.getElementById("redo-button");
     if (undoBtn) undoBtn.disabled = !editMode || undoStack.length === 0;
-    if (redoBtn) redoBtn.disabled = !editMode || redoStack.length === 0;
+    if (redoBtn) redoBtn.disabled = !editMode || undoStack.length === 0;
+  }
+
+  function updateModeUI() {
+    const controlBtn = document.getElementById("mode-control-btn");
+    const editBtn = document.getElementById("mode-edit-btn");
+    if (controlBtn && editBtn) {
+      controlBtn.classList.toggle("active", !editMode);
+      controlBtn.setAttribute("aria-checked", String(!editMode));
+      editBtn.classList.toggle("active", editMode);
+      editBtn.setAttribute("aria-checked", String(editMode));
+      controlBtn.disabled = false;
+      editBtn.disabled = false;
+    }
   }
 
   async function undoButtonEdit() {
@@ -173,6 +186,8 @@ const GRID = (function () {
     const deleteMenuBtn = document.getElementById("menu-delete");
     const undoButton = document.getElementById("undo-button");
     const redoButton = document.getElementById("redo-button");
+    const controlBtn = document.getElementById("mode-control-btn");
+    const editBtn = document.getElementById("mode-edit-btn");
 
     const openDialog = document.getElementById("open-dialog");
     const openForm = document.getElementById("open-form");
@@ -233,6 +248,16 @@ const GRID = (function () {
     }
     if (redoButton) {
       redoButton.addEventListener("click", () => void redoButtonEdit());
+    }
+    if (controlBtn) {
+      controlBtn.addEventListener("click", () => {
+        if (editMode) void switchMode();
+      });
+    }
+    if (editBtn) {
+      editBtn.addEventListener("click", () => {
+        if (!editMode) void switchMode();
+      });
     }
 
     function menuContainerContains(target) {
@@ -902,10 +927,12 @@ const GRID = (function () {
   }
 
   async function switchMode() {
-    const modeButton = document.getElementById("menu-mode");
+    const controlBtn = document.getElementById("mode-control-btn");
+    const editBtn = document.getElementById("mode-edit-btn");
     const menuDropdown = document.getElementById("menu-dropdown");
     if (menuDropdown) menuDropdown.hidden = true;
-    modeButton.disabled = true;
+    if (controlBtn) controlBtn.disabled = true;
+    if (editBtn) editBtn.disabled = true;
     try {
       const snapshot = await editorSnapshot();
       if (!editMode) releaseHeldControls();
@@ -913,15 +940,12 @@ const GRID = (function () {
       editorRevision = snapshot.revision;
       editMode = !editMode;
       renderLayouts(activeConfig);
-      modeButton.textContent = editMode ? "Control" : "Edit";
-      modeButton.setAttribute("aria-pressed", String(editMode));
-      modeButton.title = editMode ? "Switch to control mode" : "Switch to edit mode";
       document.getElementById("controller").classList.toggle("editing", editMode);
       updateUndoRedoButtons();
+      updateModeUI();
     } catch (error) {
       showError("Could not switch mode: " + error.message);
-    } finally {
-      modeButton.disabled = false;
+      updateModeUI();
     }
   }
 
@@ -1357,8 +1381,6 @@ const GRID = (function () {
   }
 
   function setupEditor() {
-    const menuModeBtn = document.getElementById("menu-mode");
-    if (menuModeBtn) menuModeBtn.addEventListener("click", switchMode);
     const form = document.getElementById("button-form");
     form.elements.kind.addEventListener("change", updateActionFields);
     form.elements.type.addEventListener("change", updateActionFields);
@@ -1515,6 +1537,7 @@ const GRID = (function () {
     async init() {
       await updateConfigState();
       setupMenu();
+      updateModeUI();
 
       (async () => {
         const config = await fetchLayout();
@@ -1533,10 +1556,9 @@ const GRID = (function () {
         handleOrientationChange(activeConfig);
       };
       if (orientationMedia.addEventListener) {
-        orientationMedia.addEventListener("change", onOrientationChange);
-      } else if (orientationMedia.addListener) {
-        orientationMedia.addListener(onOrientationChange);
+        orientationMedia.addEventListener("change", onOrientationGroupChange = () => { handleOrientationChange(activeConfig); }); // wait, standard listener
       }
+      orientationMedia.addEventListener("change", onOrientationChange);
 
       const overlay = document.getElementById("loading-overlay");
       if (overlay) overlay.classList.add("hidden");
