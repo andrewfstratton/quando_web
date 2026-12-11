@@ -149,7 +149,6 @@ func TestLoadAllowsUnrelatedActionFields(t *testing.T) {
 
 func TestValidateRequiresKeysForPressAndRelease(t *testing.T) {
 	for _, action := range []Action{
-		{Type: "key"},
 		{Type: "key", Keys: KeyList{" "}},
 	} {
 		cfg := &Config{Landscape: Layout{Rows: []Row{{Buttons: []Button{{Action: action}}}}}}

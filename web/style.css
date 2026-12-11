@@ -1,5 +1,7 @@
 /* ========== Reset & Base ========== */
 
+[hidden] { display: none !important; }
+
 *,
 *::before,
 *::after {
@@ -58,6 +60,7 @@ body {
   align-items: center;
   gap: 8px;
   z-index: 1;
+  margin-left: auto;
 }
 
 .mode-toggle {

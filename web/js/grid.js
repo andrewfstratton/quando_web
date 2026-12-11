@@ -67,8 +67,12 @@ const GRID = (function () {
   }
 
   function updateUndoRedoButtons() {
+    const historyControls = document.getElementById("history-controls");
     const undoBtn = document.getElementById("undo-button");
     const redoBtn = document.getElementById("redo-button");
+    if (historyControls) {
+      historyControls.hidden = !editMode;
+    }
     if (undoBtn) undoBtn.disabled = !editMode || undoStack.length === 0;
     if (redoBtn) redoBtn.disabled = !editMode || undoStack.length === 0;
   }
@@ -1538,6 +1542,7 @@ const GRID = (function () {
       await updateConfigState();
       setupMenu();
       updateModeUI();
+      updateUndoRedoButtons();
 
       (async () => {
         const config = await fetchLayout();
