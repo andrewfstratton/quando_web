@@ -462,7 +462,6 @@ const GRID = (function () {
         el.className = isLabel ? "btn grid-label" : "btn";
         if (isLabel && editMode) el.setAttribute("aria-label", `Edit label ${btn.label || "(empty)"}`);
         if (isLabel && !editMode && !btn.label) el.setAttribute("aria-hidden", "true");
-        el.textContent = btn.label;
         el.style.backgroundColor = btn.color || (isLabel ? "transparent" : "#3498db");
         el.dataset.actionType = (btn.action || {}).type || "";
         el.dataset.config = JSON.stringify(btn.action || {});
@@ -472,24 +471,43 @@ const GRID = (function () {
         el.dataset.button = buttonIndex;
         // Initialize toggle state (default: off)
         toggleStates.set(el, false);
+
+        el.textContent = btn.label;
         rowElement.appendChild(el);
 
         if (editMode) {
+          const edit = document.createElement("button");
+          edit.type = "button";
+          edit.className = "button-edit";
+          edit.dataset.button = buttonIndex;
+          const editIcon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+          editIcon.setAttribute("viewBox", "0 0 24 24");
+          editIcon.setAttribute("aria-hidden", "true");
+          const editPath = document.createElementNS("http://www.w3.org/2000/svg", "path");
+          editPath.setAttribute("d", "M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z");
+          editIcon.appendChild(editPath);
+          edit.appendChild(editIcon);
+          const editItem = isLabel ? "label" : "button";
+          edit.title = `Edit ${editItem}`;
+          edit.setAttribute("aria-label", `Edit ${editItem} ${btn.label || "(empty)"}`);
+          const fraction = (buttonIndex + 0.5) / row.buttons.length;
+          edit.style.left = `calc(${100 * fraction}% + var(--column-gap) * ${fraction - 0.5})`;
+          rowElement.appendChild(edit);
+
           const remove = document.createElement("button");
           remove.type = "button";
           remove.className = "button-delete";
           remove.dataset.button = buttonIndex;
-          const icon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-          icon.setAttribute("viewBox", "0 0 24 24");
-          icon.setAttribute("aria-hidden", "true");
-          const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
-          path.setAttribute("d", "M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 10v7M14 10v7");
-          icon.appendChild(path);
-          remove.appendChild(icon);
-          const item = isLabel ? "label" : "button";
-          remove.title = `Delete ${item}`;
-          remove.setAttribute("aria-label", `Delete ${item} ${btn.label || "(empty)"}`);
-          const fraction = (buttonIndex + 0.5) / row.buttons.length;
+          const removeIcon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+          removeIcon.setAttribute("viewBox", "0 0 24 24");
+          removeIcon.setAttribute("aria-hidden", "true");
+          const removePath = document.createElementNS("http://www.w3.org/2000/svg", "path");
+          removePath.setAttribute("d", "M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 10v7M14 10v7");
+          removeIcon.appendChild(removePath);
+          remove.appendChild(removeIcon);
+          const removeItem = isLabel ? "label" : "button";
+          remove.title = `Delete ${removeItem}`;
+          remove.setAttribute("aria-label", `Delete ${removeItem} ${btn.label || "(empty)"}`);
           remove.style.left = `calc(${100 * fraction}% + var(--column-gap) * ${fraction - 0.5})`;
           rowElement.appendChild(remove);
         }
@@ -867,6 +885,12 @@ const GRID = (function () {
         void deleteButton(el);
         return;
       }
+      const editControl = e.target.closest(".button-edit");
+      if (editControl && editMode) {
+        const el = editControl.parentElement.querySelector(`.btn[data-button="${editControl.dataset.button}"]`);
+        void openButtonEditor(el);
+        return;
+      }
       const buttonControl = e.target.closest(".button-add");
       if (buttonControl && editMode) {
         const el = buttonControl.parentElement.querySelector(`.btn[data-button="${buttonControl.dataset.button}"]`);
@@ -879,8 +903,6 @@ const GRID = (function () {
         void insertButton({ el, layout: rowControl.parentElement.dataset.layout, side: rowControl.dataset.side, kind: "row" });
         return;
       }
-      const el = e.target.closest(".btn");
-      if (editMode && el && !addingButton) void openButtonEditor(el);
     });
 
     gridContainer.addEventListener("pointermove", (e) => {
@@ -1099,6 +1121,7 @@ const GRID = (function () {
     updateSaveButton();
     showDialog(document.getElementById("button-dialog"));
     positionButtonEditor();
+    fields.label.focus();
   }
 
   function buttonChanges() {

@@ -592,6 +592,34 @@ body {
   overflow: hidden;
 }
 
+.button-edit {
+  position: absolute;
+  z-index: 3;
+  top: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--delete-size);
+  height: var(--delete-size);
+  padding: 0;
+  transform: translate(-50%, -50%);
+  border: 1px solid #fff;
+  border-radius: 50%;
+  background: #25375c;
+  color: #fff;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.button-edit svg {
+  width: 70%;
+  height: 70%;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
 .grid-label {
   border-radius: 0;
   box-shadow: none;
