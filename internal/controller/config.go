@@ -200,6 +200,9 @@ func (c *Config) Validate() error {
 				return fmt.Errorf("%s button %d (%q): toggle buttons must specify an action type", context, i+1, b.Label)
 			}
 			if b.Action.Type == "key" {
+				if len(b.Action.Keys) == 0 {
+					return fmt.Errorf("key action must specify keys")
+				}
 				if err := validateKeys(b.Action.Keys); err != nil {
 					return fmt.Errorf("%s button %d (%q): %w", context, i+1, b.Label, err)
 				}

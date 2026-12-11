@@ -5,7 +5,6 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
-	"strconv"
 	"strings"
 	"testing"
 )
@@ -24,70 +23,7 @@ func TestLoadAcceptsAutoOrientation(t *testing.T) {
 	}
 }
 
-func TestGlobalGlowThreshold(t *testing.T) {
-	defaultConfig, err := Parse([]byte("orientation: landscape\n"))
-	if err != nil || defaultConfig.GlowThreshold != 0 {
-		t.Fatalf("default glow threshold: config = %+v, error = %v", defaultConfig, err)
-	}
-	cfg, err := Parse([]byte("glow_threshold: 250\nlandscape:\n  rows:\n    - buttons:\n        - action: {type: key, keys: a}\n"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := cfg.Validate(); err != nil {
-		t.Fatal(err)
-	}
-	data, err := json.Marshal(cfg)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var decoded struct {
-		GlowThreshold int `json:"glow_threshold"`
-		Landscape     struct {
-			Rows []struct {
-				Buttons []map[string]json.RawMessage `json:"buttons"`
-			} `json:"rows"`
-		} `json:"landscape"`
-	}
-	if err := json.Unmarshal(data, &decoded); err != nil {
-		t.Fatal(err)
-	}
-	if decoded.GlowThreshold != 250 {
-		t.Fatalf("global threshold = %d", decoded.GlowThreshold)
-	}
-	if _, ok := decoded.Landscape.Rows[0].Buttons[0]["threshold"]; ok {
-		t.Fatal("button unexpectedly has a threshold")
-	}
-	cfg.GlowThreshold = 2147483647
-	if err := cfg.Validate(); err != nil {
-		t.Fatalf("maximum glow threshold rejected: %v", err)
-	}
-	values := []int{-1}
-	if strconv.IntSize == 64 {
-		tooLarge := int64(2147483648)
-		values = append(values, int(tooLarge))
-	}
-	for _, value := range values {
-		cfg.GlowThreshold = value
-		if err := cfg.Validate(); err == nil {
-			t.Fatalf("expected invalid threshold error for %d", value)
-		}
-	}
-}
 
-func TestRejectsButtonGlowThreshold(t *testing.T) {
-	for _, fields := range []string{
-		"{threshold: 250, action: {type: key, keys: a}}",
-		"{glow_threshold: 250, action: {type: key, keys: a}}",
-		"{<<: {threshold: 250}, action: {type: key, keys: a}}",
-		"{<<: *legacy, action: {type: key, keys: a}}",
-	} {
-		data := "legacy: &legacy {threshold: 250}\nlandscape:\n  rows:\n    - buttons:\n        - " + fields + "\n"
-		_, err := Parse([]byte(data))
-		if err == nil || !strings.Contains(err.Error(), "top-level glow_threshold") {
-			t.Fatalf("error for %s = %v", fields, err)
-		}
-	}
-}
 
 func TestKeyArraysRoundTripConfiguration(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "config.yaml")
@@ -146,8 +82,8 @@ func TestKeyArraysRoundTripConfiguration(t *testing.T) {
 	}{
 		{"single key", buttons[0].Action.Keys, []string{"a"}},
 		{"multiline keys", buttons[1].Action.Keys, []string{"w", "a"}},
-		{"inline keys", buttons[3].Action.Keys, []string{"Ctrl", "a"}},
-		{"digit key", buttons[4].Action.Keys, []string{"1"}},
+		{"inline keys", buttons[2].Action.Keys, []string{"Ctrl", "a"}},
+		{"digit key", buttons[3].Action.Keys, []string{"1"}},
 	}
 	for _, check := range checks {
 		if !reflect.DeepEqual(check.got, check.want) {

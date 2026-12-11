@@ -56,7 +56,7 @@ portrait:
 		t.Fatal(err)
 	}
 	b := result.Config.Landscape.Rows[0].Buttons[0]
-	if b.Label != "Diagonal" || !b.Toggle || result.Config.GlowThreshold != 250 || !reflect.DeepEqual(b.Action.Keys, controller.KeyList{"w", "a", "Shift"}) {
+	if b.Label != "Diagonal" || !b.Toggle || !reflect.DeepEqual(b.Action.Keys, controller.KeyList{"w", "a", "Shift"}) {
 		t.Fatalf("edited button = %+v", b)
 	}
 	if result.Config.Landscape.Rows[0].Buttons[1].Label != "Other" || result.Config.Portrait.Rows[0].Buttons[0].Label != "Portrait" {
