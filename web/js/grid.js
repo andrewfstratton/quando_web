@@ -253,14 +253,10 @@ const GRID = (function () {
     if (redoButton) {
       redoButton.addEventListener("click", () => void redoButtonEdit());
     }
-    if (controlBtn) {
-      controlBtn.addEventListener("click", () => {
-        if (editMode) void switchMode();
-      });
-    }
-    if (editBtn) {
-      editBtn.addEventListener("click", () => {
-        if (!editMode) void switchMode();
+    const modeToggle = document.getElementById("mode-toggle");
+    if (modeToggle) {
+      modeToggle.addEventListener("click", () => {
+        void switchMode();
       });
     }
 
