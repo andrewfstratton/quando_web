@@ -547,55 +547,55 @@ const GRID = (function () {
           removeIcon.appendChild(removePath);
           remove.appendChild(removeIcon);
           const removeItem = isLabel ? "label" : "button";
-          remove.title = `Delete ${removeItem}`;
+          remove.title = "Delete Button";
           remove.setAttribute("aria-label", `Delete ${removeItem} ${btn.label || "(empty)"}`);
-          remove.style.left = `calc(${100 * fraction}% + var(--column-gap) * ${fraction - 0.5})`;
+          const rightFraction = (buttonIndex + 1) / row.buttons.length;
+          remove.style.left = `calc(${100 * rightFraction}% + var(--column-gap) * ${rightFraction - 1} - 2px)`;
           rowElement.appendChild(remove);
         }
       });
 
       if (editMode && orientation === selectedLayout && rowIndex === selectedRow) {
-        const addButton = (index, side) => {
+        const leftFraction = selectedButtonIndex / row.buttons.length;
+        const rightFraction = (selectedButtonIndex + 1) / row.buttons.length;
+        const centerFraction = (selectedButtonIndex + 0.5) / row.buttons.length;
+        const leftEdge = `calc(${100 * leftFraction}% + var(--column-gap) * ${leftFraction} + 2px)`;
+        const rightEdge = `calc(${100 * rightFraction}% + var(--column-gap) * ${rightFraction - 1} - 2px)`;
+        const center = `calc(${100 * centerFraction}% + var(--column-gap) * ${centerFraction - 0.5})`;
+        const addButton = (index, side, position) => {
           const button = document.createElement("button");
           button.type = "button";
-          button.className = "button-add";
-          if (side === "before") button.classList.add("button-add-first");
-          else if (index === row.buttons.length - 1) button.classList.add("button-add-last");
+          button.className = "button-add button-add-" + position;
           button.dataset.button = index;
           button.dataset.side = side;
           button.textContent = "+";
           const between = side === "after" && index < row.buttons.length - 1;
-          button.title = between ? "Insert between" : side === "before" ? "Add button to the left" : "Add button to the right";
+          button.title = "Insert Button";
           const itemName = (item) => item.label || (item.kind === "label" ? "(empty label)" : "(unnamed button)");
           button.setAttribute("aria-label", between
             ? `Insert button between ${itemName(row.buttons[index])} and ${itemName(row.buttons[index + 1])}`
-            : `${button.title} of ${itemName(row.buttons[index])}`);
-          const fraction = (index + 1) / row.buttons.length;
-          button.style.left = side === "before" ? "0" : between
-            ? `calc(${100 * fraction}% + var(--column-gap) * ${fraction - 0.5})` : "100%";
+            : `Add button to the ${side === "before" ? "left" : "right"} of ${itemName(row.buttons[index])}`);
+          button.style.left = position === "left" ? leftEdge : rightEdge;
           rowElement.appendChild(button);
         };
         if (selectedButtonIndex === 0) {
-          addButton(0, "before");
+          addButton(0, "before", "left");
         } else {
-          addButton(selectedButtonIndex - 1, "after");
+          addButton(selectedButtonIndex - 1, "after", "left");
         }
-        addButton(selectedButtonIndex, "after");
+        addButton(selectedButtonIndex, "after", "right");
 
         const addRowButton = (side, position) => {
           const button = document.createElement("button");
           button.type = "button";
           button.className = "row-add row-add-" + position;
           button.dataset.side = side;
-          button.textContent = "+ row";
+          button.textContent = "+";
           const direction = side === "before" ? "above" : "below";
           button.setAttribute("aria-label", "Add row " + direction + " row " + (rowIndex + 1));
-          button.title = "Add row " + direction;
+          button.title = "Insert Row";
 
-          const n = row.buttons.length;
-          const i = Math.min(selectedButtonIndex, n - 1);
-          const leftCalc = i === 0 ? "0" : `calc(${100 * (i / n)}% + var(--column-gap) * ${i})`;
-          button.style.left = leftCalc;
+          button.style.left = center;
 
           rowElement.appendChild(button);
         };
@@ -613,8 +613,8 @@ const GRID = (function () {
         button.type = "button";
         button.className = "row-add empty-row-add";
         button.dataset.side = "before";
-        button.textContent = "+ row";
-        button.title = "Add first row";
+        button.textContent = "+";
+        button.title = "Insert Row";
         button.setAttribute("aria-label", "Add first row");
         grid.appendChild(button);
       }

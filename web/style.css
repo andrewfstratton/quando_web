@@ -244,7 +244,8 @@ body {
 
 #controller.editing .btn.selected { outline: 2px dashed #fff; outline-offset: -4px; }
 
-.button-add {
+.button-add,
+.row-add {
   position: absolute;
   z-index: 2;
   top: 50%;
@@ -261,8 +262,8 @@ body {
   cursor: pointer;
   touch-action: manipulation;
 }
-.button-add-first { transform: translate(0, -50%); }
-.button-add-last { transform: translate(-100%, -50%); }
+.button-add-left { transform: translate(0, -50%); }
+.button-add-right { transform: translate(-100%, -50%); }
 
 .button-delete {
   position: absolute;
@@ -274,7 +275,7 @@ body {
   width: var(--delete-size);
   height: var(--delete-size);
   padding: 0;
-  transform: translateX(-50%);
+  transform: translateX(-100%);
   border: 1px solid #fff;
   border-radius: 50%;
   background: #792d38;
@@ -291,27 +292,12 @@ body {
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-.row-add {
-  position: absolute;
-  z-index: 2;
-  width: 50px;
-  height: 24px;
-  padding: 0;
-  border: 1px solid #fff;
-  border-radius: 12px;
-  background: #25375c;
-  color: #fff;
-  font-size: 11px;
-  font-weight: 600;
-  line-height: 1;
-  white-space: nowrap;
-  overflow: hidden;
-  cursor: pointer;
-  touch-action: manipulation;
+.grid-row .row-add {
+  transform: translateX(-50%);
 }
-.row-add-top { top: -12px; }
-.row-add-bottom { top: auto; bottom: -12px; }
-.empty-row-add { top: 50%; left: 6px; width: 60px; height: 26px; font-size: 12px; transform: translateY(-50%); }
+.row-add-top { top: 2px; }
+.row-add-bottom { top: auto; bottom: 2px; }
+.empty-row-add { top: 50%; left: 6px; width: 28px; height: 28px; font-size: 22px; transform: translateY(-50%); }
 
 #button-dialog {
   position: fixed;
@@ -557,9 +543,8 @@ body {
   min-width: 0;
   min-height: 0;
   --button-width: max(0px, calc((100cqw - var(--column-gap) * (var(--column-count) - 1)) / var(--column-count)));
-  --insert-size: min(28px, calc(var(--button-width) * 0.5), 40cqh);
-  --delete-size: min(24px, calc(var(--button-width) * 0.4), 28cqh);
-  --row-add-width: min(60px, 25cqw, calc((var(--button-width) - var(--delete-size)) / 2));
+  --delete-size: min(24px, max(0px, calc((var(--button-width) - 4px) / 3)), 28cqh);
+  --insert-size: min(28px, max(0px, calc((var(--button-width) - var(--delete-size)) / 2 - 2px)), max(0px, calc(var(--button-width) - 2 * var(--delete-size) - 4px)), max(0px, calc((100cqh - 4px) / 3)));
 }
 
 /* Buttons must allow shrinking */
