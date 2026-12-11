@@ -14,6 +14,21 @@ const GRID = (function () {
   let savingButton = false;
   let addingButton = false;
   let activeFileName = "config.yaml";
+  let selectedLayout = null;
+  let selectedRow = 0;
+  let selectedButtonIndex = 0;
+
+  function getCurrentLayoutName(config) {
+    const layoutContainer = document.getElementById("layout-container");
+    const currentOrientation = layoutContainer ? layoutContainer.querySelector(".grid")?.dataset.layout : null;
+    if (currentOrientation) return currentOrientation;
+    if (config.orientation === "auto") {
+      return autoOrientation(config);
+    }
+    const usePortrait = config.orientation === "portrait" &&
+      config.portrait && config.portrait.rows && config.portrait.rows.length > 0;
+    return usePortrait ? "portrait" : (config.landscape ? "landscape" : "portrait");
+  }
 
   const standardKeys = [
     "Shift", "Ctrl", "Control", "Alt", "Win", "Meta", "Cmd",
@@ -96,6 +111,9 @@ const GRID = (function () {
       yaml: (await editorSnapshot()).yaml,
       config: JSON.parse(JSON.stringify(activeConfig)),
       revision: editorRevision,
+      selectedRow: selectedRow,
+      selectedButton: selectedButtonIndex,
+      layout: selectedLayout,
     };
     const prevState = undoStack.pop();
     redoStack.push(currentSnapshot);
@@ -109,8 +127,17 @@ const GRID = (function () {
       });
       activeConfig = prevState.config;
       editorRevision = result.revision;
-      renderLayouts(activeConfig);
+      if (prevState.selectedRow !== undefined && prevState.selectedButton !== undefined) {
+        selectedRow = prevState.selectedRow;
+        selectedButtonIndex = prevState.selectedButton;
+        if (prevState.layout) selectedLayout = prevState.layout;
+      }
+      renderLayouts(activeConfig, selectedLayout);
       updateUndoRedoButtons();
+      const restoredButton = document.querySelector(`.btn[data-layout="${selectedLayout}"][data-row="${selectedRow}"][data-button="${selectedButtonIndex}"]`);
+      if (restoredButton) {
+        restoredButton.click();
+      }
       showError("Undo applied.");
     } catch (error) {
       redoStack.pop();
@@ -128,6 +155,9 @@ const GRID = (function () {
       yaml: (await editorSnapshot()).yaml,
       config: JSON.parse(JSON.stringify(activeConfig)),
       revision: editorRevision,
+      selectedRow: selectedRow,
+      selectedButton: selectedButtonIndex,
+      layout: selectedLayout,
     };
     const nextState = redoStack.pop();
     undoStack.push(currentSnapshot);
@@ -141,8 +171,17 @@ const GRID = (function () {
       });
       activeConfig = nextState.config;
       editorRevision = result.revision;
-      renderLayouts(activeConfig);
+      if (nextState.selectedRow !== undefined && nextState.selectedButton !== undefined) {
+        selectedRow = nextState.selectedRow;
+        selectedButtonIndex = nextState.selectedButton;
+        if (nextState.layout) selectedLayout = nextState.layout;
+      }
+      renderLayouts(activeConfig, selectedLayout);
       updateUndoRedoButtons();
+      const restoredButton = document.querySelector(`.btn[data-layout="${selectedLayout}"][data-row="${selectedRow}"][data-button="${selectedButtonIndex}"]`);
+      if (restoredButton) {
+        restoredButton.click();
+      }
       showError("Redo applied.");
     } catch (error) {
       undoStack.pop();
@@ -458,8 +497,10 @@ const GRID = (function () {
 
       row.buttons.forEach((btn, buttonIndex) => {
         const isLabel = btn.kind === "label";
+        const isSelected = editMode && orientation === selectedLayout && rowIndex === selectedRow && buttonIndex === selectedButtonIndex;
         const el = document.createElement(isLabel && !editMode ? "div" : "button");
         el.className = isLabel ? "btn grid-label" : "btn";
+        if (isSelected) el.classList.add("selected");
         if (isLabel && editMode) el.setAttribute("aria-label", `Edit label ${btn.label || "(empty)"}`);
         if (isLabel && !editMode && !btn.label) el.setAttribute("aria-hidden", "true");
         el.style.backgroundColor = btn.color || (isLabel ? "transparent" : "#3498db");
@@ -475,7 +516,7 @@ const GRID = (function () {
         el.textContent = btn.label;
         rowElement.appendChild(el);
 
-        if (editMode) {
+        if (editMode && isSelected) {
           const edit = document.createElement("button");
           edit.type = "button";
           edit.className = "button-edit";
@@ -513,7 +554,7 @@ const GRID = (function () {
         }
       });
 
-      if (editMode) {
+      if (editMode && orientation === selectedLayout && rowIndex === selectedRow) {
         const addButton = (index, side) => {
           const button = document.createElement("button");
           button.type = "button";
@@ -534,8 +575,32 @@ const GRID = (function () {
             ? `calc(${100 * fraction}% + var(--column-gap) * ${fraction - 0.5})` : "100%";
           rowElement.appendChild(button);
         };
-        addButton(0, "before");
-        row.buttons.forEach((_, index) => addButton(index, "after"));
+        if (selectedButtonIndex === 0) {
+          addButton(0, "before");
+        } else {
+          addButton(selectedButtonIndex - 1, "after");
+        }
+        addButton(selectedButtonIndex, "after");
+
+        const addRowButton = (side, position) => {
+          const button = document.createElement("button");
+          button.type = "button";
+          button.className = "row-add row-add-" + position;
+          button.dataset.side = side;
+          button.textContent = "+ row";
+          const direction = side === "before" ? "above" : "below";
+          button.setAttribute("aria-label", "Add row " + direction + " row " + (rowIndex + 1));
+          button.title = "Add row " + direction;
+
+          const n = row.buttons.length;
+          const i = Math.min(selectedButtonIndex, n - 1);
+          const leftCalc = i === 0 ? "0" : `calc(${100 * (i / n)}% + var(--column-gap) * ${i})`;
+          button.style.left = leftCalc;
+
+          rowElement.appendChild(button);
+        };
+        addRowButton("before", "top");
+        addRowButton("after", "bottom");
       }
 
       grid.appendChild(rowElement);
@@ -553,22 +618,6 @@ const GRID = (function () {
         button.setAttribute("aria-label", "Add first row");
         grid.appendChild(button);
       }
-      visibleRows.forEach((row, index) => {
-        const rowNumber = Number(row.querySelector(".btn").dataset.row) + 1;
-        const addRow = (side, position) => {
-          const button = document.createElement("button");
-          button.type = "button";
-          button.className = "row-add row-add-" + position;
-          button.dataset.side = side;
-          button.textContent = "+ row";
-          const direction = side === "before" ? "above" : "below";
-          button.setAttribute("aria-label", "Add row " + direction + " row " + rowNumber);
-          button.title = "Add row " + direction;
-          row.appendChild(button);
-        };
-        if (index === 0) addRow("before", "top");
-        addRow("after", index === visibleRows.length - 1 ? "bottom" : "between");
-      });
     }
 
     container.appendChild(grid);
@@ -772,13 +821,13 @@ const GRID = (function () {
 
   async function insertButton(selection) {
     if (!selection || addingButton || openingEditor || !editMode ||
-        document.getElementById("button-dialog").open || document.getElementById("menu-mode").disabled) return;
+        document.getElementById("button-dialog").open || document.getElementById("mode-edit-btn").disabled) return;
     const { el, side, kind } = selection;
     const layout = el ? el.dataset.layout : selection.layout;
     const row = el ? Number(el.dataset.row) : 0;
     const index = el ? Number(el.dataset.button) : 0;
     addingButton = true;
-    const modeButton = document.getElementById("menu-mode");
+    const modeButton = document.getElementById("mode-edit-btn");
     modeButton.disabled = true;
     let originalConfig = null;
     try {
@@ -799,6 +848,9 @@ const GRID = (function () {
         rows[row] = { ...rows[row], buttons };
       }
       activeConfig = { ...activeConfig, [layout]: { ...activeConfig[layout], rows } };
+      selectedRow = newRow;
+      selectedButtonIndex = newIndex;
+      selectedLayout = layout;
       renderLayouts(activeConfig, layout);
       const added = document.querySelector(`.btn[data-layout="${layout}"][data-row="${newRow}"][data-button="${newIndex}"]`);
       if (!added) throw new Error("Could not find the new component in the layout");
@@ -819,7 +871,7 @@ const GRID = (function () {
 
   async function deleteButton(el) {
     if (addingButton || openingEditor || !editMode ||
-        document.getElementById("button-dialog").open || document.getElementById("menu-mode").disabled) return;
+        document.getElementById("button-dialog").open || document.getElementById("mode-edit-btn").disabled) return;
     const layout = el.dataset.layout;
     const row = Number(el.dataset.row);
     const button = Number(el.dataset.button);
@@ -830,7 +882,7 @@ const GRID = (function () {
       (last ? " This will also delete its row." : "");
     if (!window.confirm(message)) return;
     addingButton = true;
-    const modeButton = document.getElementById("menu-mode");
+    const modeButton = document.getElementById("mode-edit-btn");
     modeButton.disabled = true;
     let conflict = false;
     try {
@@ -839,6 +891,9 @@ const GRID = (function () {
         yaml: snapshot.yaml,
         config: snapshot.config,
         revision: snapshot.revision,
+        selectedRow: row,
+        selectedButton: button,
+        layout: layout,
       });
       redoStack.length = 0;
       updateUndoRedoButtons();
@@ -853,6 +908,14 @@ const GRID = (function () {
       const result = await response.json();
       activeConfig = result.config;
       editorRevision = result.revision;
+      const rows = activeConfig[layout].rows || [];
+      if (selectedRow >= rows.length) {
+        selectedRow = Math.max(0, rows.length - 1);
+      }
+      if (rows[selectedRow] && selectedButtonIndex >= rows[selectedRow].buttons.length) {
+        selectedButtonIndex = Math.max(0, rows[selectedRow].buttons.length - 1);
+      }
+      selectedLayout = layout;
       renderLayouts(activeConfig, layout);
     } catch (error) {
       showError("Could not delete button: " + error.message);
@@ -902,6 +965,13 @@ const GRID = (function () {
         const el = rowControl.parentElement.querySelector(".btn");
         void insertButton({ el, layout: rowControl.parentElement.dataset.layout, side: rowControl.dataset.side, kind: "row" });
         return;
+      }
+      const el = e.target.closest(".btn");
+      if (editMode && el && !addingButton) {
+        selectedLayout = el.dataset.layout;
+        selectedRow = Number(el.dataset.row);
+        selectedButtonIndex = Number(el.dataset.button);
+        renderLayouts(activeConfig, selectedLayout);
       }
     });
 
@@ -961,6 +1031,11 @@ const GRID = (function () {
       activeConfig = snapshot.config;
       editorRevision = snapshot.revision;
       editMode = !editMode;
+      if (editMode) {
+        selectedLayout = getCurrentLayoutName(snapshot.config);
+        selectedRow = 0;
+        selectedButtonIndex = 0;
+      }
       renderLayouts(activeConfig);
       document.getElementById("controller").classList.toggle("editing", editMode);
       updateUndoRedoButtons();
@@ -1120,6 +1195,7 @@ const GRID = (function () {
     updateActionFields();
     updateSaveButton();
     showDialog(document.getElementById("button-dialog"));
+    document.getElementById("controller").classList.add("button-dialog-open");
     positionButtonEditor();
     fields.label.focus();
   }
@@ -1181,7 +1257,7 @@ const GRID = (function () {
     const kind = fields.kind?.value;
     const type = kind === "toggle" ? "key" : fields.type?.value;
     const isKeyWithoutKeys = kind !== "label" && type === "key" &&
-      (!changes.action || !changes.action.keys || changes.action.keys.length === 0);
+      (changes.action?.keys ?? selectedButton.button.action?.keys ?? []).length === 0;
 
     if (!selectedButton.newRow && !Object.keys(changes).length) {
       return;
@@ -1195,6 +1271,9 @@ const GRID = (function () {
         yaml: snapshot.yaml,
         config: snapshot.config,
         revision: snapshot.revision,
+        selectedRow: selectedButton.row,
+        selectedButton: selectedButton.index,
+        layout: selectedButton.layout,
       });
       redoStack.length = 0;
       updateUndoRedoButtons();
@@ -1455,6 +1534,7 @@ const GRID = (function () {
       backdropPressed = false;
     });
     dialog.addEventListener("close", () => {
+      document.getElementById("controller").classList.remove("button-dialog-open");
       if (selectedButton && selectedButton.newRow) {
         activeConfig = selectedButton.newRow.originalConfig;
         renderLayouts(activeConfig, selectedButton.layout);

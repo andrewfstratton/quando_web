@@ -242,7 +242,7 @@ body {
   background: #3c1f23;
 }
 
-#controller.editing .btn { outline: 2px dashed #fff; outline-offset: -4px; }
+#controller.editing .btn.selected { outline: 2px dashed #fff; outline-offset: -4px; }
 
 .button-add {
   position: absolute;
@@ -294,16 +294,14 @@ body {
 .row-add {
   position: absolute;
   z-index: 2;
-  left: 0;
-  width: var(--row-add-width);
-  height: min(26px, 40cqh);
+  width: 50px;
+  height: 24px;
   padding: 0;
-  transform: translateY(-50%);
   border: 1px solid #fff;
-  border-radius: 13px;
+  border-radius: 12px;
   background: #25375c;
   color: #fff;
-  font-size: min(12px, 14cqh, calc(var(--row-add-width) * 0.2));
+  font-size: 11px;
   font-weight: 600;
   line-height: 1;
   white-space: nowrap;
@@ -311,10 +309,9 @@ body {
   cursor: pointer;
   touch-action: manipulation;
 }
-.row-add-top { top: 0; }
-.row-add-between { top: calc(100% + var(--row-gap) / 2); }
-.row-add-bottom { top: auto; bottom: -6px; transform: none; }
-.empty-row-add { top: 50%; left: 6px; width: 60px; height: 26px; font-size: 12px; }
+.row-add-top { top: -12px; }
+.row-add-bottom { top: auto; bottom: -12px; }
+.empty-row-add { top: 50%; left: 6px; width: 60px; height: 26px; font-size: 12px; transform: translateY(-50%); }
 
 #button-dialog {
   position: fixed;
@@ -610,6 +607,7 @@ body {
   cursor: pointer;
   touch-action: manipulation;
 }
+#controller.button-dialog-open .button-edit { display: none; }
 .button-edit svg {
   width: 70%;
   height: 70%;
