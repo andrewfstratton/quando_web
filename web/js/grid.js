@@ -1422,45 +1422,9 @@ const GRID = (function () {
     const form = document.getElementById("button-form");
     if (!form) return;
     const textarea = form.elements.keys;
-    const dropdown = document.getElementById("key-autocomplete");
-    if (!textarea || !dropdown) return;
+    if (!textarea) return;
 
-    function hideDropdown() {
-      dropdown.hidden = true;
-      dropdown.innerHTML = "";
-    }
-
-    function showDropdown(matches, queryStart, queryEnd) {
-      if (matches.length === 0) {
-        hideDropdown();
-        return;
-      }
-      dropdown.innerHTML = "";
-      matches.forEach((key, index) => {
-        const item = document.createElement("div");
-        item.className = "key-autocomplete-item" + (index === 0 ? " selected" : "");
-        item.textContent = key;
-        item.addEventListener("mousedown", (e) => {
-          e.preventDefault();
-          selectKey(key, queryStart, queryEnd);
-        });
-        dropdown.appendChild(item);
-      });
-      dropdown.hidden = false;
-    }
-
-    function selectKey(key, queryStart, queryEnd) {
-      const val = textarea.value;
-      const newVal = val.substring(0, queryStart) + key + val.substring(queryEnd);
-      textarea.value = newVal;
-      const newCursor = queryStart + key.length;
-      textarea.setSelectionRange(newCursor, newCursor);
-      textarea.focus();
-      hideDropdown();
-      textarea.dispatchEvent(new Event("input", { bubbles: true }));
-    }
-
-    function updateAutocomplete() {
+    function updateKeyChipsFilter() {
       const pos = textarea.selectionStart;
       const val = textarea.value;
       let start = pos;
@@ -1469,15 +1433,20 @@ const GRID = (function () {
       }
       const currentWord = val.substring(start, pos).trim();
 
-      if (currentWord.length === 0) {
-        hideDropdown();
-        return;
-      }
+      const chips = form.querySelectorAll(".key-chip");
+      chips.forEach((chip) => {
+        const keyName = chip.dataset.key;
+        if (!keyName) return;
+        const isPermanentlyUnsafe = chip.hasAttribute("title") && chip.getAttribute("title") === "Unsafe";
+        if (isPermanentlyUnsafe) return;
 
-      const matches = standardKeys.filter((k) =>
-        k.toLowerCase().startsWith(currentWord.toLowerCase()) && k.toLowerCase() !== currentWord.toLowerCase()
-      );
-      showDropdown(matches, start, pos);
+        if (currentWord.length === 0) {
+          chip.disabled = false;
+        } else {
+          const matches = keyName.toLowerCase().startsWith(currentWord.toLowerCase());
+          chip.disabled = !matches;
+        }
+      });
     }
 
     function updateKeyBackdrop() {
@@ -1500,72 +1469,56 @@ const GRID = (function () {
     }
 
     textarea.addEventListener("input", () => {
-      updateAutocomplete();
+      updateKeyChipsFilter();
       updateKeyBackdrop();
     });
     textarea.addEventListener("click", () => {
-      updateAutocomplete();
+      updateKeyChipsFilter();
       updateKeyBackdrop();
     });
-    textarea.addEventListener("keydown", (e) => {
-      if (e.key === "Enter") {
-        if (!dropdown.hidden) {
-          const selected = dropdown.querySelector(".key-autocomplete-item.selected");
-          if (selected) {
-            e.preventDefault();
-            selected.dispatchEvent(new MouseEvent("mousedown"));
-            return;
-          }
-        }
-        e.preventDefault();
-      }
-    });
-    textarea.addEventListener("keyup", (e) => {
-      if (["ArrowUp", "ArrowDown", "Enter", "Tab"].includes(e.key) && !dropdown.hidden) {
-        const items = dropdown.querySelectorAll(".key-autocomplete-item");
-        const selected = dropdown.querySelector(".key-autocomplete-item.selected");
-        let idx = Array.from(items).indexOf(selected);
-        if (e.key === "ArrowDown") {
-          e.preventDefault();
-          idx = (idx + 1) % items.length;
-          items.forEach((item, i) => item.classList.toggle("selected", i === idx));
-        } else if (e.key === "ArrowUp") {
-          e.preventDefault();
-          idx = (idx - 1 + items.length) % items.length;
-          items.forEach((item, i) => item.classList.toggle("selected", i === idx));
-        } else if ((e.key === "Enter" || e.key === "Tab") && selected) {
-          e.preventDefault();
-          selected.dispatchEvent(new MouseEvent("mousedown"));
-        }
-        return;
-      }
-      updateAutocomplete();
+    textarea.addEventListener("keyup", () => {
+      updateKeyChipsFilter();
       updateKeyBackdrop();
-    });
-
-    textarea.addEventListener("blur", () => {
-      setTimeout(hideDropdown, 200);
     });
 
     const chipsContainer = form.querySelector(".key-chips");
     if (chipsContainer) {
       chipsContainer.addEventListener("click", (e) => {
         const chip = e.target.closest(".key-chip");
-        if (!chip) return;
+        if (!chip || chip.disabled) return;
         const keyName = chip.dataset.key;
         if (!keyName) return;
         const val = textarea.value;
         const pos = textarea.selectionStart;
-        const before = val.substring(0, pos);
-        const after = val.substring(pos);
-        const separator = before.length > 0 && !/\s$/.test(before) ? " " : "";
-        const addition = separator + keyName + " ";
-        const newVal = before + addition + after;
+
+        let start = pos;
+        while (start > 0 && !/\s/.test(val[start - 1])) {
+          start--;
+        }
+        let end = pos;
+        while (end < val.length && !/\s/.test(val[end])) {
+          end++;
+        }
+        const currentWord = val.substring(start, end).trim();
+
+        let newVal, newPos;
+        if (currentWord.length > 0 && keyName.toLowerCase().startsWith(currentWord.toLowerCase())) {
+          newVal = val.substring(0, start) + keyName + " " + val.substring(end);
+          newPos = start + keyName.length + 1;
+        } else {
+          const before = val.substring(0, pos);
+          const after = val.substring(pos);
+          const separator = before.length > 0 && !/\s$/.test(before) ? " " : "";
+          const addition = separator + keyName + " ";
+          newVal = before + addition + after;
+          newPos = before.length + addition.length;
+        }
+
         textarea.value = newVal;
-        const newPos = before.length + addition.length;
         textarea.setSelectionRange(newPos, newPos);
         textarea.focus();
-        hideDropdown();
+        updateKeyChipsFilter();
+        updateKeyBackdrop();
         textarea.dispatchEvent(new Event("input", { bubbles: true }));
       });
     }
@@ -1573,17 +1526,17 @@ const GRID = (function () {
     document.addEventListener("pointerdown", (e) => {
       const textarea = form.elements.keys;
       const chips = form.querySelector(".key-chips");
-      const dropdown = document.getElementById("key-autocomplete");
       if (!textarea) return;
 
       if (document.activeElement === textarea) {
         const target = e.target;
-        if (!textarea.contains(target) && (!chips || !chips.contains(target)) && (!dropdown || !dropdown.contains(target))) {
+        if (!textarea.contains(target) && (!chips || !chips.contains(target))) {
           textarea.blur();
         }
       }
     });
 
+    updateKeyChipsFilter();
     updateKeyBackdrop();
   }
 
