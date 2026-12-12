@@ -56,9 +56,6 @@
       </div>
       <fieldset>
       <label><span>Label</span> <input name="label" type="text"></label>
-      <label><span>Fill Colour</span> <input name="color" type="color" value="#3498db"></label>
-      <label><span>Width Weight (%)</span> <input name="weight" type="number" min="1" step="any" placeholder="100"></label>
-      <label><span>Row Height Weight (%)</span> <input name="row_weight" type="number" min="1" step="any" placeholder="100"></label>
       <label data-button-only><span>Action</span>
         <select name="type">
           <option value="key">Key</option>
@@ -114,6 +111,9 @@
         <div id="key-autocomplete" class="key-autocomplete" hidden></div>
       </div>
       <div data-action="type"><label>Text <textarea name="text" rows="3"></textarea></label></div>
+      <label><span>Fill Colour</span> <input name="color" type="color" value="#3498db"></label>
+      <label><span>Width Weight (%)</span> <input name="weight" type="number" min="1" step="any" placeholder="100"></label>
+      <label><span>Row Height Weight (%)</span> <input name="row_weight" type="number" min="1" step="any" placeholder="100"></label>
 
       <p id="button-error" role="alert"></p>
       <div class="dialog-actions">

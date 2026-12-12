@@ -1570,6 +1570,20 @@ const GRID = (function () {
       });
     }
 
+    document.addEventListener("pointerdown", (e) => {
+      const textarea = form.elements.keys;
+      const chips = form.querySelector(".key-chips");
+      const dropdown = document.getElementById("key-autocomplete");
+      if (!textarea) return;
+
+      if (document.activeElement === textarea) {
+        const target = e.target;
+        if (!textarea.contains(target) && (!chips || !chips.contains(target)) && (!dropdown || !dropdown.contains(target))) {
+          textarea.blur();
+        }
+      }
+    });
+
     updateKeyBackdrop();
   }
 
