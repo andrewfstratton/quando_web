@@ -26,6 +26,7 @@ type buttonChanges struct {
 	Label  *string        `json:"label"`
 	Color  *string        `json:"color"`
 	Toggle *bool          `json:"toggle"`
+	Weight *float64       `json:"weight"`
 	Action *actionChanges `json:"action"`
 }
 
@@ -234,9 +235,12 @@ func editButtonYAML(data []byte, edit buttonEdit) ([]byte, error) {
 		return nil, fmt.Errorf("row and button are required")
 	}
 	changes := edit.Changes
-	hasChanges := !(changes.Kind == nil && changes.Label == nil && changes.Color == nil && changes.Toggle == nil &&
+	hasChanges := !(changes.Kind == nil && changes.Label == nil && changes.Color == nil && changes.Toggle == nil && changes.Weight == nil &&
 		(changes.Action == nil || (changes.Action.Type == nil && changes.Action.Keys == nil &&
 			changes.Action.Text == nil)))
+	if changes.Weight != nil && *changes.Weight <= 0 {
+		return nil, fmt.Errorf("weight must be positive")
+	}
 	if edit.Delete && (edit.Insert != "" || edit.InsertRow != "" || hasChanges) {
 		return nil, fmt.Errorf("delete cannot include insertion or button changes")
 	}
@@ -376,6 +380,7 @@ func editButtonYAML(data []byte, edit buttonEdit) ([]byte, error) {
 		{"label", edit.Changes.Label != nil, edit.Changes.Label},
 		{"color", edit.Changes.Color != nil, edit.Changes.Color},
 		{"toggle", edit.Changes.Toggle != nil, edit.Changes.Toggle},
+		{"weight", edit.Changes.Weight != nil, edit.Changes.Weight},
 	} {
 		if field.set {
 			if err := setYAMLValue(button, field.name, field.value); err != nil {

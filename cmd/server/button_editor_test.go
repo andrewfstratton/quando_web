@@ -711,3 +711,37 @@ func TestButtonEditorChangesDifferentActionSettings(t *testing.T) {
 		})
 	}
 }
+
+func TestButtonEditorEditsWeight(t *testing.T) {
+	initial := []byte("landscape:\n  rows:\n    - buttons:\n        - label: Test\n          action: {type: key, keys: a}\n")
+	path := filepath.Join(t.TempDir(), "config.yaml")
+	if err := os.WriteFile(path, initial, 0600); err != nil {
+		t.Fatal(err)
+	}
+	handler := newConfigEditorHandler(path)
+
+	// Valid weight edit (200)
+	response := editorRequest(t, handler, http.MethodPatch, map[string]any{
+		"revision": configRevision(initial), "layout": "landscape", "row": 0, "button": 0,
+		"changes": map[string]any{"weight": 200.0},
+	})
+	if response.Code != http.StatusOK {
+		t.Fatalf("save weight = %d %q", response.Code, response.Body.String())
+	}
+	var result editableConfig
+	if err := json.Unmarshal(response.Body.Bytes(), &result); err != nil {
+		t.Fatal(err)
+	}
+	if w := result.Config.Landscape.Rows[0].Buttons[0].Weight; w != 200 {
+		t.Fatalf("saved weight = %v, want 200", w)
+	}
+
+	// Invalid weight edit (-50)
+	response = editorRequest(t, handler, http.MethodPatch, map[string]any{
+		"revision": result.Revision, "layout": "landscape", "row": 0, "button": 0,
+		"changes": map[string]any{"weight": -50.0},
+	})
+	if response.Code != http.StatusBadRequest {
+		t.Fatalf("negative weight response = %d, want 400", response.Code)
+	}
+}

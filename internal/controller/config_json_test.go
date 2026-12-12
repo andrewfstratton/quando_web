@@ -318,3 +318,40 @@ func TestLabelConfiguration(t *testing.T) {
 		}
 	}
 }
+
+func TestWeightConfiguration(t *testing.T) {
+	cfg, err := Parse([]byte(`landscape:
+  rows:
+    - buttons:
+        - label: Double
+          weight: 200
+          action: {type: key, keys: a}
+        - label: Half
+          weight: 50
+          action: {type: key, keys: b}
+        - label: Default
+          action: {type: key, keys: c}
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := cfg.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	buttons := cfg.Landscape.Rows[0].Buttons
+	if buttons[0].Weight != 200 || buttons[1].Weight != 50 || buttons[2].Weight != 0 {
+		t.Fatalf("weights = %v, %v, %v", buttons[0].Weight, buttons[1].Weight, buttons[2].Weight)
+	}
+	data, err := json.Marshal(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(data), `"weight":200`) || !strings.Contains(string(data), `"weight":50`) {
+		t.Fatalf("marshaled JSON missing weight: %s", data)
+	}
+
+	cfg.Landscape.Rows[0].Buttons = []Button{{Label: "Bad", Weight: -10, Action: Action{Type: "key", Keys: KeyList{"a"}}}}
+	if err := cfg.Validate(); err == nil {
+		t.Fatal("expected validation error for negative weight")
+	}
+}

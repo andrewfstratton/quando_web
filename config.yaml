@@ -24,9 +24,7 @@ landscape: # Default layout for landscape mode
         - label: ""
           color: '#1a1a2e'
           kind: label
-        - label: ""
-          color: '#1a1a2e'
-          kind: label
+          weight: 200
         - label: "Alt Tab"
           color: "#3498db"
           action:
@@ -75,11 +73,13 @@ landscape: # Default layout for landscape mode
           action:
             type: key
             keys: VolumeMute
+          weight: 100
         - label: "Space"
           color: "#2aeac3"
           action:
             type: key
             keys: Space
+          weight: 400
 portrait: # Used by auto orientation
   rows:
     - buttons:

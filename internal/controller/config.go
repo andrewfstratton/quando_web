@@ -32,11 +32,12 @@ type Row struct {
 
 // Button describes a controller button or a non-interactive label.
 type Button struct {
-	Kind   string `yaml:"kind,omitempty" json:"kind,omitempty"` // empty or button; label for spacers
-	Label  string `yaml:"label" json:"label"`
-	Color  string `yaml:"color" json:"color"`
-	Action Action `yaml:"action" json:"action"`
-	Toggle bool   `yaml:"toggle" json:"toggle"` // toggle button: alternates between on/off on each press
+	Kind   string  `yaml:"kind,omitempty" json:"kind,omitempty"` // empty or button; label for spacers
+	Label  string  `yaml:"label" json:"label"`
+	Color  string  `yaml:"color" json:"color"`
+	Action Action  `yaml:"action" json:"action"`
+	Toggle bool    `yaml:"toggle" json:"toggle"` // toggle button: alternates between on/off on each press
+	Weight float64 `yaml:"weight,omitempty" json:"weight,omitempty"`
 }
 
 func (b *Button) UnmarshalYAML(node *yaml.Node) error {
@@ -187,6 +188,9 @@ func (c *Config) Validate() error {
 		for i, b := range btns {
 			if b.Kind != "" && b.Kind != "button" && b.Kind != "label" {
 				return fmt.Errorf("%s item %d: unknown kind %q", context, i+1, b.Kind)
+			}
+			if b.Weight < 0 {
+				return fmt.Errorf("%s item %d (%q): weight must be positive", context, i+1, b.Label)
 			}
 			if b.Kind == "label" {
 				if b.Toggle || b.Action.Type != "" || len(b.Action.Keys) != 0 ||

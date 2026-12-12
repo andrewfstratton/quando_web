@@ -603,6 +603,69 @@ body {
   stroke-linejoin: round;
 }
 
+.button-weight-edit {
+  position: absolute;
+  z-index: 3;
+  top: 2px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--delete-size);
+  height: var(--delete-size);
+  padding: 0;
+  transform: translateX(-100%);
+  border: 1px solid #fff;
+  border-radius: 50%;
+  background: #25375c;
+  color: #fff;
+  font-size: min(14px, calc(var(--delete-size) * 0.65));
+  font-weight: bold;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.button-weight-edit:hover {
+  background: #324773;
+}
+#controller.button-dialog-open .button-weight-edit,
+#controller.weight-dialog-open .button-weight-edit,
+#controller.weight-dialog-open .button-edit,
+#controller.weight-dialog-open .button-delete { display: none; }
+
+#weight-dialog {
+  position: fixed;
+  inset: auto;
+  margin: auto;
+  width: min(90vw, 300px);
+  padding: 16px;
+  border: 1px solid #53688f;
+  border-radius: 8px;
+  background: #16213e;
+  color: #e0e0e0;
+  overflow: auto;
+  touch-action: auto;
+}
+#weight-dialog::backdrop { background: rgba(0, 0, 0, 0.5); }
+#weight-dialog h2 { margin: 0 0 12px; font-size: 1.1rem; }
+#weight-dialog fieldset { margin: 0; padding: 0; border: 0; }
+#weight-dialog label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+#weight-dialog label > span { font-weight: 600; font-size: 0.9rem; }
+#weight-dialog input[type="number"] {
+  width: 100px;
+  padding: 6px 8px;
+  border: 1px solid #53688f;
+  border-radius: 4px;
+  background: #0d172b;
+  color: #fff;
+  font: inherit;
+}
+#weight-error { color: #ff7b72; margin: 8px 0 0; font-size: 0.85rem; }
+
 .grid-label {
   border-radius: 0;
   box-shadow: none;
