@@ -58,6 +58,7 @@
       <label><span>Label</span> <input name="label" type="text"></label>
       <label><span>Fill Colour</span> <input name="color" type="color" value="#3498db"></label>
       <label><span>Width Weight (%)</span> <input name="weight" type="number" min="1" step="any" placeholder="100"></label>
+      <label><span>Row Height Weight (%)</span> <input name="row_weight" type="number" min="1" step="any" placeholder="100"></label>
       <label data-button-only><span>Action</span>
         <select name="type">
           <option value="key">Key</option>
@@ -119,21 +120,6 @@
         <button type="button" id="button-cancel">Cancel</button>
         <button type="submit" id="button-save" disabled>Save</button>
       </div>
-      </fieldset>
-    </form>
-  </dialog>
-
-  <dialog id="weight-dialog" aria-labelledby="weight-dialog-title">
-    <form id="weight-form">
-      <h2 id="weight-dialog-title">Component & row weights</h2>
-      <fieldset>
-        <label><span>Width Weight (%)</span> <input name="weight" type="number" min="1" step="any" required placeholder="100"></label>
-        <label><span>Row Height Weight (%)</span> <input name="row_weight" type="number" min="1" step="any" required placeholder="100"></label>
-        <p id="weight-error" role="alert"></p>
-        <div class="dialog-actions">
-          <button type="button" id="weight-cancel">Cancel</button>
-          <button type="submit" id="weight-save">Save</button>
-        </div>
       </fieldset>
     </form>
   </dialog>

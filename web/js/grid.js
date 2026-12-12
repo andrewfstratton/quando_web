@@ -551,16 +551,6 @@ const GRID = (function () {
           edit.style.left = `calc(${100 * centerFraction}% + var(--column-gap) * ${centerFraction - 0.5})`;
           rowElement.appendChild(edit);
 
-          const weightEdit = document.createElement("button");
-          weightEdit.type = "button";
-          weightEdit.className = "button-weight-edit";
-          weightEdit.dataset.button = buttonIndex;
-          weightEdit.textContent = "%";
-          weightEdit.title = `Edit ${editItem} width weight`;
-          weightEdit.setAttribute("aria-label", `Edit width weight for ${editItem} ${btn.label || "(empty)"}`);
-          weightEdit.style.left = `calc(${100 * rightFraction}% + var(--column-gap) * ${rightFraction - 1} - 2px)`;
-          rowElement.appendChild(weightEdit);
-
           const remove = document.createElement("button");
           remove.type = "button";
           remove.className = "button-delete";
@@ -959,164 +949,6 @@ const GRID = (function () {
     }
   }
 
-  let selectedWeightButton = null;
-
-  function previewWeight() {
-    if (!selectedWeightButton) return;
-    const form = document.getElementById("weight-form");
-    if (!form) return;
-    const val = parseFloat(form.elements.weight.value);
-    const rowVal = form.elements.row_weight ? parseFloat(form.elements.row_weight.value) : NaN;
-
-    if (!isNaN(val) && val > 0) {
-      selectedWeightButton.button.weight = val;
-    }
-    if (!isNaN(rowVal) && rowVal > 0) {
-      selectedWeightButton.rowObj.weight = rowVal;
-    }
-    renderLayouts(activeConfig, selectedWeightButton.layout);
-  }
-
-  function positionWeightEditor() {
-    const dialog = document.getElementById("weight-dialog");
-    if (!selectedWeightButton || !dialog.open || !selectedWeightButton.el.isConnected) return;
-
-    const rect = selectedWeightButton.el.getBoundingClientRect();
-    const dialogRect = dialog.getBoundingClientRect();
-    const dialogWidth = dialogRect.width || 280;
-    const dialogHeight = dialogRect.height || 220;
-
-    const landscape = window.matchMedia("(orientation: landscape)").matches;
-    const gap = 12;
-
-    let left, top;
-
-    if (landscape) {
-      if (rect.right + dialogWidth + gap <= window.innerWidth) {
-        left = rect.right + gap;
-      } else if (rect.left - dialogWidth - gap >= 0) {
-        left = rect.left - dialogWidth - gap;
-      } else {
-        left = (window.innerWidth - dialogWidth) / 2;
-      }
-      top = rect.top + (rect.height - dialogHeight) / 2;
-    } else {
-      if (rect.bottom + dialogHeight + gap <= window.innerHeight) {
-        top = rect.bottom + gap;
-      } else if (rect.top - dialogHeight - gap >= 0) {
-        top = rect.top - dialogHeight - gap;
-      } else {
-        top = (window.innerHeight - dialogHeight) / 2;
-      }
-      left = rect.left + (rect.width - dialogWidth) / 2;
-    }
-
-    left = Math.max(12, Math.min(window.innerWidth - dialogWidth - 12, left));
-    top = Math.max(12, Math.min(window.innerHeight - dialogHeight - 12, top));
-
-    dialog.style.position = "fixed";
-    dialog.style.left = left + "px";
-    dialog.style.top = top + "px";
-    dialog.style.margin = "0";
-  }
-
-  async function openWeightEditor(el) {
-    if (openingEditor || document.getElementById("weight-dialog").open || document.getElementById("button-dialog").open) return;
-    const layout = el.dataset.layout;
-    const row = Number(el.dataset.row);
-    const index = Number(el.dataset.button);
-    const button = activeConfig[layout].rows[row].buttons[index];
-    const rowObj = activeConfig[layout].rows[row];
-    if (!editMode || !el.isConnected) return;
-
-    selectedWeightButton = {
-      layout, row, index, button, rowObj, el, revision: editorRevision,
-      originalWeight: button.weight,
-      originalRowWeight: rowObj.weight,
-    };
-
-    const form = document.getElementById("weight-form");
-    const weightVal = (button.weight && button.weight > 0) ? button.weight : 100;
-    const rowWeightVal = (rowObj.weight && rowObj.weight > 0) ? rowObj.weight : 100;
-    form.elements.weight.value = weightVal;
-    if (form.elements.row_weight) {
-      form.elements.row_weight.value = rowWeightVal;
-    }
-    document.getElementById("weight-error").textContent = "";
-
-    showDialog(document.getElementById("weight-dialog"));
-    document.getElementById("controller").classList.add("weight-dialog-open");
-    requestAnimationFrame(() => positionWeightEditor());
-    form.elements.weight.focus();
-    form.elements.weight.select();
-  }
-
-  async function saveWeight(event) {
-    event.preventDefault();
-    if (!selectedWeightButton || savingButton) return;
-    const form = event.currentTarget;
-    const val = parseFloat(form.elements.weight.value);
-    const rowVal = form.elements.row_weight ? parseFloat(form.elements.row_weight.value) : NaN;
-
-    if (isNaN(val) || val <= 0) {
-      document.getElementById("weight-error").textContent = "Width weight must be a positive number.";
-      return;
-    }
-    if (!isNaN(rowVal) && rowVal <= 0) {
-      document.getElementById("weight-error").textContent = "Row height weight must be a positive number.";
-      return;
-    }
-
-    savingButton = true;
-    form.querySelector("fieldset").disabled = true;
-    document.getElementById("weight-error").textContent = "";
-
-    try {
-      const snapshot = await editorSnapshot();
-      undoStack.push({
-        yaml: snapshot.yaml,
-        config: snapshot.config,
-        revision: snapshot.revision,
-        selectedRow: selectedWeightButton.row,
-        selectedButton: selectedWeightButton.index,
-        layout: selectedWeightButton.layout,
-      });
-      redoStack.length = 0;
-      updateUndoRedoButtons();
-
-      const changes = { weight: val };
-      if (!isNaN(rowVal)) {
-        changes.row_weight = rowVal;
-      }
-
-      const request = {
-        revision: selectedWeightButton.revision,
-        layout: selectedWeightButton.layout,
-        row: selectedWeightButton.row,
-        button: selectedWeightButton.index,
-        changes: changes
-      };
-
-      const result = await apiFetch("/api/config/yaml", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(request),
-      });
-
-      activeConfig = result.config;
-      editorRevision = result.revision;
-      const savedLayout = selectedWeightButton.layout;
-      selectedWeightButton = null;
-      renderLayouts(activeConfig, savedLayout);
-      document.getElementById("weight-dialog").close();
-    } catch (error) {
-      document.getElementById("weight-error").textContent = error.message;
-    } finally {
-      savingButton = false;
-      form.querySelector("fieldset").disabled = false;
-    }
-  }
-
   function setupEventListeners() {
     const gridContainer = document.getElementById("controller");
     if (!gridContainer) return;
@@ -1133,12 +965,6 @@ const GRID = (function () {
     });
 
     gridContainer.addEventListener("click", (e) => {
-      const weightControl = e.target.closest(".button-weight-edit");
-      if (weightControl && editMode) {
-        const el = weightControl.parentElement.querySelector(`.btn[data-button="${weightControl.dataset.button}"]`);
-        void openWeightEditor(el);
-        return;
-      }
       const deleteControl = e.target.closest(".button-delete");
       if (deleteControl && editMode) {
         const el = deleteControl.parentElement.querySelector(`.btn[data-button="${deleteControl.dataset.button}"]`);
@@ -1299,23 +1125,41 @@ const GRID = (function () {
   }
 
   function previewButton() {
-    if (!selectedButton || !selectedButton.el.isConnected) return;
+    if (!selectedButton) return;
     const fields = document.getElementById("button-form").elements;
-    const el = selectedButton.el;
-    el.textContent = fields.label.value;
-    el.classList.toggle("grid-label", fields.kind.value === "label");
-    el.style.backgroundColor = fields.color.value === selectedButton.pickerColor
-      ? selectedButton.originalColor : fields.color.value;
-    const canvas = document.createElement("canvas");
-    canvas.width = canvas.height = 1;
-    const context = canvas.getContext("2d", { willReadFrequently: true });
-    if (!context) {
-      el.classList.remove("needs-dark-text", "needs-dark-text-active");
-      el.classList.add("contrast-unknown");
-      showError("Could not check button contrast; showing outlined text.");
-      return;
+    const layout = selectedButton.layout;
+    const row = selectedButton.row;
+    const index = selectedButton.index;
+    const button = selectedButton.button;
+
+    if (fields.weight) {
+      const w = parseFloat(fields.weight.value);
+      button.weight = (!isNaN(w) && w > 0) ? w : 100;
     }
-    updateButtonContrast(context, el);
+    if (fields.row_weight) {
+      const rw = parseFloat(fields.row_weight.value);
+      const rowObj = activeConfig[layout].rows[row];
+      if (rowObj) {
+        rowObj.weight = (!isNaN(rw) && rw > 0) ? rw : 100;
+      }
+    }
+
+    renderLayouts(activeConfig, layout);
+
+    const el = document.querySelector(`.btn[data-layout="${layout}"][data-row="${row}"][data-button="${index}"]`);
+    if (el && el.isConnected) {
+      selectedButton.el = el;
+      el.textContent = fields.label.value;
+      el.classList.toggle("grid-label", fields.kind.value === "label");
+      el.style.backgroundColor = fields.color.value === selectedButton.pickerColor
+        ? selectedButton.originalColor : fields.color.value;
+      const canvas = document.createElement("canvas");
+      canvas.width = canvas.height = 1;
+      const context = canvas.getContext("2d", { willReadFrequently: true });
+      if (context) {
+        updateButtonContrast(context, el);
+      }
+    }
   }
 
   async function openButtonEditor(el, newRow = null) {
@@ -1381,13 +1225,19 @@ const GRID = (function () {
       }).join("");
     }
     fields.text.value = action.text || "";
+    const rowObj = activeConfig[layout].rows[row];
     if (fields.weight) {
       fields.weight.value = (button.weight && button.weight > 0) ? button.weight : 100;
     }
+    if (fields.row_weight) {
+      fields.row_weight.value = (rowObj.weight && rowObj.weight > 0) ? rowObj.weight : 100;
+    }
     selectedButton = {
-      layout, row, index, button, revision, el, newRow,
+      layout, row, index, button, rowObj, revision, el, newRow,
       isNew: newRow !== null, labelDefaultsApplied: false,
       pickerColor: fields.color.value, originalColor: el.style.backgroundColor,
+      originalWeight: button.weight,
+      originalRowWeight: rowObj.weight,
       originalContrast: ["needs-dark-text", "needs-dark-text-active", "contrast-unknown"]
         .filter((name) => el.classList.contains(name)),
     };
@@ -1417,6 +1267,14 @@ const GRID = (function () {
       if (!isNaN(weightVal) && weightVal > 0) {
         const origWeight = (original.weight && original.weight > 0) ? original.weight : 100;
         changed(changes, "weight", weightVal, origWeight);
+      }
+    }
+    if (fields.row_weight) {
+      const rowWeightVal = parseFloat(fields.row_weight.value);
+      if (!isNaN(rowWeightVal) && rowWeightVal > 0) {
+        const rowObj = activeConfig[selectedButton.layout].rows[selectedButton.row];
+        const origRowWeight = (rowObj.weight && rowObj.weight > 0) ? rowObj.weight : 100;
+        changed(changes, "row_weight", rowWeightVal, origRowWeight);
       }
     }
     let originalKind = "button";
@@ -1712,7 +1570,7 @@ const GRID = (function () {
     form.addEventListener("input", updateSaveButton);
     form.addEventListener("change", updateSaveButton);
     const previewChangedField = (event) => {
-      if (event.target.name === "label" || event.target.name === "color") previewButton();
+      if (["label", "color", "weight", "row_weight"].includes(event.target.name)) previewButton();
     };
     form.addEventListener("input", previewChangedField);
     form.addEventListener("change", previewChangedField);
@@ -1745,13 +1603,11 @@ const GRID = (function () {
       if (selectedButton && selectedButton.newRow) {
         activeConfig = selectedButton.newRow.originalConfig;
         renderLayouts(activeConfig, selectedButton.layout);
-      } else if (selectedButton && selectedButton.el.isConnected) {
-        selectedButton.el.textContent = selectedButton.button.label || "";
-        selectedButton.el.style.backgroundColor = selectedButton.originalColor;
-        selectedButton.el.classList.toggle("grid-label", selectedButton.button.kind === "label");
-        for (const name of ["needs-dark-text", "needs-dark-text-active", "contrast-unknown"]) {
-          selectedButton.el.classList.toggle(name, selectedButton.originalContrast.includes(name));
-        }
+      } else if (selectedButton) {
+        selectedButton.button.weight = selectedButton.originalWeight;
+        const rowObj = activeConfig[selectedButton.layout]?.rows[selectedButton.row];
+        if (rowObj) rowObj.weight = selectedButton.originalRowWeight;
+        renderLayouts(activeConfig, selectedButton.layout);
       }
       selectedButton = null;
       handleOrientationChange(activeConfig);
@@ -1763,50 +1619,7 @@ const GRID = (function () {
     window.addEventListener("resize", positionButtonEditor);
     new ResizeObserver(positionButtonEditor).observe(dialog);
 
-    const weightForm = document.getElementById("weight-form");
-    if (weightForm) {
-      weightForm.addEventListener("submit", saveWeight);
-      weightForm.addEventListener("input", previewWeight);
-      weightForm.addEventListener("change", previewWeight);
-    }
-    const weightCancel = document.getElementById("weight-cancel");
-    if (weightCancel) {
-      weightCancel.addEventListener("click", () => {
-        const d = document.getElementById("weight-dialog");
-        if (d) d.close();
-      });
-    }
-    window.addEventListener("resize", positionWeightEditor);
-    const weightDialog = document.getElementById("weight-dialog");
-    if (weightDialog) {
-      new ResizeObserver(positionWeightEditor).observe(weightDialog);
-      weightDialog.addEventListener("close", () => {
-        document.getElementById("controller").classList.remove("weight-dialog-open");
-        if (selectedWeightButton) {
-          selectedWeightButton.button.weight = selectedWeightButton.originalWeight;
-          selectedWeightButton.rowObj.weight = selectedWeightButton.originalRowWeight;
-          renderLayouts(activeConfig, selectedWeightButton.layout);
-          selectedWeightButton = null;
-        }
-        if (editMode) void refreshEditor();
-      });
-      let weightBackdropPressed = false;
-      weightDialog.addEventListener("pointerdown", (event) => {
-        const rect = weightDialog.getBoundingClientRect();
-        const outside = event.clientX < rect.left || event.clientX > rect.right ||
-          event.clientY < rect.top || event.clientY > rect.bottom;
-        weightBackdropPressed = !savingButton && event.target === weightDialog && outside;
-      });
-      weightDialog.addEventListener("click", (event) => {
-        if (weightBackdropPressed && !savingButton && event.target === weightDialog) {
-          const rect = weightDialog.getBoundingClientRect();
-          const outside = event.clientX < rect.left || event.clientX > rect.right ||
-            event.clientY < rect.top || event.clientY > rect.bottom;
-          if (outside) weightDialog.close();
-        }
-        weightBackdropPressed = false;
-      });
-    }
+
   }
 
   // ── WebSocket Handlers & Status ─────────────────────────────
