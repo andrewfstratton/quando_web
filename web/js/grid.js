@@ -977,6 +977,49 @@ const GRID = (function () {
     renderLayouts(activeConfig, selectedWeightButton.layout);
   }
 
+  function positionWeightEditor() {
+    const dialog = document.getElementById("weight-dialog");
+    if (!selectedWeightButton || !dialog.open || !selectedWeightButton.el.isConnected) return;
+
+    const rect = selectedWeightButton.el.getBoundingClientRect();
+    const dialogRect = dialog.getBoundingClientRect();
+    const dialogWidth = dialogRect.width || 280;
+    const dialogHeight = dialogRect.height || 220;
+
+    const landscape = window.matchMedia("(orientation: landscape)").matches;
+    const gap = 12;
+
+    let left, top;
+
+    if (landscape) {
+      if (rect.right + dialogWidth + gap <= window.innerWidth) {
+        left = rect.right + gap;
+      } else if (rect.left - dialogWidth - gap >= 0) {
+        left = rect.left - dialogWidth - gap;
+      } else {
+        left = (window.innerWidth - dialogWidth) / 2;
+      }
+      top = rect.top + (rect.height - dialogHeight) / 2;
+    } else {
+      if (rect.bottom + dialogHeight + gap <= window.innerHeight) {
+        top = rect.bottom + gap;
+      } else if (rect.top - dialogHeight - gap >= 0) {
+        top = rect.top - dialogHeight - gap;
+      } else {
+        top = (window.innerHeight - dialogHeight) / 2;
+      }
+      left = rect.left + (rect.width - dialogWidth) / 2;
+    }
+
+    left = Math.max(12, Math.min(window.innerWidth - dialogWidth - 12, left));
+    top = Math.max(12, Math.min(window.innerHeight - dialogHeight - 12, top));
+
+    dialog.style.position = "fixed";
+    dialog.style.left = left + "px";
+    dialog.style.top = top + "px";
+    dialog.style.margin = "0";
+  }
+
   async function openWeightEditor(el) {
     if (openingEditor || document.getElementById("weight-dialog").open || document.getElementById("button-dialog").open) return;
     const layout = el.dataset.layout;
@@ -1003,6 +1046,7 @@ const GRID = (function () {
 
     showDialog(document.getElementById("weight-dialog"));
     document.getElementById("controller").classList.add("weight-dialog-open");
+    requestAnimationFrame(() => positionWeightEditor());
     form.elements.weight.focus();
     form.elements.weight.select();
   }
@@ -1732,8 +1776,10 @@ const GRID = (function () {
         if (d) d.close();
       });
     }
+    window.addEventListener("resize", positionWeightEditor);
     const weightDialog = document.getElementById("weight-dialog");
     if (weightDialog) {
+      new ResizeObserver(positionWeightEditor).observe(weightDialog);
       weightDialog.addEventListener("close", () => {
         document.getElementById("controller").classList.remove("weight-dialog-open");
         if (selectedWeightButton) {
