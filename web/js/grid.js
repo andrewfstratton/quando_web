@@ -961,6 +961,22 @@ const GRID = (function () {
 
   let selectedWeightButton = null;
 
+  function previewWeight() {
+    if (!selectedWeightButton) return;
+    const form = document.getElementById("weight-form");
+    if (!form) return;
+    const val = parseFloat(form.elements.weight.value);
+    const rowVal = form.elements.row_weight ? parseFloat(form.elements.row_weight.value) : NaN;
+
+    if (!isNaN(val) && val > 0) {
+      selectedWeightButton.button.weight = val;
+    }
+    if (!isNaN(rowVal) && rowVal > 0) {
+      selectedWeightButton.rowObj.weight = rowVal;
+    }
+    renderLayouts(activeConfig, selectedWeightButton.layout);
+  }
+
   async function openWeightEditor(el) {
     if (openingEditor || document.getElementById("weight-dialog").open || document.getElementById("button-dialog").open) return;
     const layout = el.dataset.layout;
@@ -971,7 +987,9 @@ const GRID = (function () {
     if (!editMode || !el.isConnected) return;
 
     selectedWeightButton = {
-      layout, row, index, button, rowObj, el, revision: editorRevision
+      layout, row, index, button, rowObj, el, revision: editorRevision,
+      originalWeight: button.weight,
+      originalRowWeight: rowObj.weight,
     };
 
     const form = document.getElementById("weight-form");
@@ -1043,7 +1061,9 @@ const GRID = (function () {
 
       activeConfig = result.config;
       editorRevision = result.revision;
-      renderLayouts(activeConfig, selectedWeightButton.layout);
+      const savedLayout = selectedWeightButton.layout;
+      selectedWeightButton = null;
+      renderLayouts(activeConfig, savedLayout);
       document.getElementById("weight-dialog").close();
     } catch (error) {
       document.getElementById("weight-error").textContent = error.message;
@@ -1702,6 +1722,8 @@ const GRID = (function () {
     const weightForm = document.getElementById("weight-form");
     if (weightForm) {
       weightForm.addEventListener("submit", saveWeight);
+      weightForm.addEventListener("input", previewWeight);
+      weightForm.addEventListener("change", previewWeight);
     }
     const weightCancel = document.getElementById("weight-cancel");
     if (weightCancel) {
@@ -1714,7 +1736,12 @@ const GRID = (function () {
     if (weightDialog) {
       weightDialog.addEventListener("close", () => {
         document.getElementById("controller").classList.remove("weight-dialog-open");
-        selectedWeightButton = null;
+        if (selectedWeightButton) {
+          selectedWeightButton.button.weight = selectedWeightButton.originalWeight;
+          selectedWeightButton.rowObj.weight = selectedWeightButton.originalRowWeight;
+          renderLayouts(activeConfig, selectedWeightButton.layout);
+          selectedWeightButton = null;
+        }
         if (editMode) void refreshEditor();
       });
       let weightBackdropPressed = false;
