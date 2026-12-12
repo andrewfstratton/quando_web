@@ -46,15 +46,15 @@
   <div id="error-toast"></div>
   <dialog id="button-dialog" aria-labelledby="button-dialog-title">
     <form id="button-form">
-      <h2 id="button-dialog-title">Component settings</h2>
-      <fieldset>
-      <label><span>Item type</span>
-        <select name="kind">
+      <div class="dialog-header">
+        <h2 id="button-dialog-title">Component</h2>
+        <select name="kind" aria-label="Component type">
           <option value="button">Button</option>
           <option value="toggle">Toggle Button</option>
           <option value="label">Label</option>
         </select>
-      </label>
+      </div>
+      <fieldset>
       <label><span>Label</span> <input name="label" type="text"></label>
       <label><span>Fill Colour</span> <input name="color" type="color" value="#3498db"></label>
       <label><span>Width Weight (%)</span> <input name="weight" type="number" min="1" step="any" placeholder="100"></label>

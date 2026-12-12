@@ -1236,8 +1236,14 @@ const GRID = (function () {
       layout, row, index, button, rowObj, revision, el, newRow,
       isNew: newRow !== null, labelDefaultsApplied: false,
       pickerColor: fields.color.value, originalColor: el.style.backgroundColor,
-      originalWeight: button.weight,
-      originalRowWeight: rowObj.weight,
+      originalLabel: button.label || "",
+      originalColorValue: fields.color.value,
+      originalKind: kindValue,
+      originalWeight: (button.weight && button.weight > 0) ? button.weight : 100,
+      originalRowWeight: (rowObj.weight && rowObj.weight > 0) ? rowObj.weight : 100,
+      originalActionType: action.type || "",
+      originalKeys: [...(action.keys || [])],
+      originalText: action.text || "",
       originalContrast: ["needs-dark-text", "needs-dark-text-active", "contrast-unknown"]
         .filter((name) => el.classList.contains(name)),
     };
@@ -1253,49 +1259,69 @@ const GRID = (function () {
   function buttonChanges() {
     const form = document.getElementById("button-form");
     const fields = form.elements;
-    const original = selectedButton.button;
-    const action = original.action || {};
+    if (!selectedButton) return {};
     const changes = {};
     const actionChanges = {};
-    const changed = (target, key, value, previous) => {
-      if (JSON.stringify(value) !== JSON.stringify(previous)) target[key] = value;
-    };
-    changed(changes, "label", fields.label.value, original.label || "");
-    changed(changes, "color", fields.color.value, selectedButton.pickerColor);
+
+    const labelVal = fields.label.value;
+    if (labelVal !== selectedButton.originalLabel) {
+      changes.label = labelVal;
+    }
+
+    const colorVal = fields.color.value;
+    if (colorVal !== selectedButton.originalColorValue) {
+      changes.color = colorVal;
+    }
+
     if (fields.weight) {
-      const weightVal = parseFloat(fields.weight.value);
-      if (!isNaN(weightVal) && weightVal > 0) {
-        const origWeight = (original.weight && original.weight > 0) ? original.weight : 100;
-        changed(changes, "weight", weightVal, origWeight);
+      const w = parseFloat(fields.weight.value);
+      const currentWeight = (!isNaN(w) && w > 0) ? w : 100;
+      if (currentWeight !== selectedButton.originalWeight) {
+        changes.weight = currentWeight;
       }
     }
+
     if (fields.row_weight) {
-      const rowWeightVal = parseFloat(fields.row_weight.value);
-      if (!isNaN(rowWeightVal) && rowWeightVal > 0) {
-        const rowObj = activeConfig[selectedButton.layout].rows[selectedButton.row];
-        const origRowWeight = (rowObj.weight && rowObj.weight > 0) ? rowObj.weight : 100;
-        changed(changes, "row_weight", rowWeightVal, origRowWeight);
+      const rw = parseFloat(fields.row_weight.value);
+      const currentRowWeight = (!isNaN(rw) && rw > 0) ? rw : 100;
+      if (currentRowWeight !== selectedButton.originalRowWeight) {
+        changes.row_weight = currentRowWeight;
       }
     }
-    let originalKind = "button";
-    if (original.kind === "label") {
-      originalKind = "label";
-    } else if (original.toggle) {
-      originalKind = "toggle";
-    }
-    changed(changes, "kind", fields.kind.value, originalKind);
+
     const kind = fields.kind.value;
+    if (kind !== selectedButton.originalKind) {
+      changes.kind = kind;
+    }
+
     if (kind === "label") return changes;
-    const type = kind === "toggle" ? "key" : fields.type.value;
-    changed(actionChanges, "type", type, action.type || "");
+
+    const isToggle = kind === "toggle";
+    if (isToggle !== (selectedButton.originalKind === "toggle")) {
+      changes.toggle = isToggle;
+    }
+
+    const type = isToggle ? "key" : fields.type.value;
+    if (type !== selectedButton.originalActionType) {
+      actionChanges.type = type;
+    }
+
     if (type === "key") {
       const tokens = fields.keys.value.split(/\s+/).map((key) => key.trim()).filter(Boolean);
       const validKeys = [...new Set(tokens.filter((k) => isKeyValid(k)).map((k) => normalizeKeyName(k)))];
-      changed(actionChanges, "keys", validKeys, action.keys || []);
+      if (JSON.stringify(validKeys) !== JSON.stringify(selectedButton.originalKeys)) {
+        actionChanges.keys = validKeys;
+      }
     } else if (type === "type") {
-      changed(actionChanges, "text", fields.text.value, action.text || "");
+      const textVal = fields.text.value;
+      if (textVal !== selectedButton.originalText) {
+        actionChanges.text = textVal;
+      }
     }
-    if (Object.keys(actionChanges).length) changes.action = actionChanges;
+
+    if (Object.keys(actionChanges).length > 0) {
+      changes.action = actionChanges;
+    }
     return changes;
   }
 
