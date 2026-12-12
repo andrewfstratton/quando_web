@@ -322,7 +322,8 @@ func TestLabelConfiguration(t *testing.T) {
 func TestWeightConfiguration(t *testing.T) {
 	cfg, err := Parse([]byte(`landscape:
   rows:
-    - buttons:
+    - weight: 150
+      buttons:
         - label: Double
           weight: 200
           action: {type: key, keys: a}
@@ -338,7 +339,11 @@ func TestWeightConfiguration(t *testing.T) {
 	if err := cfg.Validate(); err != nil {
 		t.Fatal(err)
 	}
-	buttons := cfg.Landscape.Rows[0].Buttons
+	row := cfg.Landscape.Rows[0]
+	if row.Weight != 150 {
+		t.Fatalf("row weight = %v, want 150", row.Weight)
+	}
+	buttons := row.Buttons
 	if buttons[0].Weight != 200 || buttons[1].Weight != 50 || buttons[2].Weight != 0 {
 		t.Fatalf("weights = %v, %v, %v", buttons[0].Weight, buttons[1].Weight, buttons[2].Weight)
 	}
@@ -353,5 +358,10 @@ func TestWeightConfiguration(t *testing.T) {
 	cfg.Landscape.Rows[0].Buttons = []Button{{Label: "Bad", Weight: -10, Action: Action{Type: "key", Keys: KeyList{"a"}}}}
 	if err := cfg.Validate(); err == nil {
 		t.Fatal("expected validation error for negative weight")
+	}
+
+	cfg.Landscape.Rows[0].Weight = -20
+	if err := cfg.Validate(); err == nil {
+		t.Fatal("expected validation error for negative row weight")
 	}
 }

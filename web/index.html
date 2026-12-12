@@ -125,9 +125,10 @@
 
   <dialog id="weight-dialog" aria-labelledby="weight-dialog-title">
     <form id="weight-form">
-      <h2 id="weight-dialog-title">Component Weights</h2>
+      <h2 id="weight-dialog-title">Component & row weights</h2>
       <fieldset>
         <label><span>Width Weight (%)</span> <input name="weight" type="number" min="1" step="any" required placeholder="100"></label>
+        <label><span>Row Height Weight (%)</span> <input name="row_weight" type="number" min="1" step="any" required placeholder="100"></label>
         <p id="weight-error" role="alert"></p>
         <div class="dialog-actions">
           <button type="button" id="weight-cancel">Cancel</button>

@@ -22,12 +22,13 @@ type buttonEdit struct {
 }
 
 type buttonChanges struct {
-	Kind   *string        `json:"kind"`
-	Label  *string        `json:"label"`
-	Color  *string        `json:"color"`
-	Toggle *bool          `json:"toggle"`
-	Weight *float64       `json:"weight"`
-	Action *actionChanges `json:"action"`
+	Kind      *string        `json:"kind"`
+	Label     *string        `json:"label"`
+	Color     *string        `json:"color"`
+	Toggle    *bool          `json:"toggle"`
+	Weight    *float64       `json:"weight"`
+	RowWeight *float64       `json:"row_weight"`
+	Action    *actionChanges `json:"action"`
 }
 
 func (c *buttonChanges) UnmarshalJSON(data []byte) error {
@@ -235,11 +236,15 @@ func editButtonYAML(data []byte, edit buttonEdit) ([]byte, error) {
 		return nil, fmt.Errorf("row and button are required")
 	}
 	changes := edit.Changes
-	hasChanges := !(changes.Kind == nil && changes.Label == nil && changes.Color == nil && changes.Toggle == nil && changes.Weight == nil &&
+	hasChanges := !(changes.Kind == nil && changes.Label == nil && changes.Color == nil && changes.Toggle == nil &&
+		changes.Weight == nil && changes.RowWeight == nil &&
 		(changes.Action == nil || (changes.Action.Type == nil && changes.Action.Keys == nil &&
 			changes.Action.Text == nil)))
 	if changes.Weight != nil && *changes.Weight <= 0 {
 		return nil, fmt.Errorf("weight must be positive")
+	}
+	if changes.RowWeight != nil && *changes.RowWeight <= 0 {
+		return nil, fmt.Errorf("row weight must be positive")
 	}
 	if edit.Delete && (edit.Insert != "" || edit.InsertRow != "" || hasChanges) {
 		return nil, fmt.Errorf("delete cannot include insertion or button changes")
@@ -330,6 +335,18 @@ func editButtonYAML(data []byte, edit buttonEdit) ([]byte, error) {
 	} else {
 		button, err = selectButton(doc, edit.Layout, *edit.Row, *edit.Button)
 		if err != nil {
+			return nil, err
+		}
+	}
+	if changes.RowWeight != nil {
+		rows, err := selectRows(doc, edit.Layout)
+		if err != nil {
+			return nil, err
+		}
+		if *edit.Row < 0 || *edit.Row >= len(rows.Content) {
+			return nil, fmt.Errorf("row not found in configuration")
+		}
+		if err := setYAMLValue(rows.Content[*edit.Row], "weight", *changes.RowWeight); err != nil {
 			return nil, err
 		}
 	}

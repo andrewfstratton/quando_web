@@ -489,9 +489,11 @@ const GRID = (function () {
       if (row.buttons.length === 0) return;
 
       const totalWeight = row.buttons.reduce((sum, b) => sum + (b.weight && b.weight > 0 ? b.weight : 100), 0);
+      const rowWeight = (row.weight && row.weight > 0) ? row.weight : 100;
 
       const rowElement = document.createElement("div");
       rowElement.className = "grid-row";
+      rowElement.style.flex = `${rowWeight} 1 0%`;
       rowElement.style.gridTemplateColumns = row.buttons
         .map((b) => `${b.weight && b.weight > 0 ? b.weight : 100}fr`)
         .join(" ");
@@ -965,15 +967,20 @@ const GRID = (function () {
     const row = Number(el.dataset.row);
     const index = Number(el.dataset.button);
     const button = activeConfig[layout].rows[row].buttons[index];
+    const rowObj = activeConfig[layout].rows[row];
     if (!editMode || !el.isConnected) return;
 
     selectedWeightButton = {
-      layout, row, index, button, el, revision: editorRevision
+      layout, row, index, button, rowObj, el, revision: editorRevision
     };
 
     const form = document.getElementById("weight-form");
     const weightVal = (button.weight && button.weight > 0) ? button.weight : 100;
+    const rowWeightVal = (rowObj.weight && rowObj.weight > 0) ? rowObj.weight : 100;
     form.elements.weight.value = weightVal;
+    if (form.elements.row_weight) {
+      form.elements.row_weight.value = rowWeightVal;
+    }
     document.getElementById("weight-error").textContent = "";
 
     showDialog(document.getElementById("weight-dialog"));
@@ -987,9 +994,14 @@ const GRID = (function () {
     if (!selectedWeightButton || savingButton) return;
     const form = event.currentTarget;
     const val = parseFloat(form.elements.weight.value);
+    const rowVal = form.elements.row_weight ? parseFloat(form.elements.row_weight.value) : NaN;
 
     if (isNaN(val) || val <= 0) {
-      document.getElementById("weight-error").textContent = "Weight must be a positive number.";
+      document.getElementById("weight-error").textContent = "Width weight must be a positive number.";
+      return;
+    }
+    if (!isNaN(rowVal) && rowVal <= 0) {
+      document.getElementById("weight-error").textContent = "Row height weight must be a positive number.";
       return;
     }
 
@@ -1010,12 +1022,17 @@ const GRID = (function () {
       redoStack.length = 0;
       updateUndoRedoButtons();
 
+      const changes = { weight: val };
+      if (!isNaN(rowVal)) {
+        changes.row_weight = rowVal;
+      }
+
       const request = {
         revision: selectedWeightButton.revision,
         layout: selectedWeightButton.layout,
         row: selectedWeightButton.row,
         button: selectedWeightButton.index,
-        changes: { weight: val }
+        changes: changes
       };
 
       const result = await apiFetch("/api/config/yaml", {

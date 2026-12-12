@@ -80,6 +80,7 @@ landscape: # Default layout for landscape mode
             type: key
             keys: Space
           weight: 400
+      weight: 65
 portrait: # Used by auto orientation
   rows:
     - buttons:

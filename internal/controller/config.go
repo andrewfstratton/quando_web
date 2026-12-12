@@ -24,10 +24,10 @@ type Layout struct {
 	Rows []Row `yaml:"rows" json:"rows"`
 }
 
-// Row is a horizontal band of buttons. The number of buttons determines the
-// column count rendered on the client (N buttons = N equal-width slots).
+// Row is a horizontal band of buttons.
 type Row struct {
 	Buttons []Button `yaml:"buttons" json:"buttons"`
+	Weight  float64  `yaml:"weight,omitempty" json:"weight,omitempty"`
 }
 
 // Button describes a controller button or a non-interactive label.
@@ -211,13 +211,19 @@ func (c *Config) Validate() error {
 		}
 		return nil
 	}
-	for _, row := range c.Landscape.Rows {
-		if err := checkButtons(row.Buttons, "landscape row"); err != nil {
+	for i, row := range c.Landscape.Rows {
+		if row.Weight < 0 {
+			return fmt.Errorf("landscape row %d: weight must be positive", i+1)
+		}
+		if err := checkButtons(row.Buttons, fmt.Sprintf("landscape row %d", i+1)); err != nil {
 			return err
 		}
 	}
-	for _, row := range c.Portrait.Rows {
-		if err := checkButtons(row.Buttons, "portrait row"); err != nil {
+	for i, row := range c.Portrait.Rows {
+		if row.Weight < 0 {
+			return fmt.Errorf("portrait row %d: weight must be positive", i+1)
+		}
+		if err := checkButtons(row.Buttons, fmt.Sprintf("portrait row %d", i+1)); err != nil {
 			return err
 		}
 	}
