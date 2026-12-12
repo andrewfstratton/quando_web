@@ -29,7 +29,7 @@ Run `air` from the repository root. Air builds the server with Windows settings 
 - **Adding Buttons**: Select **+** at the edge of a row or between buttons to add a button.
 - **Adding Rows**: Use the **+ row** controls on the left to add a row above, between, or below existing rows.
 - **Adding Labels**: Select **+** and choose **Label** as the item type for non-interactive spacers or headers. Labels have no actions or keys.
-- **Deleting Components**: Select the trash icon at the bottom center of a button or label to delete it after confirmation. Deleting the last item in a row also removes that row.
+- **Deleting Components**: Open a button or label for editing, then select Delete and confirm. Deleting the last item in a row also removes that row.
 - **Undo / Redo**: Use the undo and redo icon buttons in the top bar while in Edit mode to easily step through or revert button layout changes.
 
 ### Whole-File YAML Editor

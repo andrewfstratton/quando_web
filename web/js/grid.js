@@ -550,23 +550,6 @@ const GRID = (function () {
           edit.setAttribute("aria-label", `Edit ${editItem} ${btn.label || "(empty)"}`);
           edit.style.left = `calc(${100 * centerFraction}% + var(--column-gap) * ${centerFraction - 0.5})`;
           rowElement.appendChild(edit);
-
-          const remove = document.createElement("button");
-          remove.type = "button";
-          remove.className = "button-delete";
-          remove.dataset.button = buttonIndex;
-          const removeIcon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-          removeIcon.setAttribute("viewBox", "0 0 24 24");
-          removeIcon.setAttribute("aria-hidden", "true");
-          const removePath = document.createElementNS("http://www.w3.org/2000/svg", "path");
-          removePath.setAttribute("d", "M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 10v7M14 10v7");
-          removeIcon.appendChild(removePath);
-          remove.appendChild(removeIcon);
-          const removeItem = isLabel ? "label" : "button";
-          remove.title = "Delete Button";
-          remove.setAttribute("aria-label", `Delete ${removeItem} ${btn.label || "(empty)"}`);
-          remove.style.left = `calc(${100 * rightFraction}% + var(--column-gap) * ${rightFraction - 1} - 2px)`;
-          rowElement.appendChild(remove);
         }
       });
 
@@ -892,24 +875,41 @@ const GRID = (function () {
     }
   }
 
-  async function deleteButton(el) {
-    if (addingButton || openingEditor || !editMode ||
-        document.getElementById("button-dialog").open || document.getElementById("mode-edit-btn").disabled) return;
-    const layout = el.dataset.layout;
-    const row = Number(el.dataset.row);
-    const button = Number(el.dataset.button);
+  async function deleteComponentFromDialog() {
+    if (!selectedButton || savingButton) return;
+    const layout = selectedButton.layout;
+    const row = selectedButton.row;
+    const button = selectedButton.index;
     const item = activeConfig[layout].rows[row].buttons[button];
     const label = item.label || "(unnamed)";
-    const last = activeConfig[layout].rows[row].buttons.length === 1;
+    const last = !selectedButton.newRow && activeConfig[layout].rows[row].buttons.length === 1;
     const message = `Delete ${item.kind === "label" ? "label" : "button"} "${label}"?` +
       (last ? " This will also delete its row." : "");
     if (!window.confirm(message)) return;
-    addingButton = true;
-    const modeButton = document.getElementById("mode-edit-btn");
-    modeButton.disabled = true;
+
+    const dialog = document.getElementById("button-dialog");
+    if (selectedButton.newRow) {
+      selectedRow = selectedButton.newRow.anchorRow;
+      selectedButtonIndex = selectedButton.newRow.anchorButton;
+      dialog.close();
+      return;
+    }
+
+    savingButton = true;
+    const fieldset = document.getElementById("button-form").querySelector("fieldset");
+    fieldset.disabled = true;
+    document.getElementById("button-error").textContent = "";
     let conflict = false;
     try {
       const snapshot = await editorSnapshot();
+      const response = await fetch("/api/config/yaml", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ revision: selectedButton.revision, layout, row, button, delete: true }),
+      });
+      conflict = response.status === 409;
+      if (!response.ok) throw new Error((await response.text()).trim() || "HTTP " + response.status);
+      const result = await response.json();
       undoStack.push({
         yaml: snapshot.yaml,
         config: snapshot.config,
@@ -920,15 +920,6 @@ const GRID = (function () {
       });
       redoStack.length = 0;
       updateUndoRedoButtons();
-
-      const response = await fetch("/api/config/yaml", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ revision: editorRevision, layout, row, button, delete: true }),
-      });
-      conflict = response.status === 409;
-      if (!response.ok) throw new Error((await response.text()).trim());
-      const result = await response.json();
       activeConfig = result.config;
       editorRevision = result.revision;
       const rows = activeConfig[layout].rows || [];
@@ -939,12 +930,14 @@ const GRID = (function () {
         selectedButtonIndex = Math.max(0, rows[selectedRow].buttons.length - 1);
       }
       selectedLayout = layout;
+      selectedButton = null;
+      dialog.close();
       renderLayouts(activeConfig, layout);
     } catch (error) {
-      showError("Could not delete button: " + error.message);
+      document.getElementById("button-error").textContent = "Could not delete component: " + error.message;
     } finally {
-      addingButton = false;
-      modeButton.disabled = false;
+      savingButton = false;
+      fieldset.disabled = false;
       if (conflict) void refreshEditor();
     }
   }
@@ -965,12 +958,6 @@ const GRID = (function () {
     });
 
     gridContainer.addEventListener("click", (e) => {
-      const deleteControl = e.target.closest(".button-delete");
-      if (deleteControl && editMode) {
-        const el = deleteControl.parentElement.querySelector(`.btn[data-button="${deleteControl.dataset.button}"]`);
-        void deleteButton(el);
-        return;
-      }
       const editControl = e.target.closest(".button-edit");
       if (editControl && editMode) {
         const el = editControl.parentElement.querySelector(`.btn[data-button="${editControl.dataset.button}"]`);
@@ -1568,6 +1555,7 @@ const GRID = (function () {
     form.addEventListener("input", previewChangedField);
     form.addEventListener("change", previewChangedField);
     form.addEventListener("submit", saveButton);
+    document.getElementById("button-delete").addEventListener("click", () => void deleteComponentFromDialog());
     setupKeyAutocomplete();
     const dialog = document.getElementById("button-dialog");
     let backdropPressed = false;
