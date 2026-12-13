@@ -419,6 +419,26 @@ body {
   font-family: monospace;
 }
 #button-dialog input[type="color"] { height: 36px; padding: 2px; cursor: pointer; }
+#button-dialog .weights-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin: 8px 0;
+}
+#button-dialog .weights-row label {
+  flex: 1 1 50%;
+  margin: 0;
+  gap: 4px;
+}
+#button-dialog .weights-row label > span {
+  font-size: 0.8rem;
+}
+#button-dialog .weights-row input {
+  flex: 0 1 50px;
+  min-width: 40px;
+  padding: 6px 4px;
+  text-align: center;
+}
 #button-dialog [hidden] { display: none !important; }
 #button-error { color: #ff9a9a; white-space: pre-wrap; overflow-wrap: anywhere; }
 .dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }

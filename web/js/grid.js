@@ -815,12 +815,14 @@ const GRID = (function () {
     }
   }
 
+  let toastTimer = null;
   function showError(message) {
     const toast = document.getElementById("error-toast");
     if (!toast) return;
     toast.textContent = message;
     toast.classList.add("visible");
-    setTimeout(() => toast.classList.remove("visible"), 3000);
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toast.classList.remove("visible"), 3000);
   }
 
   // ── Event Delegation & Editor Actions ──────────────────────
@@ -1556,6 +1558,14 @@ const GRID = (function () {
     form.addEventListener("change", previewChangedField);
     form.addEventListener("submit", saveButton);
     document.getElementById("button-delete").addEventListener("click", () => void deleteComponentFromDialog());
+    const rowWeightInput = form.elements.row_weight;
+    if (rowWeightInput) {
+      const showHeightTip = () => {
+        showError("This sets the height for all components in the row");
+      };
+      rowWeightInput.addEventListener("focus", showHeightTip);
+      rowWeightInput.addEventListener("input", showHeightTip);
+    }
     setupKeyAutocomplete();
     const dialog = document.getElementById("button-dialog");
     let backdropPressed = false;

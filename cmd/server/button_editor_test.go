@@ -756,5 +756,4 @@ func TestButtonEditorEditsWeight(t *testing.T) {
 	if response.Code != http.StatusBadRequest {
 		t.Fatalf("negative row weight response = %d, want 400", response.Code)
 	}
-	}
 }
