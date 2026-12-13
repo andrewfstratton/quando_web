@@ -948,6 +948,8 @@ const GRID = (function () {
     const gridContainer = document.getElementById("controller");
     if (!gridContainer) return;
 
+    setupDragAndDrop();
+
     gridContainer.addEventListener("pointerdown", (e) => {
       const el = e.target.closest(".btn");
       if (!el || el.classList.contains("grid-label") || editMode || activePointers.has(e.pointerId)) return;
@@ -1012,6 +1014,255 @@ const GRID = (function () {
         e.preventDefault();
       }
     });
+  }
+
+  function simulateMove(config, source, target) {
+    const cfg = JSON.parse(JSON.stringify(config));
+    const rows = cfg[source.layout].rows;
+    if (!rows || !rows[source.row] || !rows[source.row].buttons) return cfg;
+
+    const sourceRowButtons = rows[source.row].buttons;
+    if (source.button < 0 || source.button >= sourceRowButtons.length) return cfg;
+
+    if (source.layout === target.layout && source.row === target.row && Math.abs(source.button - target.button) === 1) {
+      const targetButtons = rows[target.row].buttons;
+      if (target.button >= 0 && target.button < targetButtons.length) {
+        const temp = sourceRowButtons[source.button];
+        sourceRowButtons[source.button] = targetButtons[target.button];
+        targetButtons[target.button] = temp;
+      }
+      return cfg;
+    }
+
+    const [movedButton] = sourceRowButtons.splice(source.button, 1);
+    let targetRowIdx = target.row;
+
+    if (sourceRowButtons.length === 0) {
+      rows.splice(source.row, 1);
+      if (source.row < targetRowIdx) {
+        targetRowIdx--;
+      }
+    } else if (source.row === target.row && source.button < target.button) {
+      target.button--;
+    }
+
+    switch (target.position) {
+      case "left":
+      case "right": {
+        if (targetRowIdx < 0 || targetRowIdx >= rows.length) return cfg;
+        const targetButtons = rows[targetRowIdx].buttons;
+        let idx = target.button;
+        if (target.position === "right") idx++;
+        if (idx < 0) idx = 0;
+        if (idx > targetButtons.length) idx = targetButtons.length;
+        targetButtons.splice(idx, 0, movedButton);
+        break;
+      }
+      case "top":
+      case "bottom": {
+        if (targetRowIdx < 0 || targetRowIdx > rows.length) return cfg;
+        let idx = targetRowIdx;
+        if (target.position === "bottom") idx++;
+        rows.splice(idx, 0, { buttons: [movedButton] });
+        break;
+      }
+    }
+    return cfg;
+  }
+
+  function setupDragAndDrop() {
+    const gridContainer = document.getElementById("controller");
+    if (!gridContainer) return;
+
+    let dragSource = null;
+    let dragTarget = null;
+    let originalConfigSnapshot = null;
+    let isDraggingComponent = false;
+    let dragStartX = 0;
+    let dragStartY = 0;
+    let lastMoveX = 0;
+    let lastMoveY = 0;
+    let lastDragTargetKey = null;
+    let cachedPreviewConfig = null;
+    const hysteresisThreshold = 6;
+
+    gridContainer.addEventListener("pointerdown", (e) => {
+      if (!editMode) return;
+      const el = e.target.closest(".btn");
+      if (!el || el.classList.contains("grid-label") || e.target.closest(".button-edit") || e.target.closest(".button-add")) return;
+      dragStartX = e.clientX;
+      dragStartY = e.clientY;
+      dragSource = {
+        layout: el.dataset.layout,
+        row: Number(el.dataset.row),
+        button: Number(el.dataset.button),
+        el,
+      };
+      isDraggingComponent = false;
+      dragTarget = null;
+      lastDragTargetKey = null;
+      cachedPreviewConfig = null;
+    });
+
+    gridContainer.addEventListener("pointermove", (e) => {
+      if (!editMode || !dragSource) return;
+      const dx = e.clientX - dragStartX;
+      const dy = e.clientY - dragStartY;
+      if (!isDraggingComponent && Math.hypot(dx, dy) > 8) {
+        isDraggingComponent = true;
+        originalConfigSnapshot = JSON.parse(JSON.stringify(activeConfig));
+        dragSource.el.classList.add("dragging");
+      }
+      if (!isDraggingComponent) return;
+
+      if (dragTarget && Math.hypot(e.clientX - lastMoveX, e.clientY - lastMoveY) < hysteresisThreshold) {
+        return;
+      }
+
+      e.preventDefault();
+      const elemBelow = document.elementFromPoint(e.clientX, e.clientY);
+      const targetBtn = elemBelow ? elemBelow.closest(".btn") : null;
+
+      if (targetBtn && targetBtn !== dragSource.el) {
+        const rect = targetBtn.getBoundingClientRect();
+        const relY = (e.clientY - rect.top) / rect.height;
+        const relX = (e.clientX - rect.left) / rect.width;
+
+        let position = "right";
+        const isSameTargetBtn = dragTarget && dragTarget.row === Number(targetBtn.dataset.row) && dragTarget.layout === targetBtn.dataset.layout;
+
+        if (isSameTargetBtn && (dragTarget.position === "top" || dragTarget.position === "bottom") && relY >= 0.15 && relY <= 0.85) {
+          position = dragTarget.position;
+        } else if (isSameTargetBtn && (dragTarget.position === "left" || dragTarget.position === "right") && relY >= 0.08 && relY <= 0.92) {
+          position = dragTarget.position;
+        } else {
+          if (relY < 0.08) {
+            position = "top";
+          } else if (relY > 0.92) {
+            position = "bottom";
+          } else if (relX < 0.5) {
+            position = "left";
+          } else {
+            position = "right";
+          }
+        }
+
+        const newTarget = {
+          layout: targetBtn.dataset.layout,
+          row: Number(targetBtn.dataset.row),
+          button: Number(targetBtn.dataset.button),
+          position,
+        };
+
+        const targetKey = `${newTarget.layout}-${newTarget.row}-${newTarget.button}-${newTarget.position}`;
+
+        if (targetKey !== lastDragTargetKey) {
+          dragTarget = newTarget;
+          lastDragTargetKey = targetKey;
+          lastMoveX = e.clientX;
+          lastMoveY = e.clientY;
+
+          gridContainer.querySelectorAll(".btn").forEach(b => {
+            b.classList.remove("drop-left", "drop-right", "drop-top", "drop-bottom");
+          });
+          if (position === "top") targetBtn.classList.add("drop-top");
+          else if (position === "bottom") targetBtn.classList.add("drop-bottom");
+          else if (position === "left") targetBtn.classList.add("drop-left");
+          else targetBtn.classList.add("drop-right");
+
+          if (originalConfigSnapshot) {
+            cachedPreviewConfig = simulateMove(originalConfigSnapshot, dragSource, dragTarget);
+            activeConfig = cachedPreviewConfig;
+            renderLayouts(activeConfig, dragSource.layout);
+          }
+        }
+      }
+    });
+
+    const finishDragDrop = async (e) => {
+      if (!dragSource) return;
+      if (isDraggingComponent) {
+        e.preventDefault();
+        dragSource.el.classList.remove("dragging");
+        gridContainer.querySelectorAll(".btn").forEach(b => {
+          b.classList.remove("drop-left", "drop-right", "drop-top", "drop-bottom");
+        });
+
+        const source = dragSource;
+        const target = dragTarget;
+        const origConfig = originalConfigSnapshot;
+        dragSource = null;
+        dragTarget = null;
+        originalConfigSnapshot = null;
+        lastDragTargetKey = null;
+        cachedPreviewConfig = null;
+        isDraggingComponent = false;
+
+        if (!target || (source.layout === target.layout && source.row === target.row && source.button === target.button)) {
+          if (origConfig) {
+            activeConfig = origConfig;
+            renderLayouts(activeConfig, source.layout);
+          }
+          return;
+        }
+
+        savingButton = true;
+        try {
+          const snapshot = await editorSnapshot();
+          const response = await fetch("/api/config/yaml", {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              revision: editorRevision,
+              layout: source.layout,
+              row: source.row,
+              button: source.button,
+              target_row: target.row,
+              target_button: target.button,
+              position: target.position,
+            }),
+          });
+          if (!response.ok) {
+            if (origConfig) {
+              activeConfig = origConfig;
+              renderLayouts(activeConfig, source.layout);
+            }
+            throw new Error((await response.text()).trim() || "HTTP " + response.status);
+          }
+          const result = await response.json();
+
+          undoStack.push({
+            yaml: snapshot.yaml,
+            config: snapshot.config,
+            revision: snapshot.revision,
+            selectedRow: target.row,
+            selectedButton: target.button,
+            layout: source.layout,
+          });
+          redoStack.length = 0;
+          updateUndoRedoButtons();
+
+          activeConfig = result.config;
+          editorRevision = result.revision;
+          renderLayouts(activeConfig, source.layout);
+          showError("Component moved.");
+        } catch (error) {
+          if (origConfig) {
+            activeConfig = origConfig;
+            renderLayouts(activeConfig, source.layout);
+          }
+          showError("Could not move component: " + error.message);
+        } finally {
+          savingButton = false;
+        }
+      } else {
+        dragSource = null;
+        isDraggingComponent = false;
+      }
+    };
+
+    gridContainer.addEventListener("pointerup", finishDragDrop);
+    gridContainer.addEventListener("pointercancel", finishDragDrop);
   }
 
   async function editorSnapshot(params = "") {

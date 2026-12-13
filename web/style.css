@@ -859,3 +859,19 @@ body {
   color: #ff9a9a;
   text-decoration: underline wavy #ff9a9a;
 }
+
+.btn.dragging {
+  opacity: 0.5;
+}
+.btn.drop-left {
+  box-shadow: inset 4px 0 0 #238636;
+}
+.btn.drop-right {
+  box-shadow: inset -4px 0 0 #238636;
+}
+.btn.drop-top {
+  box-shadow: inset 0 4px 0 #238636;
+}
+.btn.drop-bottom {
+  box-shadow: inset 0 -4px 0 #238636;
+}

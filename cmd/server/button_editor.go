@@ -15,6 +15,9 @@ type buttonEdit struct {
 	Layout    string        `json:"layout"`
 	Row       *int          `json:"row"`
 	Button    *int          `json:"button"`
+	TargetRow *int          `json:"target_row"`
+	TargetBtn *int          `json:"target_button"`
+	Position  string        `json:"position"`
 	Insert    string        `json:"insert"`
 	InsertRow string        `json:"insert_row"`
 	Delete    bool          `json:"delete"`
@@ -256,7 +259,17 @@ func editButtonYAML(data []byte, edit buttonEdit) ([]byte, error) {
 	if edit.Insert != "" && edit.Insert != "before" && edit.Insert != "after" {
 		return nil, fmt.Errorf("insert must be before or after")
 	}
-	if edit.Insert == "" && edit.InsertRow == "" && !edit.Delete && !hasChanges {
+	if edit.Position != "" {
+		if edit.TargetRow == nil || edit.TargetBtn == nil {
+			return nil, fmt.Errorf("target row and button are required for move")
+		}
+		if edit.Position != "left" && edit.Position != "right" && edit.Position != "top" && edit.Position != "bottom" {
+			return nil, fmt.Errorf("invalid move position")
+		}
+		if edit.Delete || edit.Insert != "" || edit.InsertRow != "" || hasChanges {
+			return nil, fmt.Errorf("move cannot include delete, insertion, or button changes")
+		}
+	} else if edit.Insert == "" && edit.InsertRow == "" && !edit.Delete && !hasChanges {
 		return nil, fmt.Errorf("no button settings specified")
 	}
 	doc, err := parseEditableYAML(data)
@@ -264,7 +277,86 @@ func editButtonYAML(data []byte, edit buttonEdit) ([]byte, error) {
 		return nil, err
 	}
 	var button *yaml.Node
-	if edit.InsertRow != "" {
+	if edit.Position != "" {
+		srcRow := *edit.Row
+		srcBtn := *edit.Button
+		tgtRow := *edit.TargetRow
+		tgtBtn := *edit.TargetBtn
+
+		if srcRow == tgtRow && (srcBtn == tgtBtn+1 || srcBtn == tgtBtn-1) {
+			srcButtons, err := selectButtons(doc, edit.Layout, srcRow)
+			if err != nil {
+				return nil, err
+			}
+			if srcBtn < 0 || srcBtn >= len(srcButtons.Content) || tgtBtn < 0 || tgtBtn >= len(srcButtons.Content) {
+				return nil, fmt.Errorf("button not found")
+			}
+			srcButtons.Content[srcBtn], srcButtons.Content[tgtBtn] = srcButtons.Content[tgtBtn], srcButtons.Content[srcBtn]
+			return encodeEditedYAML(doc)
+		}
+
+		rows, err := selectRows(doc, edit.Layout)
+		if err != nil {
+			return nil, err
+		}
+		if srcRow < 0 || srcRow >= len(rows.Content) {
+			return nil, fmt.Errorf("source row not found")
+		}
+		srcButtons, err := selectButtons(doc, edit.Layout, srcRow)
+		if err != nil {
+			return nil, err
+		}
+		if srcBtn < 0 || srcBtn >= len(srcButtons.Content) {
+			return nil, fmt.Errorf("source button not found")
+		}
+		buttonNode := srcButtons.Content[srcBtn]
+
+		if len(srcButtons.Content) == 1 {
+			rows.Content = append(rows.Content[:srcRow], rows.Content[srcRow+1:]...)
+			if srcRow < tgtRow {
+				tgtRow--
+			}
+		} else {
+			srcButtons.Content = append(srcButtons.Content[:srcBtn], srcButtons.Content[srcBtn+1:]...)
+			if srcRow == tgtRow && srcBtn < tgtBtn {
+				tgtBtn--
+			}
+		}
+
+		switch edit.Position {
+		case "left", "right":
+			targetButtons, err := selectButtons(doc, edit.Layout, tgtRow)
+			if err != nil {
+				return nil, err
+			}
+			if tgtBtn < 0 || tgtBtn >= len(targetButtons.Content) {
+				return nil, fmt.Errorf("target button not found")
+			}
+			idx := tgtBtn
+			if edit.Position == "right" {
+				idx++
+			}
+			insertYAMLNode(targetButtons, idx, buttonNode)
+		case "top", "bottom":
+			rows, err = selectRows(doc, edit.Layout)
+			if err != nil {
+				return nil, err
+			}
+			if tgtRow < 0 || tgtRow >= len(rows.Content) {
+				return nil, fmt.Errorf("target row not found")
+			}
+			newRowMap := &yaml.Node{Kind: yaml.MappingNode, Tag: "!!map", Content: []*yaml.Node{
+				{Kind: yaml.ScalarNode, Tag: "!!str", Value: "buttons"},
+				{Kind: yaml.SequenceNode, Tag: "!!seq", Content: []*yaml.Node{buttonNode}},
+			}}
+			idx := tgtRow
+			if edit.Position == "bottom" {
+				idx++
+			}
+			insertYAMLNode(rows, idx, newRowMap)
+		}
+		return encodeEditedYAML(doc)
+	} else if edit.InsertRow != "" {
 		rows, err := selectRows(doc, edit.Layout)
 		if err != nil {
 			return nil, err

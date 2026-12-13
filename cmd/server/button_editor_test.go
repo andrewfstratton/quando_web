@@ -757,3 +757,29 @@ func TestButtonEditorEditsWeight(t *testing.T) {
 		t.Fatalf("negative row weight response = %d, want 400", response.Code)
 	}
 }
+
+func TestButtonEditorMoveComponent(t *testing.T) {
+	initial := []byte("landscape:\n  rows:\n    - buttons:\n        - label: A\n          action: {type: key, keys: a}\n        - label: B\n          action: {type: key, keys: b}\n")
+	path := filepath.Join(t.TempDir(), "config.yaml")
+	if err := os.WriteFile(path, initial, 0600); err != nil {
+		t.Fatal(err)
+	}
+	handler := newConfigEditorHandler(path)
+
+	response := editorRequest(t, handler, http.MethodPatch, map[string]any{
+		"revision": configRevision(initial), "layout": "landscape",
+		"row": 0, "button": 0, "target_row": 0, "target_button": 1, "position": "right",
+	})
+	if response.Code != http.StatusOK {
+		t.Fatalf("move component = %d %q", response.Code, response.Body.String())
+	}
+	var result editableConfig
+	if err := json.Unmarshal(response.Body.Bytes(), &result); err != nil {
+		t.Fatal(err)
+	}
+	buttons := result.Config.Landscape.Rows[0].Buttons
+	if len(buttons) != 2 || buttons[0].Label != "B" || buttons[1].Label != "A" {
+		t.Fatalf("unexpected button order after move: %v, %v", buttons[0].Label, buttons[1].Label)
+	}
+}
+
