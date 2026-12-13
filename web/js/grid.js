@@ -68,6 +68,20 @@ const GRID = (function () {
     }
   }
 
+  function saveClientState() {
+    try {
+      const state = {
+        editMode,
+        selectedLayout,
+        selectedRow,
+        selectedButtonIndex,
+      };
+      sessionStorage.setItem("quando_client_state", JSON.stringify(state));
+    } catch (e) {
+      // Ignore
+    }
+  }
+
   async function apiFetch(url, options = {}) {
     const resp = await fetch(url, options);
     if (!resp.ok) {
@@ -986,6 +1000,7 @@ const GRID = (function () {
         selectedRow = Number(el.dataset.row);
         selectedButtonIndex = Number(el.dataset.button);
         renderLayouts(activeConfig, selectedLayout);
+        saveClientState();
       }
     });
 
@@ -1303,6 +1318,7 @@ const GRID = (function () {
       document.getElementById("controller").classList.toggle("editing", editMode);
       updateUndoRedoButtons();
       updateModeUI();
+      saveClientState();
     } catch (error) {
       showError("Could not switch mode: " + error.message);
       updateModeUI();
@@ -1883,6 +1899,7 @@ const GRID = (function () {
         currentConfig &&
         JSON.stringify(currentConfig) !== JSON.stringify(activeConfig)
       ) {
+        saveClientState();
         refreshStarted = true;
         window.location.reload();
       }
@@ -1894,6 +1911,7 @@ const GRID = (function () {
           void refreshEditor();
           return;
         }
+        saveClientState();
         refreshStarted = true;
         window.location.reload();
         return;
@@ -1949,6 +1967,23 @@ const GRID = (function () {
       setupMenu();
       updateModeUI();
       updateUndoRedoButtons();
+
+      try {
+        const saved = sessionStorage.getItem("quando_client_state");
+        if (saved) {
+          const state = JSON.parse(saved);
+          if (state.editMode) {
+            editMode = true;
+            document.getElementById("controller").classList.add("editing");
+            updateModeUI();
+          }
+          if (state.selectedLayout) selectedLayout = state.selectedLayout;
+          if (typeof state.selectedRow === "number") selectedRow = state.selectedRow;
+          if (typeof state.selectedButtonIndex === "number") selectedButtonIndex = state.selectedButtonIndex;
+        }
+      } catch (e) {
+        // Ignore
+      }
 
       (async () => {
         const config = await fetchLayout();
