@@ -102,7 +102,7 @@ func mappingValue(node *yaml.Node, name string) (*yaml.Node, error) {
 }
 
 func selectRows(doc *yaml.Node, layout string) (*yaml.Node, error) {
-	if layout != "portrait" && layout != "landscape" {
+	if layout != "portrait" && layout != "landscape" && layout != "gamepad" {
 		return nil, fmt.Errorf("invalid layout")
 	}
 	if len(doc.Content) == 0 {

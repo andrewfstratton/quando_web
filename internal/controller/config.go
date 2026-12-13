@@ -17,6 +17,7 @@ type Config struct {
 	Orientation string `yaml:"orientation" json:"orientation"` // portrait | landscape | auto
 	Portrait    Layout `yaml:"portrait" json:"portrait"`
 	Landscape   Layout `yaml:"landscape" json:"landscape"`
+	Gamepad     Layout `yaml:"gamepad,omitempty" json:"gamepad,omitempty"`
 }
 
 // Layout holds an ordered list of rows for one orientation.
@@ -155,6 +156,43 @@ func Parse(data []byte) (*Config, error) {
 		cfg.Orientation = "landscape"
 	}
 
+	if len(cfg.Gamepad.Rows) == 0 {
+		cfg.Gamepad = Layout{
+			Rows: []Row{
+				{
+					Buttons: []Button{
+						{Label: "L1", Color: "#3498db", Action: Action{Type: "key", Keys: KeyList{"L1"}}},
+						{Label: "L2", Color: "#3498db", Action: Action{Type: "key", Keys: KeyList{"L2"}}},
+						{Label: "R1", Color: "#3498db", Action: Action{Type: "key", Keys: KeyList{"R1"}}},
+						{Label: "R2", Color: "#3498db", Action: Action{Type: "key", Keys: KeyList{"R2"}}},
+					},
+				},
+				{
+					Buttons: []Button{
+						{Label: "Up", Color: "#2ecc71", Action: Action{Type: "key", Keys: KeyList{"Up"}}},
+						{Label: "Down", Color: "#2ecc71", Action: Action{Type: "key", Keys: KeyList{"Down"}}},
+						{Label: "Left", Color: "#2ecc71", Action: Action{Type: "key", Keys: KeyList{"Left"}}},
+						{Label: "Right", Color: "#2ecc71", Action: Action{Type: "key", Keys: KeyList{"Right"}}},
+					},
+				},
+				{
+					Buttons: []Button{
+						{Label: "X", Color: "#e74c3c", Action: Action{Type: "key", Keys: KeyList{"X"}}},
+						{Label: "Y", Color: "#e74c3c", Action: Action{Type: "key", Keys: KeyList{"Y"}}},
+						{Label: "A", Color: "#e74c3c", Action: Action{Type: "key", Keys: KeyList{"A"}}},
+						{Label: "B", Color: "#e74c3c", Action: Action{Type: "key", Keys: KeyList{"B"}}},
+					},
+				},
+				{
+					Buttons: []Button{
+						{Label: "Select", Color: "#95a5a6", Action: Action{Type: "key", Keys: KeyList{"Select"}}},
+						{Label: "Start", Color: "#95a5a6", Action: Action{Type: "key", Keys: KeyList{"Start"}}},
+					},
+				},
+			},
+		}
+	}
+
 	return &cfg, nil
 }
 
@@ -224,6 +262,14 @@ func (c *Config) Validate() error {
 			return fmt.Errorf("portrait row %d: weight must be positive", i+1)
 		}
 		if err := checkButtons(row.Buttons, fmt.Sprintf("portrait row %d", i+1)); err != nil {
+			return err
+		}
+	}
+	for i, row := range c.Gamepad.Rows {
+		if row.Weight < 0 {
+			return fmt.Errorf("gamepad row %d: weight must be positive", i+1)
+		}
+		if err := checkButtons(row.Buttons, fmt.Sprintf("gamepad row %d", i+1)); err != nil {
 			return err
 		}
 	}

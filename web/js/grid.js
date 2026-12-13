@@ -7,6 +7,7 @@ const GRID = (function () {
   const undoStack = [];
   const redoStack = [];
   let activeConfig = null;
+  let currentMode = "control";
   let editMode = false;
   let editorRevision = "";
   let selectedButton = null;
@@ -109,14 +110,28 @@ const GRID = (function () {
   function updateModeUI() {
     const controlBtn = document.getElementById("mode-control-btn");
     const editBtn = document.getElementById("mode-edit-btn");
-    if (controlBtn && editBtn) {
-      controlBtn.classList.toggle("active", !editMode);
-      controlBtn.setAttribute("aria-checked", String(!editMode));
-      editBtn.classList.toggle("active", editMode);
-      editBtn.setAttribute("aria-checked", String(editMode));
-      controlBtn.disabled = false;
-      editBtn.disabled = false;
+    const gamepadBtn = document.getElementById("mode-gamepad-btn");
+    if (controlBtn) {
+      controlBtn.classList.toggle("active", currentMode === "control");
+      controlBtn.setAttribute("aria-checked", String(currentMode === "control"));
     }
+    if (editBtn) {
+      editBtn.classList.toggle("active", currentMode === "edit");
+      editBtn.setAttribute("aria-checked", String(currentMode === "edit"));
+    }
+    if (gamepadBtn) {
+      gamepadBtn.classList.toggle("active", currentMode === "gamepad");
+      gamepadBtn.setAttribute("aria-checked", String(currentMode === "gamepad"));
+    }
+
+    const historyControls = document.getElementById("history-controls");
+    if (historyControls) {
+      historyControls.hidden = currentMode !== "edit";
+    }
+    const undoBtn = document.getElementById("undo-button");
+    const redoBtn = document.getElementById("redo-button");
+    if (undoBtn) undoBtn.disabled = !editMode || undoStack.length === 0;
+    if (redoBtn) redoBtn.disabled = !editMode || redoStack.length === 0;
   }
 
   async function undoButtonEdit() {
@@ -306,10 +321,17 @@ const GRID = (function () {
     if (redoButton) {
       redoButton.addEventListener("click", () => void redoButtonEdit());
     }
+    const gamepadBtn = document.getElementById("mode-gamepad-btn");
+    if (controlBtn) controlBtn.addEventListener("click", (e) => { e.stopPropagation(); void switchMode("control"); });
+    if (editBtn) editBtn.addEventListener("click", (e) => { e.stopPropagation(); void switchMode("edit"); });
+    if (gamepadBtn) gamepadBtn.addEventListener("click", (e) => { e.stopPropagation(); void switchMode("gamepad"); });
+
     const modeToggle = document.getElementById("mode-toggle");
     if (modeToggle) {
-      modeToggle.addEventListener("click", () => {
-        void switchMode();
+      modeToggle.addEventListener("click", (e) => {
+        if (e.target === modeToggle || e.target.tagName !== "BUTTON") {
+          void switchMode();
+        }
       });
     }
 
@@ -517,14 +539,15 @@ const GRID = (function () {
 
       row.buttons.forEach((btn, buttonIndex) => {
         const isLabel = btn.kind === "label";
-        const isSelected = editMode && orientation === selectedLayout && rowIndex === selectedRow && buttonIndex === selectedButtonIndex;
+        const isConfiguring = editMode || currentMode === "gamepad";
+        const isSelected = isConfiguring && orientation === selectedLayout && rowIndex === selectedRow && buttonIndex === selectedButtonIndex;
         const btnWeight = btn.weight && btn.weight > 0 ? btn.weight : 100;
 
-        const el = document.createElement(isLabel && !editMode ? "div" : "button");
+        const el = document.createElement(isLabel && !isConfiguring ? "div" : "button");
         el.className = isLabel ? "btn grid-label" : "btn";
         if (isSelected) el.classList.add("selected");
-        if (isLabel && editMode) el.setAttribute("aria-label", `Edit label ${btn.label || "(empty)"}`);
-        if (isLabel && !editMode && !btn.label) el.setAttribute("aria-hidden", "true");
+        if (isLabel && isConfiguring) el.setAttribute("aria-label", `Edit label ${btn.label || "(empty)"}`);
+        if (isLabel && !isConfiguring && !btn.label) el.setAttribute("aria-hidden", "true");
         el.style.backgroundColor = btn.color || (isLabel ? "transparent" : "#3498db");
         el.style.setProperty("--item-weight", btnWeight);
         el.style.setProperty("--total-weight", totalWeight);
@@ -540,7 +563,7 @@ const GRID = (function () {
         el.textContent = btn.label;
         rowElement.appendChild(el);
 
-        if (editMode && isSelected) {
+        if (isConfiguring && isSelected) {
           let prevWeight = 0;
           for (let i = 0; i < buttonIndex; i++) {
             prevWeight += (row.buttons[i].weight && row.buttons[i].weight > 0 ? row.buttons[i].weight : 100);
@@ -668,6 +691,11 @@ const GRID = (function () {
     if (!layoutContainer) return;
 
     layoutContainer.replaceChildren();
+
+    if (currentMode === "gamepad") {
+      renderGrid(config.gamepad && config.gamepad.rows ? config.gamepad.rows : [], layoutContainer, "gamepad");
+      return;
+    }
 
     if (selectedLayout) {
       renderGrid(config[selectedLayout].rows || [], layoutContainer, selectedLayout);
@@ -966,7 +994,7 @@ const GRID = (function () {
 
     gridContainer.addEventListener("pointerdown", (e) => {
       const el = e.target.closest(".btn");
-      if (!el || el.classList.contains("grid-label") || editMode || activePointers.has(e.pointerId)) return;
+      if (!el || el.classList.contains("grid-label") || currentMode !== "control" || activePointers.has(e.pointerId)) return;
       e.preventDefault();
       const state = handleButtonPress(el);
       activePointers.set(e.pointerId, state);
@@ -977,7 +1005,7 @@ const GRID = (function () {
 
     gridContainer.addEventListener("click", (e) => {
       const editControl = e.target.closest(".button-edit");
-      if (editControl && editMode) {
+      if (editControl && (editMode || currentMode === "gamepad")) {
         const el = editControl.parentElement.querySelector(`.btn[data-button="${editControl.dataset.button}"]`);
         void openButtonEditor(el);
         return;
@@ -995,6 +1023,15 @@ const GRID = (function () {
         return;
       }
       const el = e.target.closest(".btn");
+      if (currentMode === "gamepad" && el && !addingButton) {
+        selectedLayout = el.dataset.layout;
+        selectedRow = Number(el.dataset.row);
+        selectedButtonIndex = Number(el.dataset.button);
+        renderLayouts(activeConfig, selectedLayout);
+        saveClientState();
+        void openButtonEditor(el);
+        return;
+      }
       if (editMode && el && !addingButton) {
         selectedLayout = el.dataset.layout;
         selectedRow = Number(el.dataset.row);
@@ -1296,26 +1333,34 @@ const GRID = (function () {
     toggleStates.clear();
   }
 
-  async function switchMode() {
-    const controlBtn = document.getElementById("mode-control-btn");
-    const editBtn = document.getElementById("mode-edit-btn");
+  async function switchMode(targetMode = null) {
     const menuDropdown = document.getElementById("menu-dropdown");
     if (menuDropdown) menuDropdown.hidden = true;
-    if (controlBtn) controlBtn.disabled = true;
-    if (editBtn) editBtn.disabled = true;
     try {
       const snapshot = await editorSnapshot();
-      if (!editMode) releaseHeldControls();
+      if (currentMode !== "control") releaseHeldControls();
       activeConfig = snapshot.config;
       editorRevision = snapshot.revision;
-      editMode = !editMode;
-      if (editMode) {
-        selectedLayout = getCurrentLayoutName(snapshot.config);
+
+      if (targetMode) {
+        currentMode = targetMode;
+      } else {
+        if (currentMode === "control") currentMode = "edit";
+        else if (currentMode === "edit") currentMode = "gamepad";
+        else currentMode = "control";
+      }
+      editMode = currentMode === "edit";
+
+      if (currentMode === "edit" || currentMode === "gamepad") {
+        if (!selectedLayout || (currentMode === "gamepad" && selectedLayout !== "gamepad")) {
+          selectedLayout = currentMode === "gamepad" ? "gamepad" : getCurrentLayoutName(snapshot.config);
+        }
         selectedRow = 0;
         selectedButtonIndex = 0;
       }
+
       renderLayouts(activeConfig);
-      document.getElementById("controller").classList.toggle("editing", editMode);
+      document.getElementById("controller").classList.toggle("editing", currentMode === "edit" || currentMode === "gamepad");
       updateUndoRedoButtons();
       updateModeUI();
       saveClientState();
@@ -1426,7 +1471,7 @@ const GRID = (function () {
     const revision = editorRevision;
     const button = activeConfig[layout].rows[row].buttons[index];
     const action = button.action || {};
-    if (!editMode || revision !== editorRevision || !el.isConnected) return;
+    if (!(editMode || currentMode === "gamepad") || revision !== editorRevision || !el.isConnected) return;
     const form = document.getElementById("button-form");
     const fields = form.elements;
     let kindValue = "button";
