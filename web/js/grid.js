@@ -1068,9 +1068,9 @@ const GRID = (function () {
       group.hidden = isLabel;
     });
 
-    const actionLabel = form.elements.type.closest("label");
-    if (actionLabel) {
-      actionLabel.hidden = isToggle || isLabel;
+    const actionRow = form.elements.type.closest(".form-row, label");
+    if (actionRow) {
+      actionRow.hidden = isToggle || isLabel;
     }
 
     form.querySelectorAll("[data-action]").forEach((group) => {

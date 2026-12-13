@@ -169,7 +169,8 @@ func TestClientPageShowsControlsAndFeedbackWithoutServerDashboard(t *testing.T) 
 		`id="menu-delete"`,
 		`id="button-dialog"`,
 		`id="button-save" disabled`,
-		`<span>Fill Colour</span> <input name="color" type="color"`,
+		`Fill Colour`,
+		`name="color" type="color"`,
 	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("client page does not contain %q", want)

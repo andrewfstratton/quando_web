@@ -55,67 +55,80 @@
         </select>
       </div>
       <fieldset>
-      <label><span>Label</span> <input name="label" type="text"></label>
-      <label data-button-only><span>Action</span>
-        <select name="type">
-          <option value="key">Key</option>
-          <option value="type">Type text</option>
-
-        </select>
-      </label>
-      <div data-action="key">
-        <label for="keys-input" class="field-label">Keys (space separated)</label>
-        <div class="key-input-container">
-          <div id="key-backdrop" class="key-backdrop" aria-hidden="true"></div>
-          <textarea id="keys-input" name="keys" rows="1" autocomplete="off" spellcheck="false"></textarea>
+        <div class="form-row">
+          <label for="field-label" class="row-label">Label</label>
+          <input id="field-label" name="label" type="text" class="row-entry">
         </div>
-        <div class="key-chips">
-          <button type="button" class="key-chip" data-key="Shift">Shift</button>
-          <button type="button" class="key-chip" data-key="Ctrl">Ctrl</button>
-          <button type="button" class="key-chip" data-key="Alt">Alt</button>
-          <button type="button" class="key-chip" data-key="Win">Win</button>
-          <button type="button" class="key-chip" data-key="Backspace">Backspace</button>
-          <button type="button" class="key-chip" data-key="Enter">Enter</button>
-          <button type="button" class="key-chip" data-key="Space">Space</button>
-          <button type="button" class="key-chip" data-key="Tab">Tab</button>
-          <button type="button" class="key-chip" data-key="Escape">Escape</button>
-          <button type="button" class="key-chip" data-key="PageUp">PageUp</button>
-          <button type="button" class="key-chip" data-key="PageDown">PageDown</button>
-          <button type="button" class="key-chip" data-key="Home">Home</button>
-          <button type="button" class="key-chip" data-key="End">End</button>
-          <button type="button" class="key-chip" data-key="Up">Up</button>
-          <button type="button" class="key-chip" data-key="Down">Down</button>
-          <button type="button" class="key-chip" data-key="Left">Left</button>
-          <button type="button" class="key-chip" data-key="Right">Right</button>
-          <button type="button" class="key-chip" data-key="Delete">Delete</button>
-          <button type="button" class="key-chip" data-key="CapsLock">CapsLock</button>
-          <button type="button" class="key-chip" data-key="PrintScreen" disabled title="Unsafe">PrintScreen</button>
-          <button type="button" class="key-chip" data-key="ScrollLock">ScrollLock</button>
-          <button type="button" class="key-chip" data-key="Pause">Pause</button>
-          <button type="button" class="key-chip" data-key="F1" disabled title="Unsafe">F1</button>
-          <button type="button" class="key-chip" data-key="F2">F2</button>
-          <button type="button" class="key-chip" data-key="F3" disabled title="Unsafe">F3</button>
-          <button type="button" class="key-chip" data-key="F4">F4</button>
-          <button type="button" class="key-chip" data-key="F5">F5</button>
-          <button type="button" class="key-chip" data-key="F6">F6</button>
-          <button type="button" class="key-chip" data-key="F7" disabled title="Unsafe">F7</button>
-          <button type="button" class="key-chip" data-key="F8">F8</button>
-          <button type="button" class="key-chip" data-key="F9">F9</button>
-          <button type="button" class="key-chip" data-key="F10">F10</button>
-          <button type="button" class="key-chip" data-key="F11" disabled title="Unsafe">F11</button>
-          <button type="button" class="key-chip" data-key="F12" disabled title="Unsafe">F12</button>
-          <button type="button" class="key-chip" data-key="VolumeMute">VolumeMute</button>
-          <button type="button" class="key-chip" data-key="VolumeUp">VolumeUp</button>
-          <button type="button" class="key-chip" data-key="VolumeDown">VolumeDown</button>
+        <div class="form-row" data-button-only>
+          <label for="field-type" class="row-label">Action</label>
+          <select id="field-type" name="type" class="row-entry">
+            <option value="key">Key</option>
+            <option value="type">Type text</option>
+          </select>
         </div>
-        <div id="key-autocomplete" class="key-autocomplete" hidden></div>
-      </div>
-      <div data-action="type"><label>Text <textarea name="text" rows="3"></textarea></label></div>
-      <label><span>Fill Colour</span> <input name="color" type="color" value="#3498db"></label>
-      <div class="weights-row">
-        <label><span>Weight: Width %</span> <input name="weight" type="number" min="1" step="any" placeholder="100"></label>
-        <label><span>Height %</span> <input name="row_weight" type="number" min="1" step="any" placeholder="100"></label>
-      </div>
+        <div class="form-row" data-action="key">
+          <label for="keys-input" class="row-label">Keys</label>
+          <div class="row-entry">
+            <div class="key-input-container">
+              <div id="key-backdrop" class="key-backdrop" aria-hidden="true"></div>
+              <textarea id="keys-input" name="keys" rows="1" autocomplete="off" spellcheck="false"></textarea>
+            </div>
+            <div class="key-chips">
+              <button type="button" class="key-chip" data-key="Shift">Shift</button>
+              <button type="button" class="key-chip" data-key="Ctrl">Ctrl</button>
+              <button type="button" class="key-chip" data-key="Alt">Alt</button>
+              <button type="button" class="key-chip" data-key="Win">Win</button>
+              <button type="button" class="key-chip" data-key="Backspace">Backspace</button>
+              <button type="button" class="key-chip" data-key="Enter">Enter</button>
+              <button type="button" class="key-chip" data-key="Space">Space</button>
+              <button type="button" class="key-chip" data-key="Tab">Tab</button>
+              <button type="button" class="key-chip" data-key="Escape">Escape</button>
+              <button type="button" class="key-chip" data-key="PageUp">PageUp</button>
+              <button type="button" class="key-chip" data-key="PageDown">PageDown</button>
+              <button type="button" class="key-chip" data-key="Home">Home</button>
+              <button type="button" class="key-chip" data-key="End">End</button>
+              <button type="button" class="key-chip" data-key="Up">Up</button>
+              <button type="button" class="key-chip" data-key="Down">Down</button>
+              <button type="button" class="key-chip" data-key="Left">Left</button>
+              <button type="button" class="key-chip" data-key="Right">Right</button>
+              <button type="button" class="key-chip" data-key="Delete">Delete</button>
+              <button type="button" class="key-chip" data-key="CapsLock">CapsLock</button>
+              <button type="button" class="key-chip" data-key="PrintScreen" disabled title="Unsafe">PrintScreen</button>
+              <button type="button" class="key-chip" data-key="ScrollLock">ScrollLock</button>
+              <button type="button" class="key-chip" data-key="Pause">Pause</button>
+              <button type="button" class="key-chip" data-key="F1" disabled title="Unsafe">F1</button>
+              <button type="button" class="key-chip" data-key="F2">F2</button>
+              <button type="button" class="key-chip" data-key="F3" disabled title="Unsafe">F3</button>
+              <button type="button" class="key-chip" data-key="F4">F4</button>
+              <button type="button" class="key-chip" data-key="F5">F5</button>
+              <button type="button" class="key-chip" data-key="F6">F6</button>
+              <button type="button" class="key-chip" data-key="F7" disabled title="Unsafe">F7</button>
+              <button type="button" class="key-chip" data-key="F8">F8</button>
+              <button type="button" class="key-chip" data-key="F9">F9</button>
+              <button type="button" class="key-chip" data-key="F10">F10</button>
+              <button type="button" class="key-chip" data-key="F11" disabled title="Unsafe">F11</button>
+              <button type="button" class="key-chip" data-key="F12" disabled title="Unsafe">F12</button>
+              <button type="button" class="key-chip" data-key="VolumeMute">VolumeMute</button>
+              <button type="button" class="key-chip" data-key="VolumeUp">VolumeUp</button>
+              <button type="button" class="key-chip" data-key="VolumeDown">VolumeDown</button>
+            </div>
+            <div id="key-autocomplete" class="key-autocomplete" hidden></div>
+          </div>
+        </div>
+        <div class="form-row" data-action="type">
+          <label for="text-input" class="row-label">Text</label>
+          <textarea id="text-input" name="text" rows="3" class="row-entry"></textarea>
+        </div>
+        <div class="form-row">
+          <label for="field-color" class="row-label">Fill Colour</label>
+          <input id="field-color" name="color" type="color" value="#3498db" class="row-entry color-picker">
+        </div>
+        <div class="form-row">
+          <label for="field-weight" class="row-label">Width %</label>
+          <input id="field-weight" name="weight" type="number" min="1" step="any" placeholder="100" class="row-entry-col2">
+          <label for="field-row-weight" class="height-label">Height %</label>
+          <input id="field-row-weight" name="row_weight" type="number" min="1" step="any" placeholder="100" class="row-entry-col4">
+        </div>
 
       <p id="button-error" role="alert"></p>
       <div class="dialog-actions">
