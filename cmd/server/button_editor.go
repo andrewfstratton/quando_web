@@ -28,7 +28,6 @@ type buttonChanges struct {
 	Kind      *string        `json:"kind"`
 	Label     *string        `json:"label"`
 	Color     *string        `json:"color"`
-	Toggle    *bool          `json:"toggle"`
 	Weight    *float64       `json:"weight"`
 	RowWeight *float64       `json:"row_weight"`
 	Action    *actionChanges `json:"action"`
@@ -239,7 +238,7 @@ func editButtonYAML(data []byte, edit buttonEdit) ([]byte, error) {
 		return nil, fmt.Errorf("row and button are required")
 	}
 	changes := edit.Changes
-	hasChanges := !(changes.Kind == nil && changes.Label == nil && changes.Color == nil && changes.Toggle == nil &&
+	hasChanges := !(changes.Kind == nil && changes.Label == nil && changes.Color == nil &&
 		changes.Weight == nil && changes.RowWeight == nil &&
 		(changes.Action == nil || (changes.Action.Type == nil && changes.Action.Keys == nil &&
 			changes.Action.Text == nil)))
@@ -324,7 +323,20 @@ func editButtonYAML(data []byte, edit buttonEdit) ([]byte, error) {
 		}
 
 		switch edit.Position {
-		case "left", "right":
+		case "top":
+			if srcRow != tgtRow {
+				targetButtons, err := selectButtons(doc, edit.Layout, tgtRow)
+				if err != nil {
+					return nil, err
+				}
+				if tgtBtn < 0 || tgtBtn >= len(targetButtons.Content) {
+					return nil, fmt.Errorf("target button not found")
+				}
+				insertYAMLNode(targetButtons, tgtBtn, buttonNode)
+				break
+			}
+			fallthrough
+		case "left":
 			targetButtons, err := selectButtons(doc, edit.Layout, tgtRow)
 			if err != nil {
 				return nil, err
@@ -332,28 +344,29 @@ func editButtonYAML(data []byte, edit buttonEdit) ([]byte, error) {
 			if tgtBtn < 0 || tgtBtn >= len(targetButtons.Content) {
 				return nil, fmt.Errorf("target button not found")
 			}
-			idx := tgtBtn
-			if edit.Position == "right" {
-				idx++
+			insertYAMLNode(targetButtons, tgtBtn, buttonNode)
+		case "bottom":
+			if srcRow != tgtRow {
+				targetButtons, err := selectButtons(doc, edit.Layout, tgtRow)
+				if err != nil {
+					return nil, err
+				}
+				if tgtBtn < 0 || tgtBtn >= len(targetButtons.Content) {
+					return nil, fmt.Errorf("target button not found")
+				}
+				insertYAMLNode(targetButtons, tgtBtn+1, buttonNode)
+				break
 			}
-			insertYAMLNode(targetButtons, idx, buttonNode)
-		case "top", "bottom":
-			rows, err = selectRows(doc, edit.Layout)
+			fallthrough
+		case "right":
+			targetButtons, err := selectButtons(doc, edit.Layout, tgtRow)
 			if err != nil {
 				return nil, err
 			}
-			if tgtRow < 0 || tgtRow >= len(rows.Content) {
-				return nil, fmt.Errorf("target row not found")
+			if tgtBtn < 0 || tgtBtn >= len(targetButtons.Content) {
+				return nil, fmt.Errorf("target button not found")
 			}
-			newRowMap := &yaml.Node{Kind: yaml.MappingNode, Tag: "!!map", Content: []*yaml.Node{
-				{Kind: yaml.ScalarNode, Tag: "!!str", Value: "buttons"},
-				{Kind: yaml.SequenceNode, Tag: "!!seq", Content: []*yaml.Node{buttonNode}},
-			}}
-			idx := tgtRow
-			if edit.Position == "bottom" {
-				idx++
-			}
-			insertYAMLNode(rows, idx, newRowMap)
+			insertYAMLNode(targetButtons, tgtBtn+1, buttonNode)
 		}
 		return encodeEditedYAML(doc)
 	} else if edit.InsertRow != "" {
@@ -445,29 +458,17 @@ func editButtonYAML(data []byte, edit buttonEdit) ([]byte, error) {
 	if changes.Kind != nil {
 		switch *changes.Kind {
 		case "label":
-			if changes.Action != nil || changes.Toggle != nil {
-				return nil, fmt.Errorf("labels cannot include an action or toggle")
+			if changes.Action != nil {
+				return nil, fmt.Errorf("labels cannot include an action")
 			}
 			if err := setYAMLValue(button, "kind", "label"); err != nil {
 				return nil, err
 			}
-			for _, name := range []string{"action", "toggle"} {
-				if err := removeYAMLField(button, name); err != nil {
-					return nil, err
-				}
+			if err := removeYAMLField(button, "action"); err != nil {
+				return nil, err
 			}
 		case "button":
 			if err := removeYAMLField(button, "kind"); err != nil {
-				return nil, err
-			}
-			if err := removeYAMLField(button, "toggle"); err != nil {
-				return nil, err
-			}
-		case "toggle":
-			if err := removeYAMLField(button, "kind"); err != nil {
-				return nil, err
-			}
-			if err := setYAMLValue(button, "toggle", true); err != nil {
 				return nil, err
 			}
 		default:
@@ -478,8 +479,8 @@ func editButtonYAML(data []byte, edit buttonEdit) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	if kind != nil && kind.Value == "label" && (changes.Action != nil || changes.Toggle != nil) {
-		return nil, fmt.Errorf("labels cannot include an action or toggle")
+	if kind != nil && kind.Value == "label" && changes.Action != nil {
+		return nil, fmt.Errorf("labels cannot include an action")
 	}
 	for _, field := range []struct {
 		name  string
@@ -488,7 +489,6 @@ func editButtonYAML(data []byte, edit buttonEdit) ([]byte, error) {
 	}{
 		{"label", edit.Changes.Label != nil, edit.Changes.Label},
 		{"color", edit.Changes.Color != nil, edit.Changes.Color},
-		{"toggle", edit.Changes.Toggle != nil, edit.Changes.Toggle},
 		{"weight", edit.Changes.Weight != nil, edit.Changes.Weight},
 	} {
 		if field.set {

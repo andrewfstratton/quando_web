@@ -339,6 +339,7 @@ body {
   white-space: nowrap;
 }
 #button-dialog div[data-action="key"] .row-label,
+#button-dialog div[data-action="toggle"] .row-label,
 #button-dialog div[data-action="type"] .row-label {
   align-self: start;
   margin-top: 6px;
@@ -680,7 +681,8 @@ body {
 
 /* ========== Key Chips & Autocomplete ========== */
 
-#button-dialog div[data-action="key"] {
+#button-dialog div[data-action="key"],
+#button-dialog div[data-action="toggle"] {
   position: relative;
 }
 

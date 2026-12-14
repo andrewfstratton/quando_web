@@ -37,7 +37,6 @@ type Button struct {
 	Label  string  `yaml:"label" json:"label"`
 	Color  string  `yaml:"color" json:"color"`
 	Action Action  `yaml:"action" json:"action"`
-	Toggle bool    `yaml:"toggle" json:"toggle"` // toggle button: alternates between on/off on each press
 	Weight float64 `yaml:"weight,omitempty" json:"weight,omitempty"`
 }
 
@@ -78,10 +77,11 @@ func (keys *KeyList) UnmarshalYAML(node *yaml.Node) error {
 
 // Action describes what a button does. type is one of:
 //
-//	key   - hold-to-hold: press on touch-down, release on touch-up/drag-off
-//	type  - tap-to-fire: send a single "type" message
+//	key    - hold-to-hold: press on touch-down, release on touch-up/drag-off
+//	type   - tap-to-fire: send a single "type" message
+//	toggle - toggle: toggles the key on a component press
 type Action struct {
-	Type string   `yaml:"type" json:"type"` // key | type
+	Type string   `yaml:"type" json:"type"` // key | type | toggle
 	Keys KeyList  `yaml:"keys" json:"keys"`
 	Text string   `yaml:"text" json:"text"`
 }
@@ -231,17 +231,13 @@ func (c *Config) Validate() error {
 				return fmt.Errorf("%s item %d (%q): weight must be positive", context, i+1, b.Label)
 			}
 			if b.Kind == "label" {
-				if b.Toggle || b.Action.Type != "" || len(b.Action.Keys) != 0 ||
+				if b.Action.Type != "" || len(b.Action.Keys) != 0 ||
 					b.Action.Text != "" {
-					return fmt.Errorf("%s label %d must not have an action or toggle", context, i+1)
+					return fmt.Errorf("%s label %d must not have an action", context, i+1)
 				}
 				continue
 			}
-			// toggle buttons must have an action with a type (press/release, type, etc.)
-			if b.Toggle && b.Action.Type == "" {
-				return fmt.Errorf("%s button %d (%q): toggle buttons must specify an action type", context, i+1, b.Label)
-			}
-			if b.Action.Type == "key" {
+			if b.Action.Type == "key" || b.Action.Type == "toggle" {
 				if err := validateKeys(b.Action.Keys); err != nil {
 					return fmt.Errorf("%s button %d (%q): %w", context, i+1, b.Label, err)
 				}

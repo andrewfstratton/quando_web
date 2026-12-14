@@ -43,7 +43,7 @@ portrait:
 	request := map[string]any{
 		"revision": configRevision([]byte(initial)), "layout": "landscape", "row": 0, "button": 0,
 		"changes": map[string]any{
-			"label": "Diagonal", "toggle": true,
+			"label": "Diagonal",
 			"action": map[string]any{"keys": []string{"w", "a", "Shift"}},
 		},
 	}
@@ -56,7 +56,7 @@ portrait:
 		t.Fatal(err)
 	}
 	b := result.Config.Landscape.Rows[0].Buttons[0]
-	if b.Label != "Diagonal" || !b.Toggle || !reflect.DeepEqual(b.Action.Keys, controller.KeyList{"w", "a", "Shift"}) {
+	if b.Label != "Diagonal" || !reflect.DeepEqual(b.Action.Keys, controller.KeyList{"w", "a", "Shift"}) {
 		t.Fatalf("edited button = %+v", b)
 	}
 	if result.Config.Landscape.Rows[0].Buttons[1].Label != "Other" || result.Config.Portrait.Rows[0].Buttons[0].Label != "Portrait" {
@@ -86,7 +86,6 @@ func TestButtonEditorConvertsLabels(t *testing.T) {
     - buttons:
         - label: Original
           color: "#3498db"
-          toggle: true
           action: {type: key, keys: a}
         - label: Other
           action: {type: key, keys: b}
@@ -110,7 +109,7 @@ func TestButtonEditorConvertsLabels(t *testing.T) {
 	}
 	label := result.Config.Landscape.Rows[0].Buttons[0]
 	if label.Kind != "label" || label.Label != "" || label.Color != "#1a1a2e" ||
-		label.Toggle || label.Action.Type != "" {
+		label.Action.Type != "" {
 		t.Fatalf("label = %+v", label)
 	}
 	saved, err := os.ReadFile(path)
@@ -505,7 +504,7 @@ portrait:
 				button := row.Buttons[0]
 				labels = append(labels, button.Label)
 				if button.Label == "" && (button.Kind != "label" || button.Color != "" ||
-					button.Toggle || button.Action.Type != "") {
+					button.Action.Type != "") {
 					t.Fatalf("new row should contain an empty label without an action: %+v", button)
 				}
 			}
@@ -528,7 +527,7 @@ portrait:
 			if err != nil {
 				t.Fatal(err)
 			}
-			for _, name := range []string{"action", "color", "toggle"} {
+			for _, name := range []string{"action", "color"} {
 				field, err := mappingValue(node, name)
 				if err != nil || field != nil {
 					t.Fatalf("new label has %s = %+v, error %v", name, field, err)
@@ -687,6 +686,7 @@ func TestButtonEditorChangesDifferentActionSettings(t *testing.T) {
 		check  func(controller.Action) bool
 	}{
 		{map[string]any{"type": "type", "text": "hello"}, func(a controller.Action) bool { return a.Type == "type" && a.Text == "hello" }},
+		{map[string]any{"type": "toggle", "keys": []string{"b"}}, func(a controller.Action) bool { return a.Type == "toggle" && reflect.DeepEqual(a.Keys, controller.KeyList{"b"}) }},
 	}
 	for _, tc := range tests {
 		t.Run(tc.action["type"].(string), func(t *testing.T) {

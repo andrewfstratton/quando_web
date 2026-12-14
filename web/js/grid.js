@@ -553,7 +553,6 @@ const GRID = (function () {
         el.style.setProperty("--total-weight", totalWeight);
         el.dataset.actionType = (btn.action || {}).type || "";
         el.dataset.config = JSON.stringify(btn.action || {});
-        el.dataset.toggle = btn.toggle ? "true" : "false";
         el.dataset.layout = orientation;
         el.dataset.row = rowIndex;
         el.dataset.button = buttonIndex;
@@ -749,14 +748,14 @@ const GRID = (function () {
 
   function getActionConfig(el) {
     const config = JSON.parse(el.dataset.config);
-    if (config.type !== "key" || el.dataset.toggle === "true") {
+    if (config.type !== "key" && config.type !== "toggle") {
       return config;
     }
 
     const modifiers = new Map();
     const addActiveModifier = (button) => {
       const buttonConfig = JSON.parse(button.dataset.config);
-      if (buttonConfig.type !== "key") return;
+      if (buttonConfig.type !== "key" && buttonConfig.type !== "toggle") return;
       const keys = buttonConfig.keys || [];
       for (const key of keys) {
         const modifier = modifierName(key);
@@ -768,7 +767,7 @@ const GRID = (function () {
       if (isOn && button.isConnected) addActiveModifier(button);
     });
     activePointers.forEach((state) => {
-      if (state.el.isConnected && state.el.dataset.toggle !== "true") {
+      if (state.el.isConnected) {
         addActiveModifier(state.el);
       }
     });
@@ -788,7 +787,7 @@ const GRID = (function () {
       pendingAction: getActionConfig(el),
     };
 
-    const isToggle = el.dataset.toggle === "true";
+    const isToggle = state.actionType === "toggle";
 
     if (state.actionType === "key" && !isToggle) {
       sendAction("press", el, state.pendingAction);
@@ -799,7 +798,7 @@ const GRID = (function () {
   function handleDragOff(state, clientX, clientY, cancelled) {
     const { el, actionType, pendingAction } = state;
     const outside = cancelled || isOutsideButton(el, clientX, clientY);
-    const isToggle = el.dataset.toggle === "true";
+    const isToggle = actionType === "toggle";
     const toggleOn = toggleStates.get(el) || false;
 
     if (isToggle && !outside) {
@@ -859,6 +858,7 @@ const GRID = (function () {
 
   let toastTimer = null;
   function showError(message) {
+    console.info(message);
     const toast = document.getElementById("error-toast");
     if (!toast) return;
     toast.textContent = message;
@@ -887,13 +887,13 @@ const GRID = (function () {
       let newIndex = 0;
       if (kind === "row") {
         newRow = rows.length === 0 ? 0 : row + (side === "after" ? 1 : 0);
-        rows.splice(newRow, 0, { buttons: [{ kind: "label", label: "", color: "", action: {}, toggle: false }] });
+        rows.splice(newRow, 0, { buttons: [{ kind: "label", label: "", color: "", action: {} }] });
       } else {
         newRow = row;
         newIndex = index + (side === "after" ? 1 : 0);
         const buttons = [...rows[row].buttons];
         buttons.splice(newIndex, 0, {
-          label: "New button", color: "#3498db", action: { type: "key", keys: [] }, toggle: false,
+          label: "New button", color: "#3498db", action: { type: "key", keys: [] },
         });
         rows[row] = { ...rows[row], buttons };
       }
@@ -1068,74 +1068,18 @@ const GRID = (function () {
     });
   }
 
-  function simulateMove(config, source, target) {
-    const cfg = JSON.parse(JSON.stringify(config));
-    const rows = cfg[source.layout].rows;
-    if (!rows || !rows[source.row] || !rows[source.row].buttons) return cfg;
-
-    const sourceRowButtons = rows[source.row].buttons;
-    if (source.button < 0 || source.button >= sourceRowButtons.length) return cfg;
-
-    if (source.layout === target.layout && source.row === target.row && Math.abs(source.button - target.button) === 1) {
-      const targetButtons = rows[target.row].buttons;
-      if (target.button >= 0 && target.button < targetButtons.length) {
-        const temp = sourceRowButtons[source.button];
-        sourceRowButtons[source.button] = targetButtons[target.button];
-        targetButtons[target.button] = temp;
-      }
-      return cfg;
-    }
-
-    const [movedButton] = sourceRowButtons.splice(source.button, 1);
-    let targetRowIdx = target.row;
-
-    if (sourceRowButtons.length === 0) {
-      rows.splice(source.row, 1);
-      if (source.row < targetRowIdx) {
-        targetRowIdx--;
-      }
-    } else if (source.row === target.row && source.button < target.button) {
-      target.button--;
-    }
-
-    switch (target.position) {
-      case "left":
-      case "right": {
-        if (targetRowIdx < 0 || targetRowIdx >= rows.length) return cfg;
-        const targetButtons = rows[targetRowIdx].buttons;
-        let idx = target.button;
-        if (target.position === "right") idx++;
-        if (idx < 0) idx = 0;
-        if (idx > targetButtons.length) idx = targetButtons.length;
-        targetButtons.splice(idx, 0, movedButton);
-        break;
-      }
-      case "top":
-      case "bottom": {
-        if (targetRowIdx < 0 || targetRowIdx > rows.length) return cfg;
-        let idx = targetRowIdx;
-        if (target.position === "bottom") idx++;
-        rows.splice(idx, 0, { buttons: [movedButton] });
-        break;
-      }
-    }
-    return cfg;
-  }
-
   function setupDragAndDrop() {
     const gridContainer = document.getElementById("controller");
     if (!gridContainer) return;
 
     let dragSource = null;
     let dragTarget = null;
-    let originalConfigSnapshot = null;
     let isDraggingComponent = false;
     let dragStartX = 0;
     let dragStartY = 0;
     let lastMoveX = 0;
     let lastMoveY = 0;
     let lastDragTargetKey = null;
-    let cachedPreviewConfig = null;
     const hysteresisThreshold = 6;
 
     gridContainer.addEventListener("pointerdown", (e) => {
@@ -1153,7 +1097,6 @@ const GRID = (function () {
       isDraggingComponent = false;
       dragTarget = null;
       lastDragTargetKey = null;
-      cachedPreviewConfig = null;
     });
 
     gridContainer.addEventListener("pointermove", (e) => {
@@ -1162,7 +1105,6 @@ const GRID = (function () {
       const dy = e.clientY - dragStartY;
       if (!isDraggingComponent && Math.hypot(dx, dy) > 8) {
         isDraggingComponent = true;
-        originalConfigSnapshot = JSON.parse(JSON.stringify(activeConfig));
         dragSource.el.classList.add("dragging");
       }
       if (!isDraggingComponent) return;
@@ -1221,12 +1163,6 @@ const GRID = (function () {
           else if (position === "bottom") targetBtn.classList.add("drop-bottom");
           else if (position === "left") targetBtn.classList.add("drop-left");
           else targetBtn.classList.add("drop-right");
-
-          if (originalConfigSnapshot) {
-            cachedPreviewConfig = simulateMove(originalConfigSnapshot, dragSource, dragTarget);
-            activeConfig = cachedPreviewConfig;
-            renderLayouts(activeConfig, dragSource.layout);
-          }
         }
       }
     });
@@ -1242,25 +1178,19 @@ const GRID = (function () {
 
         const source = dragSource;
         const target = dragTarget;
-        const origConfig = originalConfigSnapshot;
         dragSource = null;
         dragTarget = null;
-        originalConfigSnapshot = null;
         lastDragTargetKey = null;
-        cachedPreviewConfig = null;
         isDraggingComponent = false;
 
         if (!target || (source.layout === target.layout && source.row === target.row && source.button === target.button)) {
-          if (origConfig) {
-            activeConfig = origConfig;
-            renderLayouts(activeConfig, source.layout);
-          }
           return;
         }
 
         savingButton = true;
         try {
           const snapshot = await editorSnapshot();
+          editorRevision = snapshot.revision;
           const response = await fetch("/api/config/yaml", {
             method: "PATCH",
             headers: { "Content-Type": "application/json" },
@@ -1275,10 +1205,6 @@ const GRID = (function () {
             }),
           });
           if (!response.ok) {
-            if (origConfig) {
-              activeConfig = origConfig;
-              renderLayouts(activeConfig, source.layout);
-            }
             throw new Error((await response.text()).trim() || "HTTP " + response.status);
           }
           const result = await response.json();
@@ -1374,7 +1300,6 @@ const GRID = (function () {
     const form = document.getElementById("button-form");
     const kind = form.elements.kind.value;
     const isLabel = kind === "label";
-    const isToggle = kind === "toggle";
 
     form.querySelectorAll("[data-button-only]").forEach((group) => {
       group.hidden = isLabel;
@@ -1382,12 +1307,13 @@ const GRID = (function () {
 
     const actionRow = form.elements.type.closest(".form-row, label");
     if (actionRow) {
-      actionRow.hidden = isToggle || isLabel;
+      actionRow.hidden = isLabel;
     }
 
     form.querySelectorAll("[data-action]").forEach((group) => {
-      const activeType = isToggle ? "key" : form.elements.type.value;
-      group.hidden = isLabel || group.dataset.action !== activeType;
+      const activeType = form.elements.type.value;
+      const actions = group.dataset.action.split(/\s+/);
+      group.hidden = isLabel || !actions.includes(activeType);
     });
   }
 
@@ -1477,8 +1403,6 @@ const GRID = (function () {
     let kindValue = "button";
     if (button.kind === "label") {
       kindValue = "label";
-    } else if (button.toggle) {
-      kindValue = "toggle";
     }
     fields.kind.value = kindValue;
     fields.label.value = button.label || "";
@@ -1597,17 +1521,12 @@ const GRID = (function () {
 
     if (kind === "label") return changes;
 
-    const isToggle = kind === "toggle";
-    if (isToggle !== (selectedButton.originalKind === "toggle")) {
-      changes.toggle = isToggle;
-    }
-
-    const type = isToggle ? "key" : fields.type.value;
+    const type = fields.type.value;
     if (type !== selectedButton.originalActionType) {
       actionChanges.type = type;
     }
 
-    if (type === "key") {
+    if (type === "key" || type === "toggle") {
       const tokens = fields.keys.value.split(/\s+/).map((key) => key.trim()).filter(Boolean);
       const validKeys = [...new Set(tokens.filter((k) => isKeyValid(k)).map((k) => normalizeKeyName(k)))];
       if (JSON.stringify(validKeys) !== JSON.stringify(selectedButton.originalKeys)) {
@@ -1647,8 +1566,8 @@ const GRID = (function () {
 
     const changes = buttonChanges();
     const kind = fields.kind?.value;
-    const type = kind === "toggle" ? "key" : fields.type?.value;
-    const isKeyWithoutKeys = kind !== "label" && type === "key" &&
+    const type = fields.type?.value;
+    const isKeyWithoutKeys = kind !== "label" && (type === "key" || type === "toggle") &&
       (changes.action?.keys ?? selectedButton.button.action?.keys ?? []).length === 0;
 
     if (!selectedButton.newRow && !Object.keys(changes).length) {

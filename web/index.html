@@ -51,7 +51,6 @@
         <h2 id="button-dialog-title">Component</h2>
         <select name="kind" aria-label="Component type">
           <option value="button">Button</option>
-          <option value="toggle">Toggle Button</option>
           <option value="label">Label</option>
         </select>
       </div>
@@ -64,10 +63,11 @@
           <label for="field-type" class="row-label">Action</label>
           <select id="field-type" name="type" class="row-entry">
             <option value="key">Key</option>
-            <option value="type">Type text</option>
+            <option value="toggle">Toggle Key</option>
+            <option value="type">Type</option>
           </select>
         </div>
-        <div class="form-row" data-action="key">
+        <div class="form-row" data-action="key toggle">
           <label for="keys-input" class="row-label">Keys</label>
           <div class="row-entry">
             <div class="key-input-container">
