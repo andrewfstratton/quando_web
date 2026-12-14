@@ -51,6 +51,7 @@
         <h2 id="button-dialog-title">Component</h2>
         <select name="kind" aria-label="Component type">
           <option value="button">Button</option>
+          <option value="game_button">Game Button</option>
           <option value="label">Label</option>
         </select>
       </div>
@@ -58,6 +59,29 @@
         <div class="form-row">
           <label for="field-label" class="row-label">Label</label>
           <input id="field-label" name="label" type="text" class="row-entry">
+        </div>
+        <div class="form-row" data-game-button-only>
+          <label for="field-gamepad-input" class="row-label">Gamepad Input</label>
+          <select id="field-gamepad-input" name="gamepad_input" class="row-entry">
+            <option value="">(none)</option>
+            <option value="A">A</option>
+            <option value="B">B</option>
+            <option value="X">X</option>
+            <option value="Y">Y</option>
+            <option value="L1">L1</option>
+            <option value="R1">R1</option>
+            <option value="L2">L2</option>
+            <option value="R2">R2</option>
+            <option value="Select">Select</option>
+            <option value="Start">Start</option>
+            <option value="L3">L3</option>
+            <option value="R3">R3</option>
+            <option value="Up">Up</option>
+            <option value="Down">Down</option>
+            <option value="Left">Left</option>
+            <option value="Right">Right</option>
+            <option value="Home">Home</option>
+          </select>
         </div>
         <div class="form-row" data-button-only>
           <label for="field-type" class="row-label">Action</label>

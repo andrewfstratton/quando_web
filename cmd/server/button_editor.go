@@ -25,12 +25,13 @@ type buttonEdit struct {
 }
 
 type buttonChanges struct {
-	Kind      *string        `json:"kind"`
-	Label     *string        `json:"label"`
-	Color     *string        `json:"color"`
-	Weight    *float64       `json:"weight"`
-	RowWeight *float64       `json:"row_weight"`
-	Action    *actionChanges `json:"action"`
+	Kind         *string        `json:"kind"`
+	Label        *string        `json:"label"`
+	Color        *string        `json:"color"`
+	GamepadInput *string        `json:"gamepad_input"`
+	Weight       *float64       `json:"weight"`
+	RowWeight    *float64       `json:"row_weight"`
+	Action       *actionChanges `json:"action"`
 }
 
 func (c *buttonChanges) UnmarshalJSON(data []byte) error {
@@ -239,7 +240,7 @@ func editButtonYAML(data []byte, edit buttonEdit) ([]byte, error) {
 	}
 	changes := edit.Changes
 	hasChanges := !(changes.Kind == nil && changes.Label == nil && changes.Color == nil &&
-		changes.Weight == nil && changes.RowWeight == nil &&
+		changes.GamepadInput == nil && changes.Weight == nil && changes.RowWeight == nil &&
 		(changes.Action == nil || (changes.Action.Type == nil && changes.Action.Keys == nil &&
 			changes.Action.Text == nil)))
 	if changes.Weight != nil && *changes.Weight <= 0 {
@@ -458,17 +459,29 @@ func editButtonYAML(data []byte, edit buttonEdit) ([]byte, error) {
 	if changes.Kind != nil {
 		switch *changes.Kind {
 		case "label":
-			if changes.Action != nil {
-				return nil, fmt.Errorf("labels cannot include an action")
+			if changes.Action != nil || changes.GamepadInput != nil {
+				return nil, fmt.Errorf("labels cannot include an action or gamepad_input")
 			}
 			if err := setYAMLValue(button, "kind", "label"); err != nil {
 				return nil, err
 			}
-			if err := removeYAMLField(button, "action"); err != nil {
-				return nil, err
+			for _, name := range []string{"action", "gamepad_input"} {
+				if err := removeYAMLField(button, name); err != nil {
+					return nil, err
+				}
 			}
 		case "button":
+			if changes.GamepadInput != nil && *changes.GamepadInput != "" {
+				return nil, fmt.Errorf("gamepad_input is only valid for game_button")
+			}
 			if err := removeYAMLField(button, "kind"); err != nil {
+				return nil, err
+			}
+			if err := removeYAMLField(button, "gamepad_input"); err != nil {
+				return nil, err
+			}
+		case "game_button":
+			if err := setYAMLValue(button, "kind", "game_button"); err != nil {
 				return nil, err
 			}
 		default:
@@ -479,8 +492,22 @@ func editButtonYAML(data []byte, edit buttonEdit) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	if kind != nil && kind.Value == "label" && changes.Action != nil {
-		return nil, fmt.Errorf("labels cannot include an action")
+	if kind != nil && kind.Value == "label" && (changes.Action != nil || changes.GamepadInput != nil) {
+		return nil, fmt.Errorf("labels cannot include an action or gamepad_input")
+	}
+	if (kind == nil || kind.Value == "" || kind.Value == "button") && changes.GamepadInput != nil && *changes.GamepadInput != "" {
+		return nil, fmt.Errorf("gamepad_input is only valid for game_button")
+	}
+	if changes.GamepadInput != nil {
+		if *changes.GamepadInput == "" {
+			if err := removeYAMLField(button, "gamepad_input"); err != nil {
+				return nil, err
+			}
+		} else {
+			if err := setYAMLValue(button, "gamepad_input", *changes.GamepadInput); err != nil {
+				return nil, err
+			}
+		}
 	}
 	for _, field := range []struct {
 		name  string

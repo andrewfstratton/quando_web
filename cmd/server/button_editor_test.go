@@ -783,3 +783,141 @@ func TestButtonEditorMoveComponent(t *testing.T) {
 	}
 }
 
+func TestButtonEditorGameButton(t *testing.T) {
+	initial := `landscape:
+  rows:
+    - buttons:
+        - label: Original
+          color: "#3498db"
+          action: {type: key, keys: a}
+`
+	path := filepath.Join(t.TempDir(), "config.yaml")
+	if err := os.WriteFile(path, []byte(initial), 0600); err != nil {
+		t.Fatal(err)
+	}
+	handler := newConfigEditorHandler(path)
+
+	// Convert button -> game_button with gamepad_input
+	response := editorRequest(t, handler, http.MethodPatch, map[string]any{
+		"revision": configRevision([]byte(initial)), "layout": "landscape", "row": 0, "button": 0,
+		"changes": map[string]any{"kind": "game_button", "gamepad_input": "L1"},
+	})
+	if response.Code != http.StatusOK {
+		t.Fatalf("convert to game_button = %d %q", response.Code, response.Body.String())
+	}
+	var result editableConfig
+	if err := json.Unmarshal(response.Body.Bytes(), &result); err != nil {
+		t.Fatal(err)
+	}
+	btn := result.Config.Landscape.Rows[0].Buttons[0]
+	if btn.Kind != "game_button" || btn.GamepadInput != "L1" {
+		t.Fatalf("game_button = %+v", btn)
+	}
+
+	// Update gamepad_input
+	response = editorRequest(t, handler, http.MethodPatch, map[string]any{
+		"revision": result.Revision, "layout": "landscape", "row": 0, "button": 0,
+		"changes": map[string]any{"gamepad_input": "R2"},
+	})
+	if response.Code != http.StatusOK {
+		t.Fatalf("update gamepad_input = %d %q", response.Code, response.Body.String())
+	}
+	result = editableConfig{}
+	if err := json.Unmarshal(response.Body.Bytes(), &result); err != nil {
+		t.Fatal(err)
+	}
+	if got := result.Config.Landscape.Rows[0].Buttons[0].GamepadInput; got != "R2" {
+		t.Fatalf("updated gamepad_input = %q, want R2", got)
+	}
+
+	// Clear gamepad_input
+	response = editorRequest(t, handler, http.MethodPatch, map[string]any{
+		"revision": result.Revision, "layout": "landscape", "row": 0, "button": 0,
+		"changes": map[string]any{"gamepad_input": ""},
+	})
+	if response.Code != http.StatusOK {
+		t.Fatalf("clear gamepad_input = %d %q", response.Code, response.Body.String())
+	}
+	result = editableConfig{}
+	if err := json.Unmarshal(response.Body.Bytes(), &result); err != nil {
+		t.Fatal(err)
+	}
+	if got := result.Config.Landscape.Rows[0].Buttons[0].GamepadInput; got != "" {
+		t.Fatalf("cleared gamepad_input = %q, want empty", got)
+	}
+
+	// Set gamepad_input again then convert to button (removes kind and gamepad_input)
+	response = editorRequest(t, handler, http.MethodPatch, map[string]any{
+		"revision": result.Revision, "layout": "landscape", "row": 0, "button": 0,
+		"changes": map[string]any{"gamepad_input": "A"},
+	})
+	if response.Code != http.StatusOK {
+		t.Fatalf("set gamepad_input = %d %q", response.Code, response.Body.String())
+	}
+	result = editableConfig{}
+	if err := json.Unmarshal(response.Body.Bytes(), &result); err != nil {
+		t.Fatal(err)
+	}
+	response = editorRequest(t, handler, http.MethodPatch, map[string]any{
+		"revision": result.Revision, "layout": "landscape", "row": 0, "button": 0,
+		"changes": map[string]any{"kind": "button"},
+	})
+	if response.Code != http.StatusOK {
+		t.Fatalf("convert to button = %d %q", response.Code, response.Body.String())
+	}
+	result = editableConfig{}
+	if err := json.Unmarshal(response.Body.Bytes(), &result); err != nil {
+		t.Fatal(err)
+	}
+	btn = result.Config.Landscape.Rows[0].Buttons[0]
+	if btn.Kind != "" || btn.GamepadInput != "" {
+		t.Fatalf("converted button = %+v", btn)
+	}
+
+	// Reject gamepad_input on regular button
+	response = editorRequest(t, handler, http.MethodPatch, map[string]any{
+		"revision": result.Revision, "layout": "landscape", "row": 0, "button": 0,
+		"changes": map[string]any{"gamepad_input": "A"},
+	})
+	if response.Code != http.StatusBadRequest {
+		t.Fatalf("gamepad_input on button = %d %q", response.Code, response.Body.String())
+	}
+
+	// Convert to game_button then to label (removes action and gamepad_input)
+	response = editorRequest(t, handler, http.MethodPatch, map[string]any{
+		"revision": result.Revision, "layout": "landscape", "row": 0, "button": 0,
+		"changes": map[string]any{"kind": "game_button", "gamepad_input": "Start"},
+	})
+	if response.Code != http.StatusOK {
+		t.Fatalf("re-convert to game_button = %d %q", response.Code, response.Body.String())
+	}
+	result = editableConfig{}
+	if err := json.Unmarshal(response.Body.Bytes(), &result); err != nil {
+		t.Fatal(err)
+	}
+	response = editorRequest(t, handler, http.MethodPatch, map[string]any{
+		"revision": result.Revision, "layout": "landscape", "row": 0, "button": 0,
+		"changes": map[string]any{"kind": "label"},
+	})
+	if response.Code != http.StatusOK {
+		t.Fatalf("convert game_button to label = %d %q", response.Code, response.Body.String())
+	}
+	result = editableConfig{}
+	if err := json.Unmarshal(response.Body.Bytes(), &result); err != nil {
+		t.Fatal(err)
+	}
+	btn = result.Config.Landscape.Rows[0].Buttons[0]
+	if btn.Kind != "label" || btn.GamepadInput != "" || btn.Action.Type != "" {
+		t.Fatalf("converted label = %+v", btn)
+	}
+
+	// Reject gamepad_input on label
+	response = editorRequest(t, handler, http.MethodPatch, map[string]any{
+		"revision": result.Revision, "layout": "landscape", "row": 0, "button": 0,
+		"changes": map[string]any{"gamepad_input": "A"},
+	})
+	if response.Code != http.StatusBadRequest {
+		t.Fatalf("gamepad_input on label = %d %q", response.Code, response.Body.String())
+	}
+}
+

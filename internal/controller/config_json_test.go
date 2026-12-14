@@ -315,3 +315,63 @@ func TestToggleActionConfiguration(t *testing.T) {
 	}
 }
 
+func TestGameButtonConfiguration(t *testing.T) {
+	cfg, err := Parse([]byte(`landscape:
+  rows:
+    - buttons:
+        - kind: game_button
+          label: Jump
+          color: "#3498db"
+          gamepad_input: A
+          action:
+            type: key
+            keys: Space
+        - kind: game_button
+          label: Crouch
+          gamepad_input: B
+          action:
+            type: toggle
+            keys: Ctrl
+        - kind: game_button
+          label: Unassigned
+          action:
+            type: key
+            keys: x
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := cfg.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	btns := cfg.Landscape.Rows[0].Buttons
+	if btns[0].Kind != "game_button" || btns[0].GamepadInput != "A" || btns[0].Action.Type != "key" {
+		t.Fatalf("unexpected game button 0: %+v", btns[0])
+	}
+	if btns[1].Kind != "game_button" || btns[1].GamepadInput != "B" || btns[1].Action.Type != "toggle" {
+		t.Fatalf("unexpected game button 1: %+v", btns[1])
+	}
+	if btns[2].Kind != "game_button" || btns[2].GamepadInput != "" {
+		t.Fatalf("unexpected game button 2: %+v", btns[2])
+	}
+
+	data, err := json.Marshal(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(data), `"kind":"game_button"`) || !strings.Contains(string(data), `"gamepad_input":"A"`) {
+		t.Fatalf("game_button JSON = %s", data)
+	}
+
+	for _, invalid := range []Button{
+		{Kind: "label", GamepadInput: "A"},
+		{Kind: "button", GamepadInput: "A", Action: Action{Type: "key", Keys: KeyList{"a"}}},
+		{GamepadInput: "A", Action: Action{Type: "key", Keys: KeyList{"a"}}},
+	} {
+		cfg.Landscape.Rows[0].Buttons = []Button{invalid}
+		if err := cfg.Validate(); err == nil {
+			t.Fatalf("accepted invalid item %+v", invalid)
+		}
+	}
+}
+

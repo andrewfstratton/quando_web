@@ -31,13 +31,14 @@ type Row struct {
 	Weight  float64  `yaml:"weight,omitempty" json:"weight,omitempty"`
 }
 
-// Button describes a controller button or a non-interactive label.
+// Button describes a controller button, a game button, or a non-interactive label.
 type Button struct {
-	Kind   string  `yaml:"kind,omitempty" json:"kind,omitempty"` // empty or button; label for spacers
-	Label  string  `yaml:"label" json:"label"`
-	Color  string  `yaml:"color" json:"color"`
-	Action Action  `yaml:"action" json:"action"`
-	Weight float64 `yaml:"weight,omitempty" json:"weight,omitempty"`
+	Kind         string  `yaml:"kind,omitempty" json:"kind,omitempty"` // empty or button; label for spacers; game_button for gamepad-mapped buttons
+	Label        string  `yaml:"label" json:"label"`
+	Color        string  `yaml:"color" json:"color"`
+	GamepadInput string  `yaml:"gamepad_input,omitempty" json:"gamepad_input,omitempty"`
+	Action       Action  `yaml:"action" json:"action"`
+	Weight       float64 `yaml:"weight,omitempty" json:"weight,omitempty"`
 }
 
 func (b *Button) UnmarshalYAML(node *yaml.Node) error {
@@ -224,7 +225,7 @@ func (c *Config) AllLayouts() map[string][]Row {
 func (c *Config) Validate() error {
 	checkButtons := func(btns []Button, context string) error {
 		for i, b := range btns {
-			if b.Kind != "" && b.Kind != "button" && b.Kind != "label" {
+			if b.Kind != "" && b.Kind != "button" && b.Kind != "game_button" && b.Kind != "label" {
 				return fmt.Errorf("%s item %d: unknown kind %q", context, i+1, b.Kind)
 			}
 			if b.Weight < 0 {
@@ -232,10 +233,13 @@ func (c *Config) Validate() error {
 			}
 			if b.Kind == "label" {
 				if b.Action.Type != "" || len(b.Action.Keys) != 0 ||
-					b.Action.Text != "" {
-					return fmt.Errorf("%s label %d must not have an action", context, i+1)
+					b.Action.Text != "" || b.GamepadInput != "" {
+					return fmt.Errorf("%s label %d must not have an action or gamepad_input", context, i+1)
 				}
 				continue
+			}
+			if b.Kind != "game_button" && b.GamepadInput != "" {
+				return fmt.Errorf("%s item %d (%q): gamepad_input is only valid for game_button", context, i+1, b.Label)
 			}
 			if b.Action.Type == "key" || b.Action.Type == "toggle" {
 				if err := validateKeys(b.Action.Keys); err != nil {

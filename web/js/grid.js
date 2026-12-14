@@ -553,6 +553,7 @@ const GRID = (function () {
         el.style.setProperty("--total-weight", totalWeight);
         el.dataset.actionType = (btn.action || {}).type || "";
         el.dataset.config = JSON.stringify(btn.action || {});
+        el.dataset.gamepadInput = btn.gamepad_input || "";
         el.dataset.layout = orientation;
         el.dataset.row = rowIndex;
         el.dataset.button = buttonIndex;
@@ -581,7 +582,7 @@ const GRID = (function () {
           editPath.setAttribute("d", "M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z");
           editIcon.appendChild(editPath);
           edit.appendChild(editIcon);
-          const editItem = isLabel ? "label" : "button";
+          const editItem = isLabel ? "label" : (btn.kind === "game_button" ? "game button" : "button");
           edit.title = `Edit ${editItem}`;
           edit.setAttribute("aria-label", `Edit ${editItem} ${btn.label || "(empty)"}`);
           edit.style.left = `calc(${100 * centerFraction}% + var(--column-gap) * ${centerFraction - 0.5})`;
@@ -927,7 +928,8 @@ const GRID = (function () {
     const item = activeConfig[layout].rows[row].buttons[button];
     const label = item.label || "(unnamed)";
     const last = !selectedButton.newRow && activeConfig[layout].rows[row].buttons.length === 1;
-    const message = `Delete ${item.kind === "label" ? "label" : "button"} "${label}"?` +
+    const itemType = item.kind === "label" ? "label" : (item.kind === "game_button" ? "game button" : "button");
+    const message = `Delete ${itemType} "${label}"?` +
       (last ? " This will also delete its row." : "");
     if (!window.confirm(message)) return;
 
@@ -1300,9 +1302,14 @@ const GRID = (function () {
     const form = document.getElementById("button-form");
     const kind = form.elements.kind.value;
     const isLabel = kind === "label";
+    const isGameButton = kind === "game_button";
 
     form.querySelectorAll("[data-button-only]").forEach((group) => {
       group.hidden = isLabel;
+    });
+
+    form.querySelectorAll("[data-game-button-only]").forEach((group) => {
+      group.hidden = !isGameButton;
     });
 
     const actionRow = form.elements.type.closest(".form-row, label");
@@ -1403,6 +1410,8 @@ const GRID = (function () {
     let kindValue = "button";
     if (button.kind === "label") {
       kindValue = "label";
+    } else if (button.kind === "game_button") {
+      kindValue = "game_button";
     }
     fields.kind.value = kindValue;
     fields.label.value = button.label || "";
@@ -1412,8 +1421,21 @@ const GRID = (function () {
       showError("Could not open button: " + error.message);
       return;
     }
-    const customOption = form.querySelector("option[data-custom]");
+    const customOption = fields.type.querySelector("option[data-custom]");
     if (customOption) customOption.remove();
+    if (fields.gamepad_input) {
+      const customGamepadOption = fields.gamepad_input.querySelector("option[data-custom]");
+      if (customGamepadOption) customGamepadOption.remove();
+      const gamepadInput = button.gamepad_input || "";
+      if (![...fields.gamepad_input.options].some((option) => option.value === gamepadInput)) {
+        const option = document.createElement("option");
+        option.value = gamepadInput;
+        option.textContent = gamepadInput;
+        option.dataset.custom = "true";
+        fields.gamepad_input.appendChild(option);
+      }
+      fields.gamepad_input.value = gamepadInput;
+    }
     if (button.kind === "label") {
       fields.type.value = "key";
     } else if (![...fields.type.options].some((option) => option.value === action.type)) {
@@ -1464,6 +1486,7 @@ const GRID = (function () {
       originalLabel: button.label || "",
       originalColorValue: fields.color.value,
       originalKind: kindValue,
+      originalGamepadInput: button.gamepad_input || "",
       originalWeight: (button.weight && button.weight > 0) ? button.weight : 100,
       originalRowWeight: (rowObj.weight && rowObj.weight > 0) ? rowObj.weight : 100,
       originalActionType: action.type || "",
@@ -1520,6 +1543,13 @@ const GRID = (function () {
     }
 
     if (kind === "label") return changes;
+
+    if (kind === "game_button" && fields.gamepad_input) {
+      const gamepadInput = fields.gamepad_input.value;
+      if (gamepadInput !== selectedButton.originalGamepadInput) {
+        changes.gamepad_input = gamepadInput;
+      }
+    }
 
     const type = fields.type.value;
     if (type !== selectedButton.originalActionType) {
