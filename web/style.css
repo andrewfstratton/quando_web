@@ -134,15 +134,21 @@ body {
   transform: translateX(-50%);
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 12px;
   z-index: 1;
+}
+
+.status-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
 }
 
 #menu-container {
   z-index: 1;
 }
 
-#status-indicator {
+.status-indicator {
   width: 8px;
   height: 8px;
   flex-shrink: 0;
@@ -151,7 +157,7 @@ body {
   transition: background 0.3s;
 }
 
-#status-indicator.connected {
+.status-indicator.connected {
   background: #2ecc71;
 }
 

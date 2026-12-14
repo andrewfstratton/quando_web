@@ -93,6 +93,7 @@ landscape: # Default layout for landscape mode
           color: '#c5352b'
           action:
             type: key
+            keys: a
     - buttons:
         - kind: label
           label: ""

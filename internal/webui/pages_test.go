@@ -156,6 +156,9 @@ func TestClientPageShowsControlsAndFeedbackWithoutServerDashboard(t *testing.T) 
 	for _, want := range []string{
 		`<title>Quando Controller</title>`,
 		`id="status-bar"`,
+		`id="status-text">Server</span>`,
+		`id="gamepad-indicator"`,
+		`Gamepad</span>`,
 		`id="layout-container"`,
 		`id="error-toast"`,
 		`window.layoutConfig={"orientation":"landscape"};`,

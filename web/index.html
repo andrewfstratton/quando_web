@@ -32,8 +32,14 @@
         </button>
       </div>
       <div id="status-container">
-        <div id="status-indicator"></div>
-        <span id="status-text">Connecting…</span>
+        <span class="status-item">
+          <span id="status-indicator" class="status-indicator" role="img" aria-label="Server disconnected"></span>
+          <span id="status-text">Server</span>
+        </span>
+        <span class="status-item">
+          <span id="gamepad-indicator" class="status-indicator" role="img" aria-label="Gamepad unavailable"></span>
+          <span>Gamepad</span>
+        </span>
       </div>
       <div id="top-right-controls">
         <div id="mode-toggle" class="mode-toggle" role="radiogroup" aria-label="Mode">

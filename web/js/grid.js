@@ -2178,13 +2178,27 @@ const GRID = (function () {
 
   function updateStatus(state) {
     const indicator = document.getElementById("status-indicator");
-    const text = document.getElementById("status-text");
     if (indicator) {
-      indicator.classList.toggle("connected", state === "connected");
+      const connected = state === "connected";
+      indicator.classList.toggle("connected", connected);
+      indicator.setAttribute("aria-label", connected ? "Server connected" : "Server disconnected");
     }
-    if (text) {
-      text.textContent = state === "connected" ? "Connected" : "Disconnected";
-    }
+  }
+
+  function setupGamepadStatus() {
+    const updateGamepadStatus = () => {
+      const indicator = document.getElementById("gamepad-indicator");
+      if (!indicator) return;
+
+      const gamepads = typeof navigator.getGamepads === "function" ? navigator.getGamepads() : [];
+      const available = Array.from(gamepads).some((gamepad) => gamepad && gamepad.connected);
+      indicator.classList.toggle("connected", available);
+      indicator.setAttribute("aria-label", available ? "Gamepad available" : "Gamepad unavailable");
+    };
+
+    window.addEventListener("gamepadconnected", updateGamepadStatus);
+    window.addEventListener("gamepaddisconnected", updateGamepadStatus);
+    updateGamepadStatus();
   }
 
   // ── Orientation Handling ───────────────────────────────────
@@ -2238,6 +2252,7 @@ const GRID = (function () {
       setupEventListeners();
       setupEditor();
       setupWSHandlers();
+      setupGamepadStatus();
 
       const orientationMedia = window.matchMedia("(orientation: landscape)");
       const onOrientationChange = () => {
