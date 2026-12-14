@@ -121,6 +121,13 @@ body {
   cursor: default;
 }
 
+#history-controls .toolbar-separator {
+  width: 1px;
+  height: 18px;
+  background: #30363d;
+  margin: 0 2px;
+}
+
 #status-container {
   position: absolute;
   left: 50%;
@@ -780,6 +787,12 @@ body {
 }
 
 /* ========== Small screens ========== */
+
+@media (max-width: 560px) {
+  #controller.editing #status-text {
+    display: none;
+  }
+}
 
 @media (max-width: 400px) {
   .btn {

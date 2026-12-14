@@ -18,6 +18,7 @@ const GRID = (function () {
   let selectedLayout = null;
   let selectedRow = 0;
   let selectedButtonIndex = 0;
+  let clipboardComponent = null;
 
   function getCurrentLayoutName(config) {
     const layoutContainer = document.getElementById("layout-container");
@@ -76,6 +77,7 @@ const GRID = (function () {
         selectedLayout,
         selectedRow,
         selectedButtonIndex,
+        clipboardComponent,
       };
       sessionStorage.setItem("quando_client_state", JSON.stringify(state));
     } catch (e) {
@@ -96,15 +98,42 @@ const GRID = (function () {
     return await resp.text();
   }
 
+  function getSelectedComponent() {
+    if (!editMode || !activeConfig) return null;
+    const layoutName = selectedLayout || getCurrentLayoutName(activeConfig);
+    const rows = activeConfig[layoutName]?.rows;
+    if (!Array.isArray(rows) || selectedRow < 0 || selectedRow >= rows.length) return null;
+    const buttons = rows[selectedRow]?.buttons;
+    if (!Array.isArray(buttons) || selectedButtonIndex < 0 || selectedButtonIndex >= buttons.length) return null;
+    return {
+      layout: layoutName,
+      row: selectedRow,
+      index: selectedButtonIndex,
+      component: buttons[selectedButtonIndex],
+    };
+  }
+
+  function updateClipboardButtons() {
+    const copyBtn = document.getElementById("copy-button");
+    const cutBtn = document.getElementById("cut-button");
+    const pasteBtn = document.getElementById("paste-button");
+    const hasSelection = getSelectedComponent() !== null;
+    const busy = savingButton || addingButton || openingEditor;
+    if (copyBtn) copyBtn.disabled = !editMode || busy || !hasSelection;
+    if (cutBtn) cutBtn.disabled = !editMode || busy || !hasSelection;
+    if (pasteBtn) pasteBtn.disabled = !editMode || busy || !clipboardComponent || !activeConfig;
+  }
+
   function updateUndoRedoButtons() {
     const historyControls = document.getElementById("history-controls");
     const undoBtn = document.getElementById("undo-button");
     const redoBtn = document.getElementById("redo-button");
     if (historyControls) {
-      historyControls.hidden = !editMode;
+      historyControls.hidden = currentMode !== "edit";
     }
     if (undoBtn) undoBtn.disabled = !editMode || undoStack.length === 0;
-    if (redoBtn) redoBtn.disabled = !editMode || undoStack.length === 0;
+    if (redoBtn) redoBtn.disabled = !editMode || redoStack.length === 0;
+    updateClipboardButtons();
   }
 
   function updateModeUI() {
@@ -120,14 +149,7 @@ const GRID = (function () {
       editBtn.setAttribute("aria-checked", String(currentMode === "edit"));
     }
 
-    const historyControls = document.getElementById("history-controls");
-    if (historyControls) {
-      historyControls.hidden = currentMode !== "edit";
-    }
-    const undoBtn = document.getElementById("undo-button");
-    const redoBtn = document.getElementById("redo-button");
-    if (undoBtn) undoBtn.disabled = !editMode || undoStack.length === 0;
-    if (redoBtn) redoBtn.disabled = !editMode || redoStack.length === 0;
+    updateUndoRedoButtons();
   }
 
   async function undoButtonEdit() {
@@ -171,6 +193,7 @@ const GRID = (function () {
       showError("Could not undo: " + error.message);
     } finally {
       savingButton = false;
+      updateUndoRedoButtons();
     }
   }
 
@@ -215,6 +238,7 @@ const GRID = (function () {
       showError("Could not redo: " + error.message);
     } finally {
       savingButton = false;
+      updateUndoRedoButtons();
     }
   }
 
@@ -254,6 +278,9 @@ const GRID = (function () {
     const deleteMenuBtn = document.getElementById("menu-delete");
     const undoButton = document.getElementById("undo-button");
     const redoButton = document.getElementById("redo-button");
+    const copyButton = document.getElementById("copy-button");
+    const cutButton = document.getElementById("cut-button");
+    const pasteButton = document.getElementById("paste-button");
     const controlBtn = document.getElementById("mode-control-btn");
     const editBtn = document.getElementById("mode-edit-btn");
 
@@ -294,17 +321,32 @@ const GRID = (function () {
           if (saveAsDialog?.open) saveAsDialog.close();
           if (deleteDialog?.open) deleteDialog.close();
         }
-        if ((e.ctrlKey || e.metaKey) && !document.querySelector("dialog[open]")) {
+        if ((e.ctrlKey || e.metaKey) && !e.altKey && !document.querySelector("dialog[open]") && !isEditableInput(e.target)) {
           const key = e.key.toLowerCase();
           if (key === "z" && !e.shiftKey) {
             if (editMode && undoStack.length > 0) {
               e.preventDefault();
               void undoButtonEdit();
             }
-          } else if ((key === "y") || (key === "z" && e.shiftKey)) {
+          } else if ((key === "y" && !e.shiftKey) || (key === "z" && e.shiftKey)) {
             if (editMode && redoStack.length > 0) {
               e.preventDefault();
               void redoButtonEdit();
+            }
+          } else if (key === "c" && !e.shiftKey) {
+            if (editMode && getSelectedComponent()) {
+              e.preventDefault();
+              copySelectedComponent();
+            }
+          } else if (key === "x" && !e.shiftKey) {
+            if (editMode && getSelectedComponent()) {
+              e.preventDefault();
+              void cutSelectedComponent();
+            }
+          } else if (key === "v" && !e.shiftKey) {
+            if (editMode && clipboardComponent && activeConfig) {
+              e.preventDefault();
+              void pasteClipboardComponent();
             }
           }
         }
@@ -316,6 +358,15 @@ const GRID = (function () {
     }
     if (redoButton) {
       redoButton.addEventListener("click", () => void redoButtonEdit());
+    }
+    if (copyButton) {
+      copyButton.addEventListener("click", () => copySelectedComponent());
+    }
+    if (cutButton) {
+      cutButton.addEventListener("click", () => void cutSelectedComponent());
+    }
+    if (pasteButton) {
+      pasteButton.addEventListener("click", () => void pasteClipboardComponent());
     }
     if (controlBtn) controlBtn.addEventListener("click", (e) => { e.stopPropagation(); void switchMode("control"); });
     if (editBtn) editBtn.addEventListener("click", (e) => { e.stopPropagation(); void switchMode("edit"); });
@@ -688,22 +739,19 @@ const GRID = (function () {
 
     if (selectedLayout) {
       renderGrid(config[selectedLayout].rows || [], layoutContainer, selectedLayout);
-      return;
-    }
-
-    if (config.orientation === "auto") {
+    } else if (config.orientation === "auto") {
       const orientation = autoOrientation(config);
       const layout = config[orientation];
       renderGrid(layout && layout.rows ? layout.rows : [], layoutContainer, orientation);
-      return;
+    } else {
+      const usePortrait = config.orientation === "portrait" &&
+        config.portrait && config.portrait.rows && config.portrait.rows.length > 0;
+      const layout = usePortrait
+        ? config.portrait
+        : config.landscape || config.portrait;
+      renderGrid(layout && layout.rows ? layout.rows : [], layoutContainer, usePortrait ? "portrait" : "landscape");
     }
-
-    const usePortrait = config.orientation === "portrait" &&
-      config.portrait && config.portrait.rows && config.portrait.rows.length > 0;
-    const layout = usePortrait
-      ? config.portrait
-      : config.landscape || config.portrait;
-    renderGrid(layout && layout.rows ? layout.rows : [], layoutContainer, usePortrait ? "portrait" : "landscape");
+    updateClipboardButtons();
   }
 
   // ── Drag-off & Action Configuration ────────────────────────
@@ -906,6 +954,7 @@ const GRID = (function () {
     } finally {
       addingButton = false;
       modeButton.disabled = false;
+      updateClipboardButtons();
     }
   }
 
@@ -973,6 +1022,177 @@ const GRID = (function () {
     } finally {
       savingButton = false;
       fieldset.disabled = false;
+      updateClipboardButtons();
+      if (conflict) void refreshEditor();
+    }
+  }
+
+  function cloneComponent(component) {
+    return JSON.parse(JSON.stringify(component));
+  }
+
+  function isEditableInput(target) {
+    return target instanceof HTMLElement &&
+      (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName));
+  }
+
+  function componentChangesForPaste(component) {
+    const kind = component.kind === "label"
+      ? "label"
+      : (component.kind === "game_button" ? "game_button" : "button");
+    const changes = {
+      kind,
+      label: component.label || "",
+      color: component.color || (kind === "label" ? "" : "#3498db"),
+    };
+    if (component.weight && component.weight > 0) {
+      changes.weight = component.weight;
+    }
+    if (kind === "game_button") {
+      changes.gamepad_input = component.gamepad_input || "";
+    }
+    if (kind !== "label") {
+      const action = component.action || {};
+      const actionChanges = {
+        type: action.type || "",
+      };
+      if (Array.isArray(action.keys) && action.keys.length > 0) {
+        actionChanges.keys = [...action.keys];
+      }
+      if (action.type === "type" || action.text) {
+        actionChanges.text = action.text || "";
+      }
+      changes.action = actionChanges;
+    }
+    return changes;
+  }
+
+  function copySelectedComponent() {
+    if (!editMode || savingButton || addingButton || openingEditor) return;
+    const sel = getSelectedComponent();
+    if (!sel) return;
+    clipboardComponent = cloneComponent(sel.component);
+    saveClientState();
+    updateClipboardButtons();
+    showError("Component copied.");
+  }
+
+  async function patchWithUndo(target, snapshot, undoSelection) {
+    const response = await fetch("/api/config/yaml", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ revision: snapshot.revision, ...target }),
+    });
+    const conflict = response.status === 409;
+    if (!response.ok) {
+      const err = new Error((await response.text()).trim() || "HTTP " + response.status);
+      err.conflict = conflict;
+      throw err;
+    }
+    const result = await response.json();
+    undoStack.push({
+      yaml: snapshot.yaml,
+      config: snapshot.config,
+      revision: snapshot.revision,
+      selectedRow: undoSelection.row,
+      selectedButton: undoSelection.index,
+      layout: undoSelection.layout,
+    });
+    redoStack.length = 0;
+    return result;
+  }
+
+  async function cutSelectedComponent() {
+    if (!editMode || savingButton || addingButton || openingEditor) return;
+    const sel = getSelectedComponent();
+    if (!sel) return;
+    const cutCopy = cloneComponent(sel.component);
+    savingButton = true;
+    updateClipboardButtons();
+    let conflict = false;
+    try {
+      const snapshot = await editorSnapshot();
+      const result = await patchWithUndo(
+        { layout: sel.layout, row: sel.row, button: sel.index, delete: true },
+        snapshot,
+        sel
+      );
+      clipboardComponent = cutCopy;
+      activeConfig = result.config;
+      editorRevision = result.revision;
+      const rows = activeConfig[sel.layout]?.rows || [];
+      selectedLayout = sel.layout;
+      if (rows.length === 0) {
+        selectedRow = 0;
+        selectedButtonIndex = 0;
+      } else {
+        selectedRow = Math.min(sel.row, rows.length - 1);
+        const btnLen = rows[selectedRow]?.buttons?.length || 0;
+        selectedButtonIndex = btnLen > 0 ? Math.min(sel.index, btnLen - 1) : 0;
+      }
+      renderLayouts(activeConfig, sel.layout);
+      saveClientState();
+      showError("Component cut.");
+    } catch (error) {
+      conflict = Boolean(error.conflict);
+      showError("Could not cut component: " + error.message);
+    } finally {
+      savingButton = false;
+      updateUndoRedoButtons();
+      if (conflict) void refreshEditor();
+    }
+  }
+
+  async function pasteClipboardComponent() {
+    if (!editMode || !clipboardComponent || !activeConfig || savingButton || addingButton || openingEditor) return;
+    const layout = selectedLayout || getCurrentLayoutName(activeConfig);
+    const rows = activeConfig[layout]?.rows || [];
+    const changes = componentChangesForPaste(clipboardComponent);
+    let target;
+    let nextRow = 0;
+    let nextIndex = 0;
+    let undoSelection;
+
+    if (rows.length === 0) {
+      target = { layout, row: 0, insert_row: "before", changes };
+      undoSelection = { layout, row: 0, index: 0 };
+    } else {
+      const row = Math.max(0, Math.min(selectedRow, rows.length - 1));
+      const buttons = rows[row]?.buttons || [];
+      if (buttons.length === 0) {
+        target = { layout, row, insert_row: "after", changes };
+        nextRow = row + 1;
+        nextIndex = 0;
+        undoSelection = { layout, row, index: 0 };
+      } else {
+        const index = Math.max(0, Math.min(selectedButtonIndex, buttons.length - 1));
+        target = { layout, row, button: index, insert: "after", changes };
+        nextRow = row;
+        nextIndex = index + 1;
+        undoSelection = { layout, row, index };
+      }
+    }
+
+    savingButton = true;
+    updateClipboardButtons();
+    let conflict = false;
+    try {
+      const snapshot = await editorSnapshot();
+      const result = await patchWithUndo(target, snapshot, undoSelection);
+      activeConfig = result.config;
+      editorRevision = result.revision;
+      selectedLayout = layout;
+      selectedRow = nextRow;
+      selectedButtonIndex = nextIndex;
+      renderLayouts(activeConfig, layout);
+      saveClientState();
+      showError("Component pasted.");
+    } catch (error) {
+      conflict = Boolean(error.conflict);
+      showError("Could not paste component: " + error.message);
+    } finally {
+      savingButton = false;
+      updateUndoRedoButtons();
       if (conflict) void refreshEditor();
     }
   }
@@ -1223,6 +1443,7 @@ const GRID = (function () {
           showError("Could not move component: " + error.message);
         } finally {
           savingButton = false;
+          updateClipboardButtons();
         }
       } else {
         dragSource = null;
@@ -1634,6 +1855,7 @@ const GRID = (function () {
       savingButton = false;
       form.querySelector("fieldset").disabled = false;
       updateSaveButton();
+      updateClipboardButtons();
     }
   }
 
@@ -1963,6 +2185,9 @@ const GRID = (function () {
           if (state.selectedLayout) selectedLayout = state.selectedLayout;
           if (typeof state.selectedRow === "number") selectedRow = state.selectedRow;
           if (typeof state.selectedButtonIndex === "number") selectedButtonIndex = state.selectedButtonIndex;
+          if (state.clipboardComponent && typeof state.clipboardComponent === "object") {
+            clipboardComponent = state.clipboardComponent;
+          }
         }
       } catch (e) {
         // Ignore
@@ -1974,6 +2199,7 @@ const GRID = (function () {
         if (activeConfig) {
           renderLayouts(activeConfig);
         }
+        updateClipboardButtons();
       })();
 
       setupEventListeners();

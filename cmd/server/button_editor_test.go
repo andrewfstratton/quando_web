@@ -921,3 +921,111 @@ func TestButtonEditorGameButton(t *testing.T) {
 	}
 }
 
+func TestButtonEditorPasteComponentPayloads(t *testing.T) {
+	initial := "landscape:\n  rows:\n    - buttons: [{label: First, color: '#3498db', action: {type: key, keys: a}}]\n"
+	path := filepath.Join(t.TempDir(), "config.yaml")
+	if err := os.WriteFile(path, []byte(initial), 0600); err != nil {
+		t.Fatal(err)
+	}
+	handler := newConfigEditorHandler(path)
+
+	// Paste a game_button after the first button
+	response := editorRequest(t, handler, http.MethodPatch, map[string]any{
+		"revision": configRevision([]byte(initial)),
+		"layout":   "landscape",
+		"row":      0,
+		"button":   0,
+		"insert":   "after",
+		"changes": map[string]any{
+			"kind":          "game_button",
+			"label":         "Jump",
+			"color":         "#2ecc71",
+			"weight":        150,
+			"gamepad_input": "A",
+			"action":        map[string]any{"type": "key", "keys": []string{"Space"}},
+		},
+	})
+	if response.Code != http.StatusOK {
+		t.Fatalf("paste game_button = %d %q", response.Code, response.Body.String())
+	}
+	var result editableConfig
+	if err := json.Unmarshal(response.Body.Bytes(), &result); err != nil {
+		t.Fatal(err)
+	}
+	buttons := result.Config.Landscape.Rows[0].Buttons
+	if len(buttons) != 2 || buttons[1].Kind != "game_button" || buttons[1].GamepadInput != "A" ||
+		buttons[1].Label != "Jump" || buttons[1].Weight != 150 {
+		t.Fatalf("unexpected pasted game_button: %+v", buttons)
+	}
+
+	// Paste a label after the game_button
+	response = editorRequest(t, handler, http.MethodPatch, map[string]any{
+		"revision": result.Revision,
+		"layout":   "landscape",
+		"row":      0,
+		"button":   1,
+		"insert":   "after",
+		"changes": map[string]any{
+			"kind":  "label",
+			"label": "Spacer",
+			"color": "",
+		},
+	})
+	if response.Code != http.StatusOK {
+		t.Fatalf("paste label = %d %q", response.Code, response.Body.String())
+	}
+	result = editableConfig{}
+	if err := json.Unmarshal(response.Body.Bytes(), &result); err != nil {
+		t.Fatal(err)
+	}
+	buttons = result.Config.Landscape.Rows[0].Buttons
+	if len(buttons) != 3 || buttons[2].Kind != "label" || buttons[2].Label != "Spacer" || buttons[2].Action.Type != "" {
+		t.Fatalf("unexpected pasted label: %+v", buttons)
+	}
+
+	// Cut (delete) all 3 items, then paste a button into the empty layout via insert_row: before
+	for i := 2; i >= 0; i-- {
+		response = editorRequest(t, handler, http.MethodPatch, map[string]any{
+			"revision": result.Revision, "layout": "landscape", "row": 0, "button": i, "delete": true,
+		})
+		if response.Code != http.StatusOK {
+			t.Fatalf("delete %d = %d %q", i, response.Code, response.Body.String())
+		}
+		result = editableConfig{}
+		if err := json.Unmarshal(response.Body.Bytes(), &result); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if len(result.Config.Landscape.Rows) != 0 {
+		t.Fatalf("expected empty rows, got %+v", result.Config.Landscape.Rows)
+	}
+
+	response = editorRequest(t, handler, http.MethodPatch, map[string]any{
+		"revision":   result.Revision,
+		"layout":     "landscape",
+		"row":        0,
+		"insert_row": "before",
+		"changes": map[string]any{
+			"kind":   "button",
+			"label":  "Hello",
+			"color":  "#e74c3c",
+			"action": map[string]any{"type": "type", "text": "world"},
+		},
+	})
+	if response.Code != http.StatusOK {
+		t.Fatalf("paste into empty layout = %d %q", response.Code, response.Body.String())
+	}
+	result = editableConfig{}
+	if err := json.Unmarshal(response.Body.Bytes(), &result); err != nil {
+		t.Fatal(err)
+	}
+	if len(result.Config.Landscape.Rows) != 1 || len(result.Config.Landscape.Rows[0].Buttons) != 1 {
+		t.Fatalf("unexpected rows after empty paste: %+v", result.Config.Landscape.Rows)
+	}
+	btn := result.Config.Landscape.Rows[0].Buttons[0]
+	if btn.Kind != "" || btn.Label != "Hello" || btn.Action.Type != "type" || btn.Action.Text != "world" {
+		t.Fatalf("unexpected pasted button in empty layout: %+v", btn)
+	}
+}
+
+

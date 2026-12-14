@@ -16,77 +16,95 @@ orientation: auto
 landscape: # Default layout for landscape mode
   rows:
     - buttons:
-        - label: + Vol
-          color: '#2b7e20'
-          action:
-            type: key
-            keys: VolumeUp
-        - label: ""
-          color: '#1a1a2e'
-          kind: label
-          weight: 100
-        - label: A
+        - label: L2
           color: '#3498db'
           action:
             type: key
-            keys: a
+          kind: game_button
+          gamepad_input: L2
+        - kind: label
+          label: ""
+        - label: R2
+          color: '#3498db'
+          action:
+            type: key
+          kind: game_button
+          gamepad_input: R2
+    - buttons:
+        - label: L1
+          color: '#3498db'
+          action:
+            type: key
+          kind: game_button
+          gamepad_input: L1
+        - kind: label
+          label: ""
+        - label: R1
+          color: '#3498db'
+          action:
+            type: key
+          kind: game_button
+          gamepad_input: R1
+    - buttons:
+        - kind: label
+          label: ""
+    - buttons:
+        - label: Up
+          color: '#289f36'
+          action:
+            type: key
+          kind: game_button
+          gamepad_input: Up
+        - kind: label
+          label: ""
+        - label: Y
+          color: '#c5352b'
+          action:
+            type: key
+          kind: game_button
+          gamepad_input: Y
+    - buttons:
+        - label: Left
+          color: '#289f36'
+          action:
+            type: key
+          kind: game_button
+          gamepad_input: Left
+        - label: Right
+          color: '#289f36'
+          action:
+            type: key
+          kind: game_button
+          gamepad_input: Right
+        - kind: label
+          label: ""
+        - label: X
+          color: '#c5352b'
+          action:
+            type: key
+          kind: game_button
+          gamepad_input: "X"
+        - label: B
+          color: '#c5352b'
+          action:
+            type: key
+          kind: game_button
+          gamepad_input: "B"
+    - buttons:
+        - label: Down
+          color: '#289f36'
+          action:
+            type: key
+          kind: game_button
+          gamepad_input: Down
+        - kind: label
+          label: ""
+        - label: A
+          color: '#c5352b'
+          action:
+            type: key
           kind: game_button
           gamepad_input: A
-        - label: "Alt Tab"
-          color: "#3498db"
-          action:
-            type: key
-            keys:
-              - Alt
-              - Tab
-              - End
-        - label: "B"
-          color: "#e62914"
-          action:
-            type: key
-            keys:
-              - Shift
-              - b
-    - buttons:
-        - label: '- Vol'
-          color: '#2b8f24'
-          action:
-            type: key
-            keys: VolumeDown
-        - label: "Scroll Lock"
-          color: "#c92ecc"
-          action:
-            type: key
-            keys: ScrollLock
-        - label: "a"
-          color: "#f39c12"
-          action:
-            type: key
-            keys: a
-        - label: "Shift Lock"
-          color: "#9b59b6"
-          action:
-            type: toggle
-            keys: Shift
-        - label: "⇧"
-          color: "#9b59b6"
-          action:
-            type: key
-            keys: Shift
-    - buttons:
-        - label: Mute
-          color: '#1c5e17'
-          action:
-            type: key
-            keys: VolumeMute
-          weight: 100
-        - label: "Space"
-          color: "#2aeac3"
-          action:
-            type: key
-            keys: Space
-          weight: 400
-      weight: 65
 portrait: # Used by auto orientation
   rows:
     - buttons:
