@@ -1,29 +1,23 @@
 # quando_web configuration file
-
 # Grid layout and button definitions for the remote controller UI.
-
 #
-
 # Orientation modes:
-
 #   portrait     - always show in portrait mode, ignore rotation
-
 #   landscape    - always show in landscape mode (DEFAULT)
-
 #   auto         - choose the layout matching the device orientation
 
 orientation: auto
 landscape: # Default layout for landscape mode
   rows:
     - buttons:
-        - label: + Vol
-          color: '#2b7e20'
+        - label: "+ Vol"
+          color: "#2b7e20"
           action:
             type: key
             keys: VolumeUp
-        - label: ""
-          color: '#1a1a2e'
-          kind: label
+        - kind: label
+          label: ""
+          color: "#1a1a2e"
           weight: 200
         - label: "Alt Tab"
           color: "#3498db"
@@ -41,8 +35,8 @@ landscape: # Default layout for landscape mode
               - Shift
               - b
     - buttons:
-        - label: '- Vol'
-          color: '#2b8f24'
+        - label: "- Vol"
+          color: "#2b8f24"
           action:
             type: key
             keys: VolumeDown
@@ -67,12 +61,11 @@ landscape: # Default layout for landscape mode
             type: key
             keys: Shift
     - buttons:
-        - label: Mute
-          color: '#1c5e17'
+        - label: "Mute"
+          color: "#1c5e17"
           action:
             type: key
             keys: VolumeMute
-          weight: 100
         - label: "Space"
           color: "#2aeac3"
           action:

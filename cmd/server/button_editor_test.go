@@ -810,8 +810,11 @@ func TestButtonEditorGameButton(t *testing.T) {
 		t.Fatal(err)
 	}
 	btn := result.Config.Landscape.Rows[0].Buttons[0]
-	if btn.Kind != "game_button" || btn.GamepadInput != "L1" {
+	if btn.Kind != "game_button" || btn.GamepadInput != "L1" || btn.Label != "" {
 		t.Fatalf("game_button = %+v", btn)
+	}
+	if strings.Contains(result.YAML, "label:") {
+		t.Fatalf("game_button YAML unexpectedly kept label: %s", result.YAML)
 	}
 
 	// Update gamepad_input

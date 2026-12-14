@@ -20,6 +20,16 @@ const GRID = (function () {
   let selectedButtonIndex = 0;
   let clipboardComponent = null;
 
+  function gamepadInputLabel(gamepadInput) {
+    const select = document.getElementById("field-gamepad-input");
+    const value = gamepadInput || "";
+    if (select) {
+      const option = [...select.options].find((opt) => !opt.dataset.custom && opt.value === value);
+      if (option) return option.textContent;
+    }
+    return value || "(none)";
+  }
+
   function getCurrentLayoutName(config) {
     const layoutContainer = document.getElementById("layout-container");
     const currentOrientation = layoutContainer ? layoutContainer.querySelector(".grid")?.dataset.layout : null;
@@ -605,7 +615,8 @@ const GRID = (function () {
         // Initialize toggle state (default: off)
         toggleStates.set(el, false);
 
-        el.textContent = btn.label;
+        const displayLabel = btn.kind === "game_button" ? gamepadInputLabel(btn.gamepad_input) : btn.label;
+        el.textContent = displayLabel;
         rowElement.appendChild(el);
 
         if (isConfiguring && isSelected) {
@@ -629,7 +640,7 @@ const GRID = (function () {
           edit.appendChild(editIcon);
           const editItem = isLabel ? "label" : (btn.kind === "game_button" ? "game button" : "button");
           edit.title = `Edit ${editItem}`;
-          edit.setAttribute("aria-label", `Edit ${editItem} ${btn.label || "(empty)"}`);
+          edit.setAttribute("aria-label", `Edit ${editItem} ${displayLabel || "(empty)"}`);
           edit.style.left = `calc(${100 * centerFraction}% + var(--column-gap) * ${centerFraction - 0.5})`;
           rowElement.appendChild(edit);
         }
@@ -964,7 +975,7 @@ const GRID = (function () {
     const row = selectedButton.row;
     const button = selectedButton.index;
     const item = activeConfig[layout].rows[row].buttons[button];
-    const label = item.label || "(unnamed)";
+    const label = (item.kind === "game_button" ? gamepadInputLabel(item.gamepad_input) : item.label) || "(unnamed)";
     const last = !selectedButton.newRow && activeConfig[layout].rows[row].buttons.length === 1;
     const itemType = item.kind === "label" ? "label" : (item.kind === "game_button" ? "game button" : "button");
     const message = `Delete ${itemType} "${label}"?` +
@@ -1042,9 +1053,11 @@ const GRID = (function () {
       : (component.kind === "game_button" ? "game_button" : "button");
     const changes = {
       kind,
-      label: component.label || "",
       color: component.color || (kind === "label" ? "" : "#3498db"),
     };
+    if (kind !== "game_button") {
+      changes.label = component.label || "";
+    }
     if (component.weight && component.weight > 0) {
       changes.weight = component.weight;
     }
@@ -1513,6 +1526,11 @@ const GRID = (function () {
     const isLabel = kind === "label";
     const isGameButton = kind === "game_button";
 
+    const labelRow = form.elements.label?.closest(".form-row");
+    if (labelRow) {
+      labelRow.hidden = isGameButton;
+    }
+
     form.querySelectorAll("[data-button-only]").forEach((group) => {
       group.hidden = isLabel;
     });
@@ -1592,7 +1610,11 @@ const GRID = (function () {
     const el = document.querySelector(`.btn[data-layout="${layout}"][data-row="${row}"][data-button="${index}"]`);
     if (el && el.isConnected) {
       selectedButton.el = el;
-      el.textContent = fields.label.value;
+      const gamepadSelect = fields.gamepad_input;
+      const selectedOpt = gamepadSelect?.options?.[gamepadSelect.selectedIndex];
+      el.textContent = fields.kind.value === "game_button"
+        ? (selectedOpt ? selectedOpt.textContent : gamepadInputLabel(gamepadSelect?.value))
+        : fields.label.value;
       el.classList.toggle("grid-label", fields.kind.value === "label");
       el.style.backgroundColor = fields.color.value === selectedButton.pickerColor
         ? selectedButton.originalColor : fields.color.value;
@@ -1710,7 +1732,11 @@ const GRID = (function () {
     showDialog(document.getElementById("button-dialog"));
     document.getElementById("controller").classList.add("button-dialog-open");
     positionButtonEditor();
-    fields.label.focus();
+    if (kindValue === "game_button" && fields.gamepad_input) {
+      fields.gamepad_input.focus();
+    } else {
+      fields.label.focus();
+    }
   }
 
   function buttonChanges() {
@@ -1720,9 +1746,20 @@ const GRID = (function () {
     const changes = {};
     const actionChanges = {};
 
-    const labelVal = fields.label.value;
-    if (labelVal !== selectedButton.originalLabel) {
-      changes.label = labelVal;
+    const kind = fields.kind.value;
+    if (kind !== selectedButton.originalKind) {
+      changes.kind = kind;
+    }
+
+    if (kind === "game_button") {
+      if (selectedButton.originalLabel !== "" && kind === selectedButton.originalKind) {
+        changes.label = "";
+      }
+    } else {
+      const labelVal = fields.label.value;
+      if (labelVal !== selectedButton.originalLabel) {
+        changes.label = labelVal;
+      }
     }
 
     const colorVal = fields.color.value;
@@ -1744,11 +1781,6 @@ const GRID = (function () {
       if (currentRowWeight !== selectedButton.originalRowWeight) {
         changes.row_weight = currentRowWeight;
       }
-    }
-
-    const kind = fields.kind.value;
-    if (kind !== selectedButton.originalKind) {
-      changes.kind = kind;
     }
 
     if (kind === "label") return changes;
@@ -2023,7 +2055,7 @@ const GRID = (function () {
     form.addEventListener("input", updateSaveButton);
     form.addEventListener("change", updateSaveButton);
     const previewChangedField = (event) => {
-      if (["label", "color", "weight", "row_weight"].includes(event.target.name)) previewButton();
+      if (["label", "color", "weight", "row_weight", "gamepad_input"].includes(event.target.name)) previewButton();
     };
     form.addEventListener("input", previewChangedField);
     form.addEventListener("change", previewChangedField);

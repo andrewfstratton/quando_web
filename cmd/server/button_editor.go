@@ -498,6 +498,11 @@ func editButtonYAML(data []byte, edit buttonEdit) ([]byte, error) {
 	if (kind == nil || kind.Value == "" || kind.Value == "button") && changes.GamepadInput != nil && *changes.GamepadInput != "" {
 		return nil, fmt.Errorf("gamepad_input is only valid for game_button")
 	}
+	if kind != nil && kind.Value == "game_button" && (edit.Changes.Label == nil || *edit.Changes.Label == "") {
+		if err := removeYAMLField(button, "label"); err != nil {
+			return nil, err
+		}
+	}
 	if changes.GamepadInput != nil {
 		if *changes.GamepadInput == "" {
 			if err := removeYAMLField(button, "gamepad_input"); err != nil {
@@ -514,7 +519,7 @@ func editButtonYAML(data []byte, edit buttonEdit) ([]byte, error) {
 		set   bool
 		value any
 	}{
-		{"label", edit.Changes.Label != nil, edit.Changes.Label},
+		{"label", edit.Changes.Label != nil && !(kind != nil && kind.Value == "game_button" && *edit.Changes.Label == ""), edit.Changes.Label},
 		{"color", edit.Changes.Color != nil, edit.Changes.Color},
 		{"weight", edit.Changes.Weight != nil, edit.Changes.Weight},
 	} {
