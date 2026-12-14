@@ -3,6 +3,7 @@
 
 const GRID = (function () {
   const activePointers = new Map();
+  const activeGamepadButtons = new Map();
   const pressedCounts = new Map();
   const undoStack = [];
   const redoStack = [];
@@ -68,6 +69,7 @@ const GRID = (function () {
 
   // ── Toggle state: maps button element -> boolean (on/off) ──
   const toggleStates = new Map();
+  const toggleActions = new Map();
 
   // ── Helper Utilities ───────────────────────────────────────
 
@@ -746,6 +748,7 @@ const GRID = (function () {
     const layoutContainer = document.getElementById("layout-container");
     if (!layoutContainer) return;
 
+    releaseHeldControls();
     layoutContainer.replaceChildren();
 
     if (selectedLayout) {
@@ -820,6 +823,11 @@ const GRID = (function () {
         addActiveModifier(state.el);
       }
     });
+    activeGamepadButtons.forEach((states) => {
+      states.forEach((state) => {
+        if (state.el.isConnected) addActiveModifier(state.el);
+      });
+    });
 
     if (modifiers.size > 0) {
       config.keys = [...(config.keys || []), ...modifiers.values()];
@@ -845,25 +853,46 @@ const GRID = (function () {
   }
 
   function handleDragOff(state, clientX, clientY, cancelled) {
+    const outside = cancelled || isOutsideButton(state.el, clientX, clientY);
+    completeButtonAction(state, !outside);
+  }
+
+  function completeButtonAction(state, activated) {
     const { el, actionType, pendingAction } = state;
-    const outside = cancelled || isOutsideButton(el, clientX, clientY);
     const isToggle = actionType === "toggle";
     const toggleOn = toggleStates.get(el) || false;
 
-    if (isToggle && !outside) {
+    if (isToggle && activated) {
       const newState = !toggleOn;
       toggleStates.set(el, newState);
       el.classList.toggle("toggle-on", newState);
 
       if (newState) {
+        toggleActions.set(el, pendingAction);
         sendAction("press", el, pendingAction);
-      } else if (actionType !== "type") {
-        sendAction("release", el, pendingAction);
+      } else {
+        sendAction("release", el, toggleActions.get(el));
+        toggleActions.delete(el);
       }
     } else if (actionType === "key" && !isToggle) {
       sendAction("release", el, pendingAction);
-    } else if (!outside && actionType === "type") {
+    } else if (activated && actionType === "type") {
       sendAction(actionType, el, pendingAction);
+    }
+  }
+
+  function markPressed(el) {
+    pressedCounts.set(el, (pressedCounts.get(el) || 0) + 1);
+    el.classList.add("pressed");
+  }
+
+  function unmarkPressed(el) {
+    const pressedCount = (pressedCounts.get(el) || 1) - 1;
+    if (pressedCount === 0) {
+      pressedCounts.delete(el);
+      el.classList.remove("pressed");
+    } else {
+      pressedCounts.set(el, pressedCount);
     }
   }
 
@@ -874,14 +903,7 @@ const GRID = (function () {
     activePointers.delete(pointerId);
     handleDragOff(state, clientX, clientY, cancelled);
 
-    const { el } = state;
-    const pressedCount = (pressedCounts.get(el) || 1) - 1;
-    if (pressedCount === 0) {
-      pressedCounts.delete(el);
-      el.classList.remove("pressed");
-    } else {
-      pressedCounts.set(el, pressedCount);
-    }
+    unmarkPressed(state.el);
   }
 
   // ── Action Sending & Error Display ─────────────────────────
@@ -1222,8 +1244,7 @@ const GRID = (function () {
       e.preventDefault();
       const state = handleButtonPress(el);
       activePointers.set(e.pointerId, state);
-      pressedCounts.set(el, (pressedCounts.get(el) || 0) + 1);
-      el.classList.add("pressed");
+      markPressed(el);
       el.setPointerCapture(e.pointerId);
     });
 
@@ -1247,7 +1268,7 @@ const GRID = (function () {
         return;
       }
       const el = e.target.closest(".btn");
-      if (el && !addingButton) {
+      if (editMode && el && !addingButton) {
         selectedLayout = el.dataset.layout;
         selectedRow = Number(el.dataset.row);
         selectedButtonIndex = Number(el.dataset.button);
@@ -1476,11 +1497,15 @@ const GRID = (function () {
     for (const pointerId of Array.from(activePointers.keys())) {
       finishPress(pointerId, 0, 0, true);
     }
-    toggleStates.forEach((isOn, button) => {
-      if (isOn && button.dataset.actionType === "key") {
-        sendAction("release", button, JSON.parse(button.dataset.config));
-      }
+    activeGamepadButtons.forEach((states, id) => {
+      finishGamepadButtons(states);
+      activeGamepadButtons.set(id, []);
     });
+    toggleActions.forEach((action, button) => {
+      sendAction("release", button, action);
+      button.classList.remove("toggle-on");
+    });
+    toggleActions.clear();
     toggleStates.clear();
   }
 
@@ -1489,7 +1514,6 @@ const GRID = (function () {
     if (menuDropdown) menuDropdown.hidden = true;
     try {
       const snapshot = await editorSnapshot();
-      if (currentMode !== "control") releaseHeldControls();
       activeConfig = snapshot.config;
       editorRevision = snapshot.revision;
 
@@ -2186,19 +2210,84 @@ const GRID = (function () {
   }
 
   function setupGamepadStatus() {
-    const updateGamepadStatus = () => {
-      const indicator = document.getElementById("gamepad-indicator");
-      if (!indicator) return;
+    window.addEventListener("gamepadconnected", updateGamepads);
+    window.addEventListener("gamepaddisconnected", updateGamepads);
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) {
+        activeGamepadButtons.forEach((states, id) => {
+          finishGamepadButtons(states);
+          activeGamepadButtons.set(id, []);
+        });
+      } else {
+        updateGamepads();
+      }
+    });
+    updateGamepads();
+    requestAnimationFrame(pollGamepads);
+  }
 
-      const gamepads = typeof navigator.getGamepads === "function" ? navigator.getGamepads() : [];
+  const gamepadButtonNames = [
+    "A", "B", "X", "Y", "L1", "R1", "L2", "R2", "Select",
+    "Start", "L3", "R3", "Up", "Down", "Left", "Right", "Home",
+  ];
+
+  function finishGamepadButtons(states) {
+    states.forEach((state) => {
+      if (state.actionType === "key") completeButtonAction(state, false);
+      unmarkPressed(state.el);
+    });
+  }
+
+  let gamepadErrorReported = false;
+
+  function updateGamepads() {
+    const pressed = new Map();
+    let gamepads = [];
+    try {
+      if (typeof navigator.getGamepads === "function") gamepads = navigator.getGamepads();
+      gamepadErrorReported = false;
+    } catch (error) {
+      if (!gamepadErrorReported) showError("Could not read gamepads: " + error.message);
+      gamepadErrorReported = true;
+    }
+    const indicator = document.getElementById("gamepad-indicator");
+    if (indicator) {
       const available = Array.from(gamepads).some((gamepad) => gamepad && gamepad.connected);
       indicator.classList.toggle("connected", available);
       indicator.setAttribute("aria-label", available ? "Gamepad available" : "Gamepad unavailable");
-    };
+    }
+    for (const gamepad of gamepads) {
+      if (!gamepad || !gamepad.connected) continue;
+      gamepadButtonNames.forEach((name, index) => {
+        if (!gamepad.buttons[index]?.pressed) return;
+        const id = `${gamepad.index}:${index}`;
+        pressed.set(id, name);
+      });
+    }
+    activeGamepadButtons.forEach((states, id) => {
+      if (pressed.has(id)) return;
+      finishGamepadButtons(states);
+      activeGamepadButtons.delete(id);
+    });
+    pressed.forEach((name, id) => {
+      if (activeGamepadButtons.has(id)) return;
+      const states = [];
+      activeGamepadButtons.set(id, states);
+      if (currentMode !== "control" || document.hidden) return;
+      const buttons = document.querySelectorAll("#layout-container .btn[data-gamepad-input]");
+      buttons.forEach((el) => {
+        if (el.dataset.gamepadInput !== name) return;
+        const state = handleButtonPress(el);
+        states.push(state);
+        markPressed(el);
+        if (state.actionType !== "key") completeButtonAction(state, true);
+      });
+    });
+  }
 
-    window.addEventListener("gamepadconnected", updateGamepadStatus);
-    window.addEventListener("gamepaddisconnected", updateGamepadStatus);
-    updateGamepadStatus();
+  function pollGamepads() {
+    updateGamepads();
+    requestAnimationFrame(pollGamepads);
   }
 
   // ── Orientation Handling ───────────────────────────────────

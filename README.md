@@ -29,6 +29,7 @@ Run `air` from the repository root. Air builds the server with Windows settings 
 - **Adding Buttons**: Select **+** at the edge of a row or between buttons to add a button.
 - **Adding Rows**: Use the **+ row** controls on the left to add a row above, between, or below existing rows.
 - **Adding Labels**: Select **+** and choose **Label** as the item type for non-interactive spacers or headers. Labels have no actions or keys.
+- **Game Buttons**: Configure a Game Button's Gamepad Input and action to use a connected browser gamepad (including Xbox compatible controllers and Razer Kishi on Android) in Control mode. Key actions are held until release; toggle actions switch on each press. All matching Game Buttons in the visible layout respond. After changing layouts or modes, release held gamepad buttons before pressing them again.
 - **Deleting Components**: Open a button or label for editing, then select Delete and confirm. Deleting the last item in a row also removes that row.
 - **Undo / Redo**: Use the undo and redo icon buttons in the top bar while in Edit mode to easily step through or revert button layout changes.
 
@@ -62,6 +63,8 @@ action:
 - **Standard & Special Keys**: Supported keys include `Shift`, `Ctrl`, `Alt`, `Win`, `Backspace`, `Enter`, `Space`, `Tab`, `Escape`, `PageUp`, `PageDown`, `Home`, `End`, `Delete`, `CapsLock`, and function keys (`F1`–`F12`).
 - **Media Keys**: Supported media keys include `VolumeUp`, `VolumeDown`, and `VolumeMute`.
 - **Normalization**: Multi-character key names automatically normalize to start with an uppercase character (e.g., `tab` becomes `Tab`), while single-character keys preserve case (e.g., lowercase `t`). Duplicate keys are automatically removed on save.
+
+Gamepad availability depends on the browser and its Gamepad API permissions; browsers may require a secure context and a gamepad interaction before exposing a controller.
 
 ---
 

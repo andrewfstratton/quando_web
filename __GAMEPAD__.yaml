@@ -15,39 +15,65 @@ landscape: # Default layout for landscape mode
           color: '#3498db'
           action:
             type: key
-        - kind: label
-          label: ""
+        - label: ""
+          color: ''
+          kind: label
+          weight: 50
+        - color: '#921635'
+          action:
+            type: key
+          kind: game_button
+          gamepad_input: Start
+        - label: ""
+          color: ''
+          kind: label
+          weight: 50
         - kind: game_button
           gamepad_input: R2
           color: '#3498db'
           action:
             type: key
+      weight: 75
     - buttons:
         - kind: game_button
           gamepad_input: L1
           color: '#3498db'
           action:
             type: key
+            keys: Shift
         - kind: label
           label: ""
+          weight: 50
+        - color: '#921635'
+          action:
+            type: key
+          kind: game_button
+          gamepad_input: Select
+        - label: ""
+          color: ''
+          kind: label
+          weight: 50
         - kind: game_button
           gamepad_input: R1
           color: '#3498db'
           action:
             type: key
-      weight: 70
+      weight: 75
     - buttons:
         - kind: label
           label: ""
-      weight: 50
+      weight: 30
     - buttons:
         - kind: game_button
           gamepad_input: Up
           color: '#289f36'
           action:
             type: key
-        - kind: label
-          label: ""
+            keys: w
+        - label: ""
+          color: ''
+          kind: label
+          weight: 50
         - kind: game_button
           gamepad_input: Y
           color: '#c5352b'
@@ -59,17 +85,21 @@ landscape: # Default layout for landscape mode
           color: '#289f36'
           action:
             type: key
+            keys: a
         - kind: game_button
           gamepad_input: Right
           color: '#289f36'
           action:
             type: key
-        - kind: label
-          label: ""
+            keys: d
         - label: ""
           color: ''
           kind: label
-          weight: 100
+          weight: 50
+        - label: ""
+          color: ''
+          kind: label
+          weight: 50
         - kind: game_button
           gamepad_input: X
           color: '#c5352b'
@@ -80,37 +110,24 @@ landscape: # Default layout for landscape mode
           color: '#c5352b'
           action:
             type: key
+            keys: Backspace
     - buttons:
         - kind: game_button
           gamepad_input: Down
           color: '#289f36'
           action:
             type: key
-        - kind: label
-          label: ""
+            keys: s
+        - label: ""
+          color: ''
+          kind: label
+          weight: 50
         - kind: game_button
           gamepad_input: A
           color: '#c5352b'
           action:
             type: key
             keys: a
-    - buttons:
-        - kind: label
-          label: ""
-      weight: 49
-    - buttons:
-        - color: '#921635'
-          action:
-            type: key
-          kind: game_button
-          gamepad_input: Select
-        - kind: label
-          label: ""
-        - color: '#921635'
-          action:
-            type: key
-          kind: game_button
-          gamepad_input: Start
 portrait: # Used by auto orientation
   rows:
     - buttons:
