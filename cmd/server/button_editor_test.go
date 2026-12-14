@@ -665,7 +665,7 @@ func TestButtonEditorRejectsInvalidSettingsWithoutWriting(t *testing.T) {
 		{},
 		{"threshold": 250},
 		{"glow_threshold": nil, "label": "changed"},
-		{"action": map[string]any{"keys": []string{}}},
+		{"action": map[string]any{"keys": []string{""}}},
 	} {
 		response := editorRequest(t, handler, http.MethodPatch, map[string]any{
 			"revision": configRevision([]byte(initial)), "layout": "landscape", "row": 0, "button": 0, "changes": changes,

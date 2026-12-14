@@ -28,6 +28,7 @@ func TestWebSocketReceivesKeyArrays(t *testing.T) {
 
 	for _, payload := range []string{
 		`{"action":"press","keys":["w","a"]}`,
+		`{"action":"release","keys":["w","a"]}`,
 	} {
 		if err := client.WriteMessage(websocket.TextMessage, []byte(payload)); err != nil {
 			t.Fatal(err)

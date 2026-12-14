@@ -1,0 +1,107 @@
+# quando_web configuration file
+
+# Grid layout and button definitions for the remote controller UI.
+
+#
+
+# Orientation modes:
+
+#   portrait     - always show in portrait mode, ignore rotation
+
+#   landscape    - always show in landscape mode (DEFAULT)
+
+#   auto         - choose the layout matching the device orientation
+
+orientation: auto
+landscape: # Default layout for landscape mode
+  rows:
+    - buttons:
+        - label: + Vol
+          color: '#2b7e20'
+          action:
+            type: key
+            keys: VolumeUp
+        - label: ""
+          color: '#1a1a2e'
+          kind: label
+          weight: 100
+        - label: A
+          color: '#3498db'
+          action:
+            type: key
+            keys: a
+          kind: game_button
+          gamepad_input: A
+        - label: "Alt Tab"
+          color: "#3498db"
+          action:
+            type: key
+            keys:
+              - Alt
+              - Tab
+              - End
+        - label: "B"
+          color: "#e62914"
+          action:
+            type: key
+            keys:
+              - Shift
+              - b
+    - buttons:
+        - label: '- Vol'
+          color: '#2b8f24'
+          action:
+            type: key
+            keys: VolumeDown
+        - label: "Scroll Lock"
+          color: "#c92ecc"
+          action:
+            type: key
+            keys: ScrollLock
+        - label: "a"
+          color: "#f39c12"
+          action:
+            type: key
+            keys: a
+        - label: "Shift Lock"
+          color: "#9b59b6"
+          action:
+            type: toggle
+            keys: Shift
+        - label: "⇧"
+          color: "#9b59b6"
+          action:
+            type: key
+            keys: Shift
+    - buttons:
+        - label: Mute
+          color: '#1c5e17'
+          action:
+            type: key
+            keys: VolumeMute
+          weight: 100
+        - label: "Space"
+          color: "#2aeac3"
+          action:
+            type: key
+            keys: Space
+          weight: 400
+      weight: 65
+portrait: # Used by auto orientation
+  rows:
+    - buttons:
+        - label: "@shef"
+          color: "#3498db"
+          action:
+            type: type
+            text: "a.stratton@sheffield.ac.uk"
+        - label: "@gmail"
+          color: "#e74c3c"
+          action:
+            type: type
+            text: "andrewfstratton@gmail.com"
+        - label: "UK Test"
+          color: "#1abc9c"
+          action:
+            type: type
+            text: "!\"£$%^&*()@~'#"

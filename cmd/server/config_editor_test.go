@@ -57,7 +57,7 @@ func TestConfigEditorValidatesSavesAndDetectsConflicts(t *testing.T) {
 	for _, invalid := range []string{
 		"landscape: [",
 		"landscape:\n  rows:\n    - buttons:\n        - action: {type: key, key: a}\n",
-		"landscape:\n  rows:\n    - buttons:\n        - action: {type: key, keys: []}\n",
+		"landscape:\n  rows:\n    - buttons:\n        - action: {type: key, keys: [\"\"]}\n",
 	} {
 		response := editorRequest(t, handler, http.MethodPut, editableConfig{YAML: invalid, Revision: config.Revision})
 		if response.Code != http.StatusBadRequest || !strings.Contains(response.Body.String(), "invalid configuration") {

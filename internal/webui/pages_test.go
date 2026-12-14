@@ -164,7 +164,6 @@ func TestClientPageShowsControlsAndFeedbackWithoutServerDashboard(t *testing.T) 
 		`id="menu-button"`,
 		`id="mode-control-btn"`,
 		`id="mode-edit-btn"`,
-		`id="mode-gamepad-btn"`,
 		`id="menu-open"`,
 		`id="menu-save-as"`,
 		`id="menu-delete"`,
