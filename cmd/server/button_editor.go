@@ -277,6 +277,10 @@ func editButtonYAML(data []byte, edit buttonEdit) ([]byte, error) {
 		return nil, err
 	}
 	var button *yaml.Node
+	var targetRow int
+	if edit.Row != nil {
+		targetRow = *edit.Row
+	}
 	if edit.Position != "" {
 		srcRow := *edit.Row
 		srcBtn := *edit.Button
@@ -395,6 +399,7 @@ func editButtonYAML(data []byte, edit buttonEdit) ([]byte, error) {
 			index++
 		}
 		insertYAMLNode(rows, index, added)
+		targetRow = index
 		if !hasChanges {
 			return encodeEditedYAML(doc)
 		}
@@ -449,10 +454,10 @@ func editButtonYAML(data []byte, edit buttonEdit) ([]byte, error) {
 		if err != nil {
 			return nil, err
 		}
-		if *edit.Row < 0 || *edit.Row >= len(rows.Content) {
+		if targetRow < 0 || targetRow >= len(rows.Content) {
 			return nil, fmt.Errorf("row not found in configuration")
 		}
-		if err := setYAMLValue(rows.Content[*edit.Row], "weight", *changes.RowWeight); err != nil {
+		if err := setYAMLValue(rows.Content[targetRow], "weight", *changes.RowWeight); err != nil {
 			return nil, err
 		}
 	}

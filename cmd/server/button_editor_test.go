@@ -756,6 +756,24 @@ func TestButtonEditorEditsWeight(t *testing.T) {
 	if response.Code != http.StatusBadRequest {
 		t.Fatalf("negative row weight response = %d, want 400", response.Code)
 	}
+
+	// Insert row after row 0 with row_weight applies weight to the new row (row 1), not anchor row 0
+	response = editorRequest(t, handler, http.MethodPatch, map[string]any{
+		"revision": result.Revision, "layout": "landscape", "row": 0, "insert_row": "after",
+		"changes": map[string]any{"kind": "button", "label": "SecondRow", "row_weight": 220.0},
+	})
+	if response.Code != http.StatusOK {
+		t.Fatalf("insert row with row_weight = %d %q", response.Code, response.Body.String())
+	}
+	result = editableConfig{}
+	if err := json.Unmarshal(response.Body.Bytes(), &result); err != nil {
+		t.Fatal(err)
+	}
+	if len(result.Config.Landscape.Rows) != 2 ||
+		result.Config.Landscape.Rows[0].Weight != 150 ||
+		result.Config.Landscape.Rows[1].Weight != 220 {
+		t.Fatalf("row weights after insert_row = %+v", result.Config.Landscape.Rows)
+	}
 }
 
 func TestButtonEditorMoveComponent(t *testing.T) {

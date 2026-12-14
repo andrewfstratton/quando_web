@@ -35,9 +35,11 @@ landscape: # Default layout for landscape mode
           color: '#3498db'
           action:
             type: key
+      weight: 70
     - buttons:
         - kind: label
           label: ""
+      weight: 50
     - buttons:
         - kind: game_button
           gamepad_input: Up
@@ -94,7 +96,7 @@ landscape: # Default layout for landscape mode
     - buttons:
         - kind: label
           label: ""
-      weight: 50
+      weight: 49
     - buttons:
         - color: '#921635'
           action:

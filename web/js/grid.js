@@ -1872,10 +1872,11 @@ const GRID = (function () {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(request),
       });
+      const savedLayout = selectedButton.layout;
       activeConfig = result.config;
       editorRevision = result.revision;
-      renderLayouts(activeConfig);
-      selectedButton.newRow = null;
+      selectedButton = null;
+      renderLayouts(activeConfig, savedLayout);
       document.getElementById("button-dialog").close();
 
       if (isKeyWithoutKeys) {
