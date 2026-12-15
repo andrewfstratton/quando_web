@@ -33,7 +33,7 @@ func onReady(port string, hub Hub, onQuit func()) func() {
 		mOpenWeb := systray.AddMenuItem("Open Dashboard", fmt.Sprintf("Launch http://localhost:%s/", port))
 		mOpenClient := systray.AddMenuItem("Open Client", fmt.Sprintf("Launch http://localhost:%s/client", port))
 		systray.AddSeparator()
-		mHotspot := systray.AddMenuItem("Start 'Quando Server' Hotspot", "Start Windows Mobile Hotspot named Quando Server")
+		mHotspot := systray.AddMenuItem("Start (Quando Server) Hotspot", "Start Windows Mobile Hotspot named Quando Server")
 		systray.AddSeparator()
 		mQuit := systray.AddMenuItem("Quit", "Stop quando_web")
 
@@ -46,7 +46,19 @@ func onReady(port string, hub Hub, onQuit func()) func() {
 			count := hub.Connected()
 			mStatus.SetTitle(fmt.Sprintf("Connected: %d", count))
 		}
+
+		updateHotspotMenu := func() {
+			if hotspot.IsRunning() {
+				mHotspot.SetTitle("Stop (Quando Server) Hotspot")
+				mHotspot.SetTooltip("Stop Windows Mobile Hotspot named Quando Server")
+			} else {
+				mHotspot.SetTitle("Start (Quando Server) Hotspot")
+				mHotspot.SetTooltip("Start Windows Mobile Hotspot named Quando Server")
+			}
+		}
+
 		updateStatus()
+		updateHotspotMenu()
 
 		ticker := time.NewTicker(1 * time.Second)
 		defer ticker.Stop()
@@ -55,6 +67,7 @@ func onReady(port string, hub Hub, onQuit func()) func() {
 			select {
 			case <-ticker.C:
 				updateStatus()
+				updateHotspotMenu()
 			case <-mShowLog.ClickedCh:
 				showLog()
 			case <-mOpenWeb.ClickedCh:
@@ -63,14 +76,24 @@ func onReady(port string, hub Hub, onQuit func()) func() {
 				openClientPage(port)
 			case <-mHotspot.ClickedCh:
 				go func() {
-					result, err := hotspot.StartQuando()
-					if err != nil {
-						logger.Error("start hotspot failed: " + err.Error())
-					} else if result.AlreadyRunning {
-						logger.Info("hotspot 'Quando Server' is already running")
+					if hotspot.IsRunning() {
+						_, err := hotspot.StopQuando()
+						if err != nil {
+							logger.Error("stop hotspot failed: " + err.Error())
+						} else {
+							logger.Info("hotspot 'Quando Server' stopped")
+						}
 					} else {
-						logger.Info("hotspot 'Quando Server' started successfully")
+						result, err := hotspot.StartQuando()
+						if err != nil {
+							logger.Error("start hotspot failed: " + err.Error())
+						} else if result.AlreadyRunning {
+							logger.Info("hotspot 'Quando Server' is already running")
+						} else {
+							logger.Info("hotspot 'Quando Server' started successfully")
+						}
 					}
+					updateHotspotMenu()
 				}()
 			case <-mQuit.ClickedCh:
 				systray.Quit()

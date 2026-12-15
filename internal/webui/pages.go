@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/skip2/go-qrcode"
+	"quando_web/internal/hotspot"
 	"quando_web/internal/logger"
 	"quando_web/internal/server"
 )
@@ -25,13 +26,14 @@ type NetworkAccess struct {
 }
 
 type AccessData struct {
-	Networks []NetworkAccess `json:"networks"`
+	Networks       []NetworkAccess `json:"networks"`
+	HotspotRunning bool            `json:"hotspot_running"`
 }
 
 func RegisterPageHandlers(mux *http.ServeMux, webDir string, iasForRequest func(*http.Request) []server.InterfaceAddress, port string, getConfigJSON func() []byte) {
 	getAccess := func(r *http.Request) AccessData {
 		ias := iasForRequest(r)
-		return buildAccessData(ias, port)
+		return buildAccessData(ias, port, hotspot.IsRunning())
 	}
 
 	mux.HandleFunc("/api/access", func(w http.ResponseWriter, r *http.Request) {
@@ -41,6 +43,45 @@ func RegisterPageHandlers(mux *http.ServeMux, webDir string, iasForRequest func(
 			logger.Error("encode access URLs: " + err.Error())
 		}
 	})
+
+	mux.HandleFunc("/api/hotspot", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Cache-Control", "no-store")
+		if r.Method != http.MethodPost {
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
+		var req struct {
+			Action string `json:"action"`
+		}
+		_ = json.NewDecoder(r.Body).Decode(&req)
+
+		var err error
+		if req.Action == "stop" || (req.Action == "" && hotspot.IsRunning()) {
+			_, err = hotspot.StopQuando()
+			if err != nil {
+				logger.Error("stop hotspot via API failed: " + err.Error())
+			} else {
+				logger.Info("hotspot stopped via dashboard API")
+			}
+		} else {
+			_, err = hotspot.StartQuando()
+			if err != nil {
+				logger.Error("start hotspot via API failed: " + err.Error())
+			} else {
+				logger.Info("hotspot started via dashboard API")
+			}
+		}
+
+		status := map[string]any{
+			"running": hotspot.IsRunning(),
+		}
+		if err != nil {
+			status["error"] = err.Error()
+		}
+		_ = json.NewEncoder(w).Encode(status)
+	})
+
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/" {
 			http.NotFound(w, r)
@@ -82,7 +123,7 @@ func RegisterPageHandlers(mux *http.ServeMux, webDir string, iasForRequest func(
 	})
 }
 
-func buildAccessData(ias []server.InterfaceAddress, port string) AccessData {
+func buildAccessData(ias []server.InterfaceAddress, port string, hotspotRunning bool) AccessData {
 	var networks []NetworkAccess
 	for _, ia := range ias {
 		trimmedIP := strings.TrimSpace(ia.IP)
@@ -108,7 +149,7 @@ func buildAccessData(ias []server.InterfaceAddress, port string) AccessData {
 			QR:        qr,
 		})
 	}
-	return AccessData{Networks: networks}
+	return AccessData{Networks: networks, HotspotRunning: hotspotRunning}
 }
 
 func addressURL(host, port string) string {

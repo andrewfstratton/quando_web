@@ -87,6 +87,7 @@ func TestDashboardPageShowsNetworksAndQRWithoutController(t *testing.T) {
 		`href="/client"`,
 		`network-select`,
 		`network-qrcode`,
+		`hotspot-toggle`,
 	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("dashboard does not contain %q", want)
@@ -106,6 +107,25 @@ func TestAccessAPIEndpointReturnsNetworks(t *testing.T) {
 	body := strings.TrimSpace(recorder.Body.String())
 	if !strings.Contains(body, `"networks":`) || !strings.Contains(body, `"ip":"192.0.2.1"`) || !strings.Contains(body, `"name":"Wired (Ethernet 5)"`) {
 		t.Fatalf("access API response = %q", body)
+	}
+	if got := recorder.Header().Get("Cache-Control"); got != "no-store" {
+		t.Fatalf("cache policy = %q", got)
+	}
+}
+
+func TestHotspotAPIEndpoint(t *testing.T) {
+	mux := http.NewServeMux()
+	webDir := filepath.Join("..", "..", "web")
+	RegisterPageHandlers(mux, webDir, func(*http.Request) []server.InterfaceAddress {
+		return []server.InterfaceAddress{{Name: "Wired (Ethernet 5)", IP: "192.0.2.1"}}
+	}, "8080", func() []byte { return nil })
+
+	recorder := httptest.NewRecorder()
+	request := httptest.NewRequest(http.MethodPost, "/api/hotspot", strings.NewReader(`{"action":"stop"}`))
+	mux.ServeHTTP(recorder, request)
+
+	if recorder.Code != http.StatusOK {
+		t.Fatalf("POST /api/hotspot returned status %d", recorder.Code)
 	}
 	if got := recorder.Header().Get("Cache-Control"); got != "no-store" {
 		t.Fatalf("cache policy = %q", got)

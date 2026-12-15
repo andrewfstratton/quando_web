@@ -106,7 +106,7 @@ try {
           $restore.Passphrase = $oldPassphrase
           $restore.Band = $oldBand
           Wait-Action $manager.ConfigureAccessPointAsync($restore)
-          $null = Wait-Operation $manager.StartTetheringAsync() ([Windows.Networking.NetworkOperators.NetworkOperatorTetheringOperationResult])
+          $null = Wait-Operation $manager.StartTetheringAsync() ([Windows.Networking.NetworkOperators.NetworkOperatorTetheringAccessPointConfiguration])
         } catch {
           $restoreFailure = $_.Exception.Message
         }
@@ -157,7 +157,32 @@ try {
 }
 `
 
-// StartQuando starts Windows Mobile Hotspot with the Quando SSID, preserving its current password.
+const statusScript = `
+$ErrorActionPreference = 'Stop'
+Add-Type -AssemblyName System.Runtime.WindowsRuntime
+$asTaskOperation = ([System.WindowsRuntimeSystemExtensions].GetMethods() |
+  Where-Object { $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq ('IAsyncOperation' + [char]96 + '1') } |
+  Select-Object -First 1)
+$null = [Windows.Networking.Connectivity.NetworkInformation, Windows.Networking.Connectivity, ContentType = WindowsRuntime]
+$null = [Windows.Networking.NetworkOperators.NetworkOperatorTetheringManager, Windows.Networking.NetworkOperators, ContentType = WindowsRuntime]
+try {
+  $profile = [Windows.Networking.Connectivity.NetworkInformation]::GetInternetConnectionProfile()
+  if ($null -eq $profile) { 'HOTSPOT_OFF'; exit 0 }
+  $manager = [Windows.Networking.NetworkOperators.NetworkOperatorTetheringManager]::CreateFromConnectionProfile($profile)
+  if ([string]$manager.TetheringOperationalState -eq 'On') {
+    $config = $manager.GetCurrentAccessPointConfiguration()
+    if ($config.Ssid -eq 'Quando Server') {
+      'HOTSPOT_ON'
+      exit 0
+    }
+  }
+  'HOTSPOT_OFF'
+} catch {
+  'HOTSPOT_OFF'
+}
+`
+
+// StartQuando starts Windows Mobile Hotspot with the Quando Server SSID, preserving its current password.
 func StartQuando() (StartResult, error) {
 	hotspotMu.Lock()
 	defer hotspotMu.Unlock()
@@ -183,14 +208,11 @@ func StartQuando() (StartResult, error) {
 	return result, nil
 }
 
-// StopQuando stops the hotspot only when this process started it.
+// StopQuando stops the hotspot.
 func StopQuando() (bool, error) {
 	hotspotMu.Lock()
 	defer hotspotMu.Unlock()
 
-	if !startedByQuando {
-		return false, nil
-	}
 	output, err := runPowerShell(stopScript)
 	if err != nil {
 		return false, err
@@ -200,6 +222,18 @@ func StopQuando() (bool, error) {
 	}
 	startedByQuando = false
 	return true, nil
+}
+
+// IsRunning returns true if the Windows Mobile Hotspot named 'Quando Server' is currently active.
+func IsRunning() bool {
+	hotspotMu.Lock()
+	defer hotspotMu.Unlock()
+
+	output, err := runPowerShell(statusScript)
+	if err != nil {
+		return false
+	}
+	return hasOutputLine(output, "HOTSPOT_ON")
 }
 
 func runPowerShell(script string) (string, error) {

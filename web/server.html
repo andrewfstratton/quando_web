@@ -44,13 +44,13 @@
     }
     #server-info { padding: 16px; overflow: auto; }
     #server-info h2, #log-heading { margin: 0 0 12px; font-size: 0.95rem; }
-    #server-url { overflow-wrap: anywhere; color: #8b949e; margin-bottom: 12px; }
+    #server-url { overflow-wrap: anywhere; color: #8b949e; text-align: center; font-size: 0.85rem; margin-top: 8px; }
     .qrcode {
       display: flex;
       justify-content: center;
       width: fit-content;
       max-width: 100%;
-      margin: 16px auto;
+      margin: 12px auto 0 auto;
       padding: 10px;
       border-radius: 6px;
       background: #fff;
@@ -65,6 +65,25 @@
       font-size: 0.9rem;
       margin-bottom: 12px;
       width: 100%;
+    }
+    .slider:before {
+      position: absolute;
+      content: "";
+      height: 14px;
+      width: 14px;
+      left: 3px;
+      bottom: 3px;
+      background-color: #8b949e;
+      transition: 0.3s;
+      border-radius: 50%;
+    }
+    input:checked + .slider {
+      background-color: #1f6feb !important;
+      border-color: #1f6feb !important;
+    }
+    input:checked + .slider:before {
+      transform: translateX(22px);
+      background-color: #ffffff !important;
     }
     #log-panel { display: flex; flex-direction: column; padding: 12px; }
     #log-heading { flex: 0 0 auto; }
@@ -88,8 +107,21 @@
           <label for="network-select" style="font-size: 0.85rem; color: #8b949e;">Network interface:</label>
         </div>
         <select id="network-select"></select>
-        <div id="server-url">{{SERVER_URL}}</div>
+        <div style="margin-bottom: 12px;">
+          <div id="hotspot-container" style="display: flex; align-items: center; justify-content: space-between; background: #21262d; border: 1px solid #30363d; padding: 9px 14px; border-radius: 6px; cursor: pointer; user-select: none; transition: opacity 0.2s;">
+            <span style="font-size: 0.85rem; color: #c9d1d9;">Mobile hotspot</span>
+            <div style="display: flex; align-items: center; gap: 10px;">
+              <span id="hotspot-status-text" style="font-size: 0.85rem; color: #8b949e; font-weight: 500;">Off</span>
+              <label style="position: relative; display: inline-block; width: 44px; height: 22px; cursor: pointer; margin-bottom: 0; pointer-events: none;">
+                <input type="checkbox" id="hotspot-toggle" style="opacity: 0; width: 0; height: 0;">
+                <span id="hotspot-slider" class="slider" style="position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: #21262d; border: 1px solid #8b949e; transition: 0.3s; border-radius: 22px;"></span>
+              </label>
+            </div>
+          </div>
+          <div id="hotspot-msg" style="color: #f85149; font-size: 0.8rem; margin-top: 4px; display: none;"></div>
+        </div>
         <div id="qrcode" class="qrcode"><img id="network-qrcode" width="180" height="180" alt="Client controller QR code"></div>
+        <div id="server-url">{{SERVER_URL}}</div>
       </div>
     </section>
     <section id="log-panel" aria-labelledby="log-heading">
@@ -99,12 +131,47 @@
   </main>
   {{ACCESS_JSON}}
   <script>
-    let access = window.serverAccess || { networks: [] };
+    let access = window.serverAccess || { networks: [], hotspot_running: false };
+    let previousHotspotRunning = !!access.hotspot_running;
+    let hotspotTimeout = null;
+    let expectedHotspotState = null;
+
     const selectEl = document.getElementById("network-select");
     const urlEl = document.getElementById("server-url");
     const qrEl = document.getElementById("network-qrcode");
     const containerEl = document.getElementById("network-container");
     const noNetworksEl = document.getElementById("no-networks");
+    const hotspotToggle = document.getElementById("hotspot-toggle");
+    const sliderEl = document.getElementById("hotspot-slider");
+    const hotspotContainer = document.getElementById("hotspot-container");
+    const hotspotMsg = document.getElementById("hotspot-msg");
+    const statusTextEl = document.getElementById("hotspot-status-text");
+
+    function updateHotspotBtn(running) {
+      const effectiveRunning = running && (expectedHotspotState === null || expectedHotspotState === true);
+      hotspotToggle.checked = effectiveRunning;
+      if (effectiveRunning) {
+        sliderEl.style.backgroundColor = "#1f6feb"; // Blue when On
+        sliderEl.style.borderColor = "#1f6feb";
+        statusTextEl.textContent = "On";
+        statusTextEl.style.color = "#c9d1d9";
+      } else {
+        sliderEl.style.backgroundColor = "#21262d"; // Off track
+        sliderEl.style.borderColor = "#8b949e";
+        statusTextEl.textContent = "Off";
+        statusTextEl.style.color = "#8b949e";
+      }
+
+      if (expectedHotspotState !== null && running === expectedHotspotState) {
+        expectedHotspotState = null;
+        hotspotToggle.disabled = false;
+        hotspotContainer.style.opacity = "1";
+        if (hotspotTimeout) {
+          clearTimeout(hotspotTimeout);
+          hotspotTimeout = null;
+        }
+      }
+    }
 
     function updateNetworkView(net) {
       if (!net) return;
@@ -117,35 +184,109 @@
       }
     }
 
-    function renderNetworks(data) {
+    function renderNetworks(data, autoSelectHotspot) {
       const prevSelected = selectEl.value;
       selectEl.innerHTML = "";
       const nets = (data && data.networks) ? data.networks.filter(n => n.ip && !n.ip.startsWith("127.") && n.ip !== "localhost") : [];
       if (nets.length === 0) {
         containerEl.style.display = "none";
         noNetworksEl.style.display = "block";
-        return;
-      }
-      containerEl.style.display = "block";
-      noNetworksEl.style.display = "none";
+      } else {
+        containerEl.style.display = "block";
+        noNetworksEl.style.display = "none";
+        nets.forEach((net) => {
+          const option = document.createElement("option");
+          option.value = net.ip;
+          option.textContent = net.name;
+          selectEl.appendChild(option);
+        });
 
-      nets.forEach((net) => {
-        const option = document.createElement("option");
-        option.value = net.ip;
-        option.textContent = net.name;
-        selectEl.appendChild(option);
-      });
-      const target = nets.find(n => n.ip === prevSelected) || nets[0];
-      if (target) {
-        selectEl.value = target.ip;
-        updateNetworkView(target);
+        let target = null;
+        if (autoSelectHotspot) {
+          target = nets.find(n => (n.name || "").toLowerCase().includes("hotspot")) || nets[0];
+        } else {
+          target = nets.find(n => n.ip === prevSelected) || nets[0];
+        }
+
+        if (target) {
+          selectEl.value = target.ip;
+          updateNetworkView(target);
+        }
       }
+      updateHotspotBtn(!!(data && data.hotspot_running));
     }
 
     selectEl.addEventListener("change", () => {
       const net = (access.networks || []).find(n => n.ip === selectEl.value);
       if (net) {
         updateNetworkView(net);
+      }
+    });
+
+    async function refreshAccessData(autoSelectHotspot) {
+      try {
+        const response = await fetch("/api/access", { cache: "no-store" });
+        if (!response.ok) throw new Error("HTTP " + response.status);
+        const current = await response.json();
+        access = current;
+        previousHotspotRunning = !!current.hotspot_running;
+        renderNetworks(access, autoSelectHotspot);
+      } catch (error) {
+        console.warn("Could not check remote access addresses:", error);
+      }
+    }
+
+    hotspotContainer.addEventListener("click", () => {
+      if (hotspotToggle.disabled) return;
+      hotspotToggle.checked = !hotspotToggle.checked;
+      hotspotToggle.dispatchEvent(new Event("change"));
+    });
+
+    hotspotToggle.addEventListener("change", async () => {
+      if (hotspotToggle.disabled && expectedHotspotState === null) return;
+      const targetState = hotspotToggle.checked;
+
+      hotspotToggle.disabled = true;
+      hotspotContainer.style.opacity = "0.6";
+      expectedHotspotState = targetState;
+      hotspotMsg.style.display = "none";
+
+      if (hotspotTimeout) clearTimeout(hotspotTimeout);
+      hotspotTimeout = setTimeout(() => {
+        expectedHotspotState = null;
+        hotspotToggle.disabled = false;
+        hotspotContainer.style.opacity = "1";
+      }, 30000);
+
+      try {
+        const response = await fetch("/api/hotspot", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: targetState ? "start" : "stop" })
+        });
+        const res = await response.json();
+        if (res.error) {
+          hotspotMsg.textContent = res.error;
+          hotspotMsg.style.display = "block";
+        }
+        access.hotspot_running = !!res.running;
+        updateHotspotBtn(access.hotspot_running);
+
+        if (targetState && res.running) {
+          await refreshAccessData(true);
+          setTimeout(() => refreshAccessData(true), 1500);
+        } else if (!targetState && !res.running) {
+          await refreshAccessData(false);
+        }
+      } catch (err) {
+        hotspotMsg.textContent = "Failed to toggle hotspot: " + err.message;
+        hotspotMsg.style.display = "block";
+        expectedHotspotState = null;
+        hotspotToggle.disabled = false;
+        hotspotContainer.style.opacity = "1";
+        if (hotspotTimeout) clearTimeout(hotspotTimeout);
+        hotspotToggle.checked = !!access.hotspot_running;
+        updateHotspotBtn(access.hotspot_running);
       }
     });
 
@@ -156,14 +297,16 @@
         const response = await fetch("/api/access", { cache: "no-store" });
         if (!response.ok) throw new Error("HTTP " + response.status);
         const current = await response.json();
-        if (JSON.stringify(current) !== JSON.stringify(access)) {
+        const justStarted = !previousHotspotRunning && current.hotspot_running;
+        previousHotspotRunning = !!current.hotspot_running;
+        if (justStarted || JSON.stringify(current) !== JSON.stringify(access)) {
           access = current;
-          renderNetworks(access);
+          renderNetworks(access, justStarted);
         }
       } catch (error) {
         console.warn("Could not check remote access addresses:", error);
       }
-    }, 5000);
+    }, 3000);
   </script>
 </body>
 </html>
