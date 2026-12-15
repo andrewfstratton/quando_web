@@ -30,7 +30,7 @@ Run `air` from the repository root. Air builds the server with Windows settings 
 - **Adding Rows**: Use the **+ row** controls on the left to add a row above, between, or below existing rows.
 - **Adding Labels**: Select **+** and choose **Label** as the item type for non-interactive spacers or headers. Labels have no actions or keys.
 - **Game Buttons**: Configure a Game Button's Gamepad Input and action to use a connected browser gamepad (including Xbox compatible controllers and Razer Kishi on Android) in Control mode. Key actions are held until release; toggle actions switch on each press. All matching Game Buttons in the visible layout respond. After changing layouts or modes, release held gamepad buttons before pressing them again.
-- **Deleting Components**: Open a button or label for editing, then select Delete and confirm. Deleting the last item in a row also removes that row.
+- **Deleting Components**: Select a button or label in Edit mode and click the Delete button in the top bar or press the **Delete** / **Backspace** hotkey to delete it without confirmation. Deleting the last item in a row also removes that row.
 - **Undo / Redo**: Use the undo and redo icon buttons in the top bar while in Edit mode to easily step through or revert button layout changes.
 
 ### Whole-File YAML Editor

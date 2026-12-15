@@ -31,7 +31,7 @@ function createHarness() {
   const marker = "    async init() {";
   assert.ok(source.includes(marker));
   vm.runInContext(source.replace(marker, `    test: {
-      setupGamepadStatus, updateGamepads, releaseHeldControls,
+      setupGamepadStatus, updateGamepads, releaseHeldControls, deleteSelectedComponent,
       setMode(mode) { currentMode = mode; },
     },
 ${marker}`), context);
@@ -198,4 +198,9 @@ test("text actions fire once on press and toggles are released on layout cleanup
     { action: "press", keys: ["b"] },
     { action: "release", keys: ["b"] },
   ]);
+});
+
+test("deleteSelectedComponent is available for deleting selected components", () => {
+  const h = createHarness();
+  assert.equal(typeof h.api.deleteSelectedComponent, "function");
 });

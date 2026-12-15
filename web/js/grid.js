@@ -129,10 +129,12 @@ const GRID = (function () {
     const copyBtn = document.getElementById("copy-button");
     const cutBtn = document.getElementById("cut-button");
     const pasteBtn = document.getElementById("paste-button");
+    const deleteBtn = document.getElementById("delete-button");
     const hasSelection = getSelectedComponent() !== null;
     const busy = savingButton || addingButton || openingEditor;
     if (copyBtn) copyBtn.disabled = !editMode || busy || !hasSelection;
     if (cutBtn) cutBtn.disabled = !editMode || busy || !hasSelection;
+    if (deleteBtn) deleteBtn.disabled = !editMode || busy || !hasSelection;
     if (pasteBtn) pasteBtn.disabled = !editMode || busy || !clipboardComponent || !activeConfig;
   }
 
@@ -293,6 +295,7 @@ const GRID = (function () {
     const copyButton = document.getElementById("copy-button");
     const cutButton = document.getElementById("cut-button");
     const pasteButton = document.getElementById("paste-button");
+    const deleteButton = document.getElementById("delete-button");
     const controlBtn = document.getElementById("mode-control-btn");
     const editBtn = document.getElementById("mode-edit-btn");
 
@@ -333,32 +336,39 @@ const GRID = (function () {
           if (saveAsDialog?.open) saveAsDialog.close();
           if (deleteDialog?.open) deleteDialog.close();
         }
-        if ((e.ctrlKey || e.metaKey) && !e.altKey && !document.querySelector("dialog[open]") && !isEditableInput(e.target)) {
-          const key = e.key.toLowerCase();
-          if (key === "z" && !e.shiftKey) {
-            if (editMode && undoStack.length > 0) {
-              e.preventDefault();
-              void undoButtonEdit();
-            }
-          } else if ((key === "y" && !e.shiftKey) || (key === "z" && e.shiftKey)) {
-            if (editMode && redoStack.length > 0) {
-              e.preventDefault();
-              void redoButtonEdit();
-            }
-          } else if (key === "c" && !e.shiftKey) {
+        if (!document.querySelector("dialog[open]") && !isEditableInput(e.target)) {
+          if ((e.key === "Delete" || e.key === "Backspace") && !e.ctrlKey && !e.metaKey && !e.altKey) {
             if (editMode && getSelectedComponent()) {
               e.preventDefault();
-              copySelectedComponent();
+              void deleteSelectedComponent();
             }
-          } else if (key === "x" && !e.shiftKey) {
-            if (editMode && getSelectedComponent()) {
-              e.preventDefault();
-              void cutSelectedComponent();
-            }
-          } else if (key === "v" && !e.shiftKey) {
-            if (editMode && clipboardComponent && activeConfig) {
-              e.preventDefault();
-              void pasteClipboardComponent();
+          } else if ((e.ctrlKey || e.metaKey) && !e.altKey) {
+            const key = e.key.toLowerCase();
+            if (key === "z" && !e.shiftKey) {
+              if (editMode && undoStack.length > 0) {
+                e.preventDefault();
+                void undoButtonEdit();
+              }
+            } else if ((key === "y" && !e.shiftKey) || (key === "z" && e.shiftKey)) {
+              if (editMode && redoStack.length > 0) {
+                e.preventDefault();
+                void redoButtonEdit();
+              }
+            } else if (key === "c" && !e.shiftKey) {
+              if (editMode && getSelectedComponent()) {
+                e.preventDefault();
+                copySelectedComponent();
+              }
+            } else if (key === "x" && !e.shiftKey) {
+              if (editMode && getSelectedComponent()) {
+                e.preventDefault();
+                void cutSelectedComponent();
+              }
+            } else if (key === "v" && !e.shiftKey) {
+              if (editMode && clipboardComponent && activeConfig) {
+                e.preventDefault();
+                void pasteClipboardComponent();
+              }
             }
           }
         }
@@ -379,6 +389,9 @@ const GRID = (function () {
     }
     if (pasteButton) {
       pasteButton.addEventListener("click", () => void pasteClipboardComponent());
+    }
+    if (deleteButton) {
+      deleteButton.addEventListener("click", () => void deleteSelectedComponent());
     }
     if (controlBtn) controlBtn.addEventListener("click", (e) => { e.stopPropagation(); void switchMode("control"); });
     if (editBtn) editBtn.addEventListener("click", (e) => { e.stopPropagation(); void switchMode("edit"); });
@@ -991,75 +1004,6 @@ const GRID = (function () {
     }
   }
 
-  async function deleteComponentFromDialog() {
-    if (!selectedButton || savingButton) return;
-    const layout = selectedButton.layout;
-    const row = selectedButton.row;
-    const button = selectedButton.index;
-    const item = activeConfig[layout].rows[row].buttons[button];
-    const label = (item.kind === "game_button" ? gamepadInputLabel(item.gamepad_input) : item.label) || "(unnamed)";
-    const last = !selectedButton.newRow && activeConfig[layout].rows[row].buttons.length === 1;
-    const itemType = item.kind === "label" ? "label" : (item.kind === "game_button" ? "game button" : "button");
-    const message = `Delete ${itemType} "${label}"?` +
-      (last ? " This will also delete its row." : "");
-    if (!window.confirm(message)) return;
-
-    const dialog = document.getElementById("button-dialog");
-    if (selectedButton.newRow) {
-      selectedRow = selectedButton.newRow.anchorRow;
-      selectedButtonIndex = selectedButton.newRow.anchorButton;
-      dialog.close();
-      return;
-    }
-
-    savingButton = true;
-    const fieldset = document.getElementById("button-form").querySelector("fieldset");
-    fieldset.disabled = true;
-    document.getElementById("button-error").textContent = "";
-    let conflict = false;
-    try {
-      const snapshot = await editorSnapshot();
-      const response = await fetch("/api/config/yaml", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ revision: selectedButton.revision, layout, row, button, delete: true }),
-      });
-      conflict = response.status === 409;
-      if (!response.ok) throw new Error((await response.text()).trim() || "HTTP " + response.status);
-      const result = await response.json();
-      undoStack.push({
-        yaml: snapshot.yaml,
-        config: snapshot.config,
-        revision: snapshot.revision,
-        selectedRow: row,
-        selectedButton: button,
-        layout: layout,
-      });
-      redoStack.length = 0;
-      updateUndoRedoButtons();
-      activeConfig = result.config;
-      editorRevision = result.revision;
-      const rows = activeConfig[layout].rows || [];
-      if (selectedRow >= rows.length) {
-        selectedRow = Math.max(0, rows.length - 1);
-      }
-      if (rows[selectedRow] && selectedButtonIndex >= rows[selectedRow].buttons.length) {
-        selectedButtonIndex = Math.max(0, rows[selectedRow].buttons.length - 1);
-      }
-      selectedLayout = layout;
-      selectedButton = null;
-      dialog.close();
-      renderLayouts(activeConfig, layout);
-    } catch (error) {
-      document.getElementById("button-error").textContent = "Could not delete component: " + error.message;
-    } finally {
-      savingButton = false;
-      fieldset.disabled = false;
-      updateClipboardButtons();
-      if (conflict) void refreshEditor();
-    }
-  }
-
   function cloneComponent(component) {
     return JSON.parse(JSON.stringify(component));
   }
@@ -1135,6 +1079,45 @@ const GRID = (function () {
     });
     redoStack.length = 0;
     return result;
+  }
+
+  async function deleteSelectedComponent() {
+    if (!editMode || savingButton || addingButton || openingEditor) return;
+    const sel = getSelectedComponent();
+    if (!sel) return;
+    savingButton = true;
+    updateClipboardButtons();
+    let conflict = false;
+    try {
+      const snapshot = await editorSnapshot();
+      const result = await patchWithUndo(
+        { layout: sel.layout, row: sel.row, button: sel.index, delete: true },
+        snapshot,
+        sel
+      );
+      activeConfig = result.config;
+      editorRevision = result.revision;
+      const rows = activeConfig[sel.layout]?.rows || [];
+      selectedLayout = sel.layout;
+      if (rows.length === 0) {
+        selectedRow = 0;
+        selectedButtonIndex = 0;
+      } else {
+        selectedRow = Math.min(sel.row, rows.length - 1);
+        const btnLen = rows[selectedRow]?.buttons?.length || 0;
+        selectedButtonIndex = btnLen > 0 ? Math.min(sel.index, btnLen - 1) : 0;
+      }
+      renderLayouts(activeConfig, sel.layout);
+      saveClientState();
+      showError("Component deleted.");
+    } catch (error) {
+      conflict = Boolean(error.conflict);
+      showError("Could not delete component: " + error.message);
+    } finally {
+      savingButton = false;
+      updateUndoRedoButtons();
+      if (conflict) void refreshEditor();
+    }
   }
 
   async function cutSelectedComponent() {
@@ -2085,7 +2068,6 @@ const GRID = (function () {
     form.addEventListener("input", previewChangedField);
     form.addEventListener("change", previewChangedField);
     form.addEventListener("submit", saveButton);
-    document.getElementById("button-delete").addEventListener("click", () => void deleteComponentFromDialog());
     const rowWeightInput = form.elements.row_weight;
     if (rowWeightInput) {
       const showHeightTip = () => {
