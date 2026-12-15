@@ -3,11 +3,9 @@ module quando_web
 go 1.27.1
 
 require (
-	github.com/forkcloser/go-mdns v0.0.0-20261201235638-ad54446aaf1f
 	github.com/getlantern/systray v1.2.2
-	github.com/go-vgo/robotgo v1.3.8
+	github.com/go-vgo/robotgo v1.3.9
 	github.com/gorilla/websocket v1.5.3
-	github.com/skip2/go-qrcode v0.0.0-20200617195104-da1b6568686e
 	github.com/tailscale/win v0.0.0-20260619195133-2d76c33a64c1
 	golang.org/x/sys v0.50.0
 	gopkg.in/yaml.v3 v3.0.1
@@ -33,6 +31,7 @@ require (
 	github.com/oxtoacart/bpool v0.0.0-20190530202638-03653db5a59c // indirect
 	github.com/power-devops/perfstat v0.0.0-20260916203055-22a1a467d9f0 // indirect
 	github.com/shirou/gopsutil/v4 v4.26.10 // indirect
+	github.com/skip2/go-qrcode v0.0.0-20200617195104-da1b6568686e // indirect
 	github.com/tklauser/go-sysconf v0.4.0 // indirect
 	github.com/tklauser/numcpus v0.12.0 // indirect
 	github.com/vcaesar/go-wayland v0.50.0 // indirect

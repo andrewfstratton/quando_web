@@ -44,7 +44,7 @@
     }
     #server-info { padding: 16px; overflow: auto; }
     #server-info h2, #log-heading { margin: 0 0 12px; font-size: 0.95rem; }
-    #server-url { overflow-wrap: anywhere; color: #8b949e; }
+    #server-url { overflow-wrap: anywhere; color: #8b949e; margin-bottom: 12px; }
     .qrcode {
       display: flex;
       justify-content: center;
@@ -56,15 +56,21 @@
       background: #fff;
     }
     .qrcode img { max-width: 100%; image-rendering: pixelated; }
-    .qrcode[hidden] { display: none; }
-    #fallback-url { overflow-wrap: anywhere; }
-    #mdns-status { color: #8b949e; font-size: 0.85rem; }
+    select {
+      background: #0d1117;
+      color: #c9d1d9;
+      border: 1px solid #30363d;
+      padding: 6px 12px;
+      border-radius: 6px;
+      font-size: 0.9rem;
+      margin-bottom: 12px;
+      width: 100%;
+    }
     #log-panel { display: flex; flex-direction: column; padding: 12px; }
     #log-heading { flex: 0 0 auto; }
     #log-viewer { width: 100%; flex: 1; min-height: 0; border: 0; background: #0d1117; }
     @media (max-width: 700px) {
       main { grid-template-columns: 1fr; grid-template-rows: auto minmax(280px, 1fr); }
-      .qrcode { margin: 12px auto; }
     }
   </style>
 </head>
@@ -76,12 +82,14 @@
   <main>
     <section id="server-info" aria-labelledby="server-heading">
       <h2 id="server-heading">Remote access</h2>
-      <div id="server-url">{{SERVER_URL}}</div>
-      <div id="mdns-status"></div>
-      <div id="qrcode" class="qrcode"><img src="{{PRIMARY_QR}}" width="180" height="180" alt="Client controller QR code"></div>
-      <div id="fallback" hidden>
-        <p>IP address fallback: <span id="fallback-url"></span></p>
-        <div id="fallback-qrcode" class="qrcode"><img src="{{FALLBACK_QR}}" width="140" height="140" alt="IP address fallback QR code"></div>
+      <div id="no-networks" style="color: #8b949e; font-size: 0.9rem; margin-bottom: 12px; display: none;">No network interfaces available. Connect to Wi-Fi or a Mobile Hotspot.</div>
+      <div id="network-container">
+        <div style="margin-bottom: 4px;">
+          <label for="network-select" style="font-size: 0.85rem; color: #8b949e;">Network interface:</label>
+        </div>
+        <select id="network-select"></select>
+        <div id="server-url">{{SERVER_URL}}</div>
+        <div id="qrcode" class="qrcode"><img id="network-qrcode" width="180" height="180" alt="Client controller QR code"></div>
       </div>
     </section>
     <section id="log-panel" aria-labelledby="log-heading">
@@ -89,28 +97,68 @@
       <iframe id="log-viewer" src="/log" title="Live server log"></iframe>
     </section>
   </main>
+  {{ACCESS_JSON}}
   <script>
-    const clientUrl = {{CLIENT_URL_JSON}};
-    const access = {{ACCESS_JSON}};
-    if (!access.mdns) {
-      document.getElementById("mdns-status").textContent = "mDNS unavailable; using the IP address.";
+    let access = window.serverAccess || { networks: [] };
+    const selectEl = document.getElementById("network-select");
+    const urlEl = document.getElementById("server-url");
+    const qrEl = document.getElementById("network-qrcode");
+    const containerEl = document.getElementById("network-container");
+    const noNetworksEl = document.getElementById("no-networks");
+
+    function updateNetworkView(net) {
+      if (!net) return;
+      urlEl.textContent = net.url;
+      if (net.qr) {
+        qrEl.src = net.qr;
+        qrEl.parentElement.hidden = false;
+      } else {
+        qrEl.parentElement.hidden = true;
+      }
     }
-    const showFallback = access.mdns && access.ip && access.mdns !== access.ip;
-    if (showFallback) {
-      document.getElementById("fallback").hidden = false;
-      document.getElementById("fallback-url").textContent = access.ip + "/client";
+
+    function renderNetworks(data) {
+      const prevSelected = selectEl.value;
+      selectEl.innerHTML = "";
+      const nets = (data && data.networks) ? data.networks.filter(n => n.ip && !n.ip.startsWith("127.") && n.ip !== "localhost") : [];
+      if (nets.length === 0) {
+        containerEl.style.display = "none";
+        noNetworksEl.style.display = "block";
+        return;
+      }
+      containerEl.style.display = "block";
+      noNetworksEl.style.display = "none";
+
+      nets.forEach((net) => {
+        const option = document.createElement("option");
+        option.value = net.ip;
+        option.textContent = net.name;
+        selectEl.appendChild(option);
+      });
+      const target = nets.find(n => n.ip === prevSelected) || nets[0];
+      if (target) {
+        selectEl.value = target.ip;
+        updateNetworkView(target);
+      }
     }
-    if (!clientUrl) {
-      document.getElementById("mdns-status").textContent = "No network address available.";
-      document.getElementById("qrcode").hidden = true;
-    }
+
+    selectEl.addEventListener("change", () => {
+      const net = (access.networks || []).find(n => n.ip === selectEl.value);
+      if (net) {
+        updateNetworkView(net);
+      }
+    });
+
+    renderNetworks(access);
+
     setInterval(async () => {
       try {
         const response = await fetch("/api/access", { cache: "no-store" });
         if (!response.ok) throw new Error("HTTP " + response.status);
         const current = await response.json();
-        if (current.mdns !== access.mdns || current.ip !== access.ip) {
-          window.location.reload();
+        if (JSON.stringify(current) !== JSON.stringify(access)) {
+          access = current;
+          renderNetworks(access);
         }
       } catch (error) {
         console.warn("Could not check remote access addresses:", error);

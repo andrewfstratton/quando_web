@@ -1,11 +1,12 @@
 // Package tray creates a Windows system-tray icon with menu items for
-// managing the quando_web server: Show Log, Open Dashboard, Open Client, Quit.
+// managing the quando_web server: Show Log, Open Dashboard, Open Client, Hotspot, Quit.
 // The status text updates in real time with the connected device count.
 package tray
 
 import (
 	"fmt"
 	"os/exec"
+	"quando_web/internal/hotspot"
 	"quando_web/internal/logger"
 	"runtime"
 	"time"
@@ -31,6 +32,8 @@ func onReady(port string, hub Hub, onQuit func()) func() {
 		systray.AddSeparator()
 		mOpenWeb := systray.AddMenuItem("Open Dashboard", fmt.Sprintf("Launch http://localhost:%s/", port))
 		mOpenClient := systray.AddMenuItem("Open Client", fmt.Sprintf("Launch http://localhost:%s/client", port))
+		systray.AddSeparator()
+		mHotspot := systray.AddMenuItem("Start 'Quando Server' Hotspot", "Start Windows Mobile Hotspot named Quando Server")
 		systray.AddSeparator()
 		mQuit := systray.AddMenuItem("Quit", "Stop quando_web")
 
@@ -58,6 +61,17 @@ func onReady(port string, hub Hub, onQuit func()) func() {
 				openWeb(port)
 			case <-mOpenClient.ClickedCh:
 				openClientPage(port)
+			case <-mHotspot.ClickedCh:
+				go func() {
+					result, err := hotspot.StartQuando()
+					if err != nil {
+						logger.Error("start hotspot failed: " + err.Error())
+					} else if result.AlreadyRunning {
+						logger.Info("hotspot 'Quando Server' is already running")
+					} else {
+						logger.Info("hotspot 'Quando Server' started successfully")
+					}
+				}()
 			case <-mQuit.ClickedCh:
 				systray.Quit()
 				if onQuit != nil {

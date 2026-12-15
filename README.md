@@ -71,11 +71,10 @@ Gamepad availability depends on the browser and its Gamepad API permissions; bro
 ## Remote Access from Android
 
 1. Connect your mobile device to the same Wi-Fi network or Windows Mobile Hotspot as the server.
-2. Scan the dashboard's QR code or open `quando-<computer>.local` in Chrome.
-3. The server also advertises **Quando Web** via mDNS (`_http._tcp`).
+2. Open the server IP address (e.g. `http://192.168.x.x`) in Chrome.
 
 ### Windows Mobile Hotspot
-Choose **Start Quando Hotspot** from the system-tray menu to start a Mobile Hotspot named `Quando`. 
+Choose **Start 'Quando Server' Hotspot** from the system-tray menu to start a Mobile Hotspot named `Quando Server`. 
 
 ---
 

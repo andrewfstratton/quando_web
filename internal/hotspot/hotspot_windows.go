@@ -55,15 +55,13 @@ function Ensure-FirewallRule {
       $ready[$rule.DisplayName] = $true
     }
   }
-  if ($ready['Quando Web Hotspot'] -and $ready['Quando Web Hotspot mDNS']) { return }
+  if ($ready['Quando Web Hotspot']) { return }
 
   $escapedName = $adapter.Name.Replace("'", "''")
   $firewallScript = @'
 $ErrorActionPreference = 'Stop'
 Get-NetFirewallRule -DisplayName 'Quando Web Hotspot' -ErrorAction SilentlyContinue | Remove-NetFirewallRule
-Get-NetFirewallRule -DisplayName 'Quando Web Hotspot mDNS' -ErrorAction SilentlyContinue | Remove-NetFirewallRule
 New-NetFirewallRule -DisplayName 'Quando Web Hotspot' -Group '{0}' -Direction Inbound -Action Allow -Protocol TCP -LocalPort 80,8080 -RemoteAddress 'LocalSubnet' -InterfaceAlias '{1}' -Profile Any | Out-Null
-New-NetFirewallRule -DisplayName 'Quando Web Hotspot mDNS' -Group '{0}' -Direction Inbound -Action Allow -Protocol UDP -LocalPort 5353 -RemoteAddress 'LocalSubnet' -InterfaceAlias '{1}' -Profile Any | Out-Null
 '@ -f $group, $escapedName
   $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($firewallScript))
   $powerShell = Join-Path $PSHOME 'powershell.exe'
@@ -79,7 +77,7 @@ try {
 
   $manager = [Windows.Networking.NetworkOperators.NetworkOperatorTetheringManager]::CreateFromConnectionProfile($profile)
   $config = $manager.GetCurrentAccessPointConfiguration()
-  $alreadyRunning = [string]$manager.TetheringOperationalState -eq 'On' -and $config.Ssid -eq 'Quando'
+  $alreadyRunning = [string]$manager.TetheringOperationalState -eq 'On' -and $config.Ssid -eq 'Quando Server'
   $wasOn = [string]$manager.TetheringOperationalState -eq 'On'
   if ($alreadyRunning) {
     'HOTSPOT_ALREADY_RUNNING'
@@ -93,10 +91,10 @@ try {
     }
 
     try {
-      $config.Ssid = 'Quando'
+      $config.Ssid = 'Quando Server'
       Wait-Action $manager.ConfigureAccessPointAsync($config)
       $startResult = Wait-Operation $manager.StartTetheringAsync() ([Windows.Networking.NetworkOperators.NetworkOperatorTetheringOperationResult])
-      if ([string]$startResult.Status -ne 'Success') { throw "Could not start the Quando hotspot: $($startResult.Status) $($startResult.AdditionalErrorMessage)" }
+      if ([string]$startResult.Status -ne 'Success') { throw "Could not start the Quando Server hotspot: $($startResult.Status) $($startResult.AdditionalErrorMessage)" }
       'HOTSPOT_STARTED'
     } catch {
       $failure = $_.Exception.Message
@@ -149,9 +147,9 @@ try {
     exit 0
   }
   $config = $manager.GetCurrentAccessPointConfiguration()
-  if ($config.Ssid -ne 'Quando') { throw 'The active hotspot is no longer named Quando; leaving it running.' }
+  if ($config.Ssid -ne 'Quando Server') { throw 'The active hotspot is no longer named Quando Server; leaving it running.' }
   $result = Wait-Operation $manager.StopTetheringAsync() ([Windows.Networking.NetworkOperators.NetworkOperatorTetheringOperationResult])
-  if ([string]$result.Status -ne 'Success') { throw "Could not stop the Quando hotspot: $($result.Status) $($result.AdditionalErrorMessage)" }
+  if ([string]$result.Status -ne 'Success') { throw "Could not stop the Quando Server hotspot: $($result.Status) $($result.AdditionalErrorMessage)" }
   'STOPPED'
 } catch {
   [Console]::Error.WriteLine($_.Exception.Message)

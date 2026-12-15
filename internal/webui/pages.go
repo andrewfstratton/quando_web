@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"html"
+	"net"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -12,19 +13,31 @@ import (
 
 	"github.com/skip2/go-qrcode"
 	"quando_web/internal/logger"
+	"quando_web/internal/server"
 )
 
-// AccessURLs contains the current mDNS and direct-IP server addresses.
-type AccessURLs struct {
-	MDNS string `json:"mdns"`
-	IP   string `json:"ip"`
+type NetworkAccess struct {
+	Name      string `json:"name"`
+	IP        string `json:"ip"`
+	URL       string `json:"url"`
+	ClientURL string `json:"client_url"`
+	QR        string `json:"qr"`
 }
 
-func RegisterPageHandlers(mux *http.ServeMux, webDir string, accessForRequest func(*http.Request) AccessURLs, getConfigJSON func() []byte) {
+type AccessData struct {
+	Networks []NetworkAccess `json:"networks"`
+}
+
+func RegisterPageHandlers(mux *http.ServeMux, webDir string, iasForRequest func(*http.Request) []server.InterfaceAddress, port string, getConfigJSON func() []byte) {
+	getAccess := func(r *http.Request) AccessData {
+		ias := iasForRequest(r)
+		return buildAccessData(ias, port)
+	}
+
 	mux.HandleFunc("/api/access", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		w.Header().Set("Cache-Control", "no-store")
-		if err := json.NewEncoder(w).Encode(accessForRequest(r)); err != nil {
+		if err := json.NewEncoder(w).Encode(getAccess(r)); err != nil {
 			logger.Error("encode access URLs: " + err.Error())
 		}
 	})
@@ -39,35 +52,10 @@ func RegisterPageHandlers(mux *http.ServeMux, webDir string, accessForRequest fu
 			http.Error(w, "server dashboard unavailable", http.StatusNotFound)
 			return
 		}
-		access := accessForRequest(r)
-		serverURL := access.MDNS
-		if serverURL == "" {
-			serverURL = access.IP
-		}
-		clientURL := ""
-		if serverURL != "" {
-			clientURL = serverURL + "/client"
-		}
-		clientURLJSON, err := json.Marshal(clientURL)
-		if err != nil {
-			logger.Error("encode client URL: " + err.Error())
-			http.Error(w, "server dashboard unavailable", http.StatusInternalServerError)
-			return
-		}
-		primaryQR, err := qrDataURL(clientURL)
-		if err != nil {
-			logger.Error("generate client QR code: " + err.Error())
-			http.Error(w, "server dashboard unavailable", http.StatusInternalServerError)
-			return
-		}
-		fallbackQR := ""
-		if access.MDNS != "" && access.IP != "" && access.MDNS != access.IP {
-			fallbackQR, err = qrDataURL(access.IP + "/client")
-			if err != nil {
-				logger.Error("generate fallback QR code: " + err.Error())
-				http.Error(w, "server dashboard unavailable", http.StatusInternalServerError)
-				return
-			}
+		access := getAccess(r)
+		serverURL := ""
+		if len(access.Networks) > 0 {
+			serverURL = access.Networks[0].URL
 		}
 		accessJSON, err := json.Marshal(access)
 		if err != nil {
@@ -75,11 +63,9 @@ func RegisterPageHandlers(mux *http.ServeMux, webDir string, accessForRequest fu
 			http.Error(w, "server dashboard unavailable", http.StatusInternalServerError)
 			return
 		}
+		accessScript := `<script>window.serverAccess=` + string(accessJSON) + `;</script>`
 		page := strings.ReplaceAll(string(content), "{{SERVER_URL}}", html.EscapeString(serverURL))
-		page = strings.ReplaceAll(page, "{{CLIENT_URL_JSON}}", string(clientURLJSON))
-		page = strings.ReplaceAll(page, "{{ACCESS_JSON}}", string(accessJSON))
-		page = strings.ReplaceAll(page, "{{PRIMARY_QR}}", primaryQR)
-		page = strings.ReplaceAll(page, "{{FALLBACK_QR}}", fallbackQR)
+		page = strings.ReplaceAll(page, "{{ACCESS_JSON}}", accessScript)
 		serveHTML(w, page)
 	})
 
@@ -94,6 +80,42 @@ func RegisterPageHandlers(mux *http.ServeMux, webDir string, accessForRequest fu
 		html := strings.ReplaceAll(string(content), "{{CONFIG_JSON}}", configScript)
 		serveHTML(w, html)
 	})
+}
+
+func buildAccessData(ias []server.InterfaceAddress, port string) AccessData {
+	var networks []NetworkAccess
+	for _, ia := range ias {
+		trimmedIP := strings.TrimSpace(ia.IP)
+		if trimmedIP == "" || strings.HasPrefix(trimmedIP, "127.") || trimmedIP == "localhost" {
+			continue
+		}
+		url := addressURL(trimmedIP, port)
+		clientURL := url + "/client"
+		qr, err := qrDataURL(clientURL)
+		if err != nil {
+			logger.Error("generate QR code for " + trimmedIP + ": " + err.Error())
+			qr = ""
+		}
+		name := ia.Name
+		if name == "" {
+			name = "Network"
+		}
+		networks = append(networks, NetworkAccess{
+			Name:      name,
+			IP:        trimmedIP,
+			URL:       url,
+			ClientURL: clientURL,
+			QR:        qr,
+		})
+	}
+	return AccessData{Networks: networks}
+}
+
+func addressURL(host, port string) string {
+	if port == "80" {
+		return "http://" + host
+	}
+	return "http://" + net.JoinHostPort(host, port)
 }
 
 func qrDataURL(url string) (string, error) {

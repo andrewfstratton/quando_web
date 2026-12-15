@@ -2,7 +2,6 @@ package main
 
 import (
 	"bytes"
-	"context"
 	"encoding/json"
 	"fmt"
 	"net"
@@ -51,31 +50,6 @@ func run() error {
 	}
 	defer listener.Close()
 
-	discoveryCtx, cancelDiscovery := context.WithTimeout(context.Background(), 10*time.Second)
-	discovery, discoveryErr := server.StartDiscovery(discoveryCtx, port)
-	cancelDiscovery()
-	if discoveryErr != nil {
-		logger.Warn("mDNS discovery unavailable; using IP address: " + discoveryErr.Error())
-	} else {
-		discoveryStopping := make(chan struct{})
-		defer func() {
-			close(discoveryStopping)
-			if err := discovery.Close(); err != nil {
-				logger.Error("close mDNS discovery: " + err.Error())
-			}
-		}()
-		logger.Info("mDNS discovery started: " + discoveryURL(discovery, port))
-		go func() {
-			select {
-			case <-discoveryStopping:
-				return
-			case <-discovery.Done():
-				if _, err := discovery.Hostname(); err != nil {
-					logger.Warn("mDNS discovery stopped: " + err.Error())
-				}
-			}
-		}()
-	}
 
 	mux := http.NewServeMux()
 	hub := server.NewHub(nil, func(conn *websocket.Conn) {
@@ -93,12 +67,21 @@ func run() error {
 	configJSON, _ := json.Marshal(cfg)
 	configMgr := NewConfigFileManager("config.yaml", configJSON, ".", hub)
 
-	webui.RegisterPageHandlers(mux, "web", func(r *http.Request) webui.AccessURLs {
-		return webui.AccessURLs{
-			MDNS: discoveryURL(discovery, port),
-			IP:   controllerURL(r, port),
+	webui.RegisterPageHandlers(mux, "web", func(r *http.Request) []server.InterfaceAddress {
+		ias, err := server.LANInterfaceAddresses()
+		if err != nil || len(ias) == 0 {
+			host := r.Host
+			if parsed, _, err := net.SplitHostPort(host); err == nil {
+				host = parsed
+			}
+			host = strings.Trim(host, "[]")
+			if host != "" && host != "0.0.0.0" && host != "::" && !strings.HasPrefix(host, "127.") && host != "localhost" {
+				return []server.InterfaceAddress{{Name: "Network", IP: host}}
+			}
+			return nil
 		}
-	}, configMgr.ConfigJSON)
+		return ias
+	}, port, configMgr.ConfigJSON)
 
 	registerConfigEditor(mux, configMgr.ActiveFilePath, "web")
 	registerConfigFileManager(mux, configMgr)
@@ -229,16 +212,6 @@ func controllerURL(r *http.Request, port string) string {
 	return addressURL(host, port)
 }
 
-func discoveryURL(discovery *server.Discovery, port string) string {
-	if discovery == nil {
-		return ""
-	}
-	host, err := discovery.Hostname()
-	if err != nil {
-		return ""
-	}
-	return addressURL(host, port)
-}
 
 func addressURL(host, port string) string {
 	if port == "80" {
