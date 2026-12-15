@@ -1,0 +1,68 @@
+# Tasks
+
+## 1. Scaffold the Compose Multiplatform project
+
+- [ ] 1.1 Create the standalone `client/` Gradle project (settings.gradle.kts, root build with Kotlin 2.5.0 + Compose Multiplatform 1.13.0 plugins, committed Gradle wrapper) — verify `gradlew --version` runs from `client/` on a clean checkout
+- [ ] 1.2 Add the `composeApp` module with `androidTarget` (+ Android application plugin, manifest, launcher Activity, minSdk 26), `jvm("desktop")` (+ application plugin), and `wasmJs` target, plus a placeholder screen — verify `:composeApp:assembleDebug`, `:composeApp:installDist`, and `:composeApp:wasmJsBrowserDistribution` all succeed
+- [ ] 1.3 Add `.gitignore` entries for Gradle/Android build outputs and the copied web bundle — verify `git status` stays clean after a full build
+- [ ] 1.4 Add a `commonTest` smoke test and document client build prerequisites (JDK, Gradle, Android SDK) in the README — verify `:composeApp:allTests` passes and the documented commands run as written
+
+## 2. Shared foundations: model, platform seams, connection
+
+- [ ] 2.1 Implement `@Serializable` config model mirroring the server JSON exactly (orientation, portrait/landscape/gamepad layouts, rows with weight, buttons with kind/label/color/gamepad_input/weight, action with type/keys/text) — verify commonTest round-trip tests pass against fixtures captured from real `GET /api/config` and `GET /api/config/yaml?parsed=1` responses
+- [ ] 2.2 Define `expect`/`actual` seams (`HttpJson`, `WebSocketClient`, `OrientationSource`, `GamepadSource`, address persistence) and implement the OkHttp actuals for Android and desktop — verify both JVM targets compile and seam unit tests pass in `commonTest`
+- [ ] 2.3 Implement the `wasmJs` actuals using browser-native WebSocket and fetch — verify the wasmJs target compiles and `wasmJsBrowserDistribution` builds with the actuals linked in
+- [ ] 2.4 Implement WebSocket message encode/decode restricted to `{action, keys, text}` with actions `press`/`release`/`type` — verify unit tests cover all three actions plus text payloads and assert no `key`/`modifiers` fields are ever emitted
+- [ ] 2.5 Implement the shared reconnect policy (initial 1000 ms, doubling per failure, 30000 ms cap, reset on successful open) with an injectable clock — verify unit tests assert the delay sequence, cap, and reset per the spec scenarios
+- [ ] 2.6 Implement the connection state machine: open/close status transitions, refetch `GET /api/config` on `config_changed`, and surfacing `{error, message}` — verify unit tests with a fake WebSocket cover the connected/disconnected/reload scenarios
+
+## 3. Server address configuration for native targets
+
+- [ ] 3.1 Implement a server-address settings screen (host/port field + Connect action) in commonMain — verify the desktop app launches, accepts an address, and connects to a running server
+- [ ] 3.2 Wire address persistence per platform: Android SharedPreferences actual, desktop `java.util.prefs` actual — verify the configured address survives an app restart on both targets
+- [ ] 3.3 Implement same-origin address derivation in wasmJs with no configuration UI — verify the browser dist connects to the server that serves it with zero user configuration
+
+## 4. Control mode port
+
+- [ ] 4.1 Implement shared layout/orientation resolution (auto-detect with fallback to the other orientation when the preferred layout has no rows; explicit portrait/landscape; gamepad layout in the model) — verify unit tests cover auto and fallback cases matching the legacy `autoOrientation` behavior
+- [ ] 4.2 Render weighted rows, labels, and buttons with auto-shrinking text in Compose (control mode) — verify rendering matches the legacy page side by side against the same server config
+- [ ] 4.3 Implement the shared button-behavior state machine (tap, hold, toggle, repeat, macro, combo, mouse, gamepad input, sticks, text) — verify commonTest covers each action type and the exact `{action, keys, text}` sequences dispatched
+- [ ] 4.4 Wire button activation through the connection state machine to `/ws` dispatch — verify activating a control on the desktop app delivers the expected input to a running server
+- [ ] 4.5 Implement the standard 17-button gamepad mapping and `gamepad_input` name resolution in commonMain — verify unit tests resolve every name to its standard index per the legacy mapping
+- [ ] 4.6 Implement `GamepadSource` actuals — web: rAF polling of `navigator.getGamepads()` with connect/disconnect events and held-control release on `visibilitychange`; Android: GameController/InputManager; desktop: JInput polling with release on disconnect — verify gamepad presses activate mapped buttons on all three targets (manual hardware check) and held buttons release on disconnect
+- [ ] 4.7 Add the connection status indicator and gamepad connection indicator to the client UI — verify indicators update correctly on connect/disconnect and gamepad plug/unplug on each target
+
+## 5. Edit mode port
+
+- [ ] 5.1 Implement the editor snapshot flow from `GET /api/config/yaml?parsed=1` (`yaml` + `revision` + parsed `config`) as the edit-mode entry point — verify the editor loads the current layout and revision from a running server
+- [ ] 5.2 Implement shared editor operations as pure state transforms (select, move, resize, delete, copy/cut/paste, row height) — verify commonTest covers each operation against a sample config
+- [ ] 5.3 Build the edit-mode UI on the shared operations (selection highlight, drag/resize gestures, insertion controls) — verify edit mode on desktop matches the legacy editor behavior for the same action sequences
+- [ ] 5.4 Implement the save flow: targeted edits via PATCH `{revision, layout, row/button, position, insert, changes}` and full saves via PUT `{yaml, revision}` — verify a saved edit persists on the server (reflected by `GET /api/config`) and remains readable by the `/edit` text editor
+- [ ] 5.5 Implement stale-revision conflict handling: HTTP 409 triggers the legacy "copy your edits and reload" prompt — verify by saving after an external YAML change made through `/edit`
+- [ ] 5.6 Implement undo/redo with `{yaml, config, revision}` snapshots in shared code — verify unit tests cover push/undo/redo ordering, including snapshots taken after a server-driven reload
+- [ ] 5.7 Implement configuration file management: list via `/api/configs`, switch via `/api/config/select`, save-as via `/api/config/saveas`, and delete with confirmation via `DELETE /api/config` — verify each operation against a running server per the spec scenarios
+- [ ] 5.8 Apply `config_changed` live reload in edit mode per the live-reload requirement — verify an external edit reloads the displayed layout without user action
+
+## 6. Server delivery of the browser bundle
+
+- [ ] 6.1 Add a Gradle task copying `wasmJsBrowserDistribution` output into `web/client/` — verify `web/client/index.html` exists after running the task
+- [ ] 6.2 Implement the bundle handler in `internal/webui`: serve `index.html` at `/client` and `/client/`, assets under `/client/*`, `Content-Type: application/wasm` for `.wasm` files, `Cache-Control: no-store` — verify Go tests assert file serving, content types, and headers against the built dist
+- [ ] 6.3 Implement the fallback page when `web/client/` is missing ("browser client not built" with build instructions) — verify a Go test covers the unbuilt case and the fallback is served
+- [ ] 6.4 Replace the `/client` template handler (drop `window.layoutConfig` injection) and adjust routing in `cmd/server/main.go` — verify `CGO_ENABLED=0 go build -tags=win ./cmd/server/` and `go test ./...` pass, and the served bundle renders controls fetched via `GET /api/config` in a browser
+- [ ] 6.5 Document the build/run order in the README (Gradle web build before `go build`, run commands) — verify the documented commands run as written from a clean checkout
+
+## 7. Legacy client removal
+
+- [ ] 7.1 Delete `web/index.html`, `web/js/grid.js`, `web/js/ws.js`, and `web/js/grid_gamepad_test.js` — verify no source references remain (grep) and `go build` passes
+- [ ] 7.2 Remove the `/style.css` and `/js/` static routes from `cmd/server/main.go` — verify those paths 404 while the dashboard (`/`), `/edit`, log, and server pages still serve
+- [ ] 7.3 Verify the legacy client is no longer served: requests for the old page and its JS assets fail while the new bundle serves at `/client` — verify against a running server per the spec's "Legacy client is no longer served" scenario
+
+## 8. Cross-target integration
+
+- [ ] 8.1 Run the full manual parity checklist on Android, desktop, and browser against the same server (rendering, activation semantics, editor operations, reconnect, live reload) — verify every `multiplatform-client` spec scenario passes on every target
+- [ ] 8.2 Run all automated suites: `go test ./...` and `gradlew :composeApp:allTests` across targets — verify everything is green
+
+## Workflow follow-up
+
+- Land the implementation in the design's migration-plan order, keeping the delivery switch (group 6) and legacy removal (group 7) as separate commits so each can be reverted independently.
+- Archive the change once review requirements are satisfied (`openspec archive`), after the parity checklist in 8.1 is recorded.

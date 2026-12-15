@@ -1,0 +1,107 @@
+# Spec Delta
+
+## Purpose
+
+Defines the Quando client as a Compose Multiplatform application delivered on Android, desktop, and browser targets from a single shared UI codebase, including server connection, configuration loading and live reload, and browser-build delivery by the Go server.
+
+## ADDED Requirements
+
+### Requirement: Multi-target client application
+The client SHALL run as an installable Android application, a desktop application, and a browser application, all built from a single shared UI codebase.
+
+#### Scenario: Android app provides the full client
+- **WHEN** a user installs and launches the Android application
+- **THEN** the full client is available natively, including control mode and edit mode
+
+#### Scenario: Desktop application provides the full client
+- **WHEN** a user launches the desktop application
+- **THEN** the full client is available natively, including control mode and edit mode
+
+#### Scenario: Browser build provides the full client
+- **WHEN** a user opens the browser build of the client
+- **THEN** the full client is available in the browser, including control mode and edit mode
+
+### Requirement: Consistent behavior across targets
+The client MUST provide the same control-mode and edit-mode behavior on every supported target: layout rendering from the server configuration, button activation semantics, input dispatch over the established WebSocket protocol, and the editor's component operations.
+
+#### Scenario: Control activation behaves identically on every target
+- **WHEN** a user activates a control on the Android application, the desktop application, or the browser build
+- **THEN** the same input is dispatched to the server over the established WebSocket protocol
+
+#### Scenario: Editor operations behave identically on every target
+- **WHEN** a user edits the layout on any supported target
+- **THEN** the same component operations are available: selection, move, resize, clipboard operations, undo/redo, and save
+
+### Requirement: Server address configuration for native targets
+The Android and desktop clients MUST allow the user to specify the address of the Quando server to connect to. The browser build MUST connect to the server that serves it without additional configuration.
+
+#### Scenario: Native client connects to a configured server
+- **WHEN** a user provides a server address on the Android or desktop client
+- **THEN** the client connects to that server and loads its configuration
+
+#### Scenario: Browser build connects to its serving server
+- **WHEN** the browser build loads
+- **THEN** it connects to the WebSocket endpoint of the server that served it, with no user configuration required
+
+### Requirement: Connection status indication
+The client MUST display the current server connection status and update it when the connection state changes.
+
+#### Scenario: Connection is established
+- **WHEN** the WebSocket connection to the server opens
+- **THEN** the client shows a connected status
+
+#### Scenario: Connection is lost
+- **WHEN** the WebSocket connection to the server closes unexpectedly
+- **THEN** the client shows a disconnected status
+
+### Requirement: Automatic reconnection
+After an unexpected disconnection, the client SHALL automatically attempt to reconnect without user intervention, retrying with exponentially increasing delays starting at 1 second and doubling up to a maximum of 30 seconds, and SHALL reset the delay after a successful connection.
+
+#### Scenario: Reconnection is attempted after disconnection
+- **WHEN** the connection to the server drops
+- **THEN** the client retries the connection automatically and recovers when the server is reachable again
+
+#### Scenario: Reconnect delay grows while the server is unreachable
+- **WHEN** consecutive reconnection attempts fail
+- **THEN** the delay between attempts increases up to a maximum of 30 seconds
+
+#### Scenario: Reconnect delay resets after success
+- **WHEN** a reconnection succeeds after earlier failures
+- **THEN** the reconnection delay resets to its initial value for any subsequent disconnection
+
+### Requirement: Configuration loading and live reload
+The client SHALL load the active controller layout from the server through the existing configuration APIs, and MUST apply the server's `config_changed` notification by reloading the displayed layout without user action.
+
+#### Scenario: Layout loads on startup
+- **WHEN** the client starts and connects to the server
+- **THEN** it fetches the active configuration and renders its controls
+
+#### Scenario: Layout reloads on server notification
+- **WHEN** the server broadcasts a `config_changed` notification
+- **THEN** the client reloads the displayed layout without requiring a manual refresh
+
+### Requirement: Configuration file management
+The client MUST allow the operator to list available configurations, switch the active configuration, save the current layout under a new name, and delete the active configuration, using the server's existing configuration-management APIs.
+
+#### Scenario: Listing and switching configurations
+- **WHEN** the operator opens the configuration list and selects another configuration
+- **THEN** the server's active configuration changes and the client loads and displays it
+
+#### Scenario: Saving under a new name
+- **WHEN** the operator saves the current layout as a new configuration name
+- **THEN** a new configuration file is created on the server and becomes usable by the client
+
+#### Scenario: Deleting the active configuration
+- **WHEN** the operator confirms deletion of the current configuration
+- **THEN** the active configuration file is deleted on the server
+
+### Requirement: Browser build delivery at /client
+The server MUST serve the browser build of the client at `/client`, replacing the legacy HTML client; the legacy client assets (`web/index.html`, `web/js/grid.js`, `web/js/ws.js`, `web/js/grid_gamepad_test.js`) SHALL be removed.
+
+#### Scenario: Client page serves the new build
+- **WHEN** a client navigates to `/client`
+- **THEN** the server returns the browser build of the Compose client, which displays the configured controls, connection status, and client-specific feedback
+
+#### Scenario: Legacy client is no longer served
+- **WHEN** the migration is complete and a request is made for the legacy client page or its JavaScript assets
+- **THEN** the old HTML/JavaScript client is not available from the server
