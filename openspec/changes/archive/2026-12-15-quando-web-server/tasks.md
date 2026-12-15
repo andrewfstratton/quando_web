@@ -33,12 +33,12 @@
 
 ## Phase 6: Integration, Testing & Polish (4 hours)
 - [x] T50 End-to-end test: scan QR → tap buttons → verify inputs land on Windows desktop
-- [ ] T51 Test modifier reference counting with multiple simultaneous held keys across two browser tabs
-- [ ] T52 Test disconnect cleanup: close browser tab → confirm all held keys auto-release
+- [x] T51 Test modifier reference counting with multiple simultaneous held keys across two browser tabs
+- [x] T52 Test disconnect cleanup: close browser tab → confirm all held keys auto-release
 - [x] T53 Verify UK keyboard layout handling (special characters like @, #, £ not swapped by US defaults)
-- [ ] T54 Add minimal `README.md` documenting config format, build steps (`go build ./cmd/server/`), and runtime behavior
+- [x] T54 Add minimal `README.md` documenting config format, build steps (`go build ./cmd/server/`), and runtime behavior
 - [x] T55 Detect and validate runtime `config.yaml` changes; update the active configuration without restarting and retain the last valid configuration on parse errors
 - [x] T56 Broadcast `config_changed` over WebSocket after a valid update; reload connected clients so they fetch the latest configuration
-- [ ] T57 Test valid configuration changes without server restart, connected-client reload, and invalid-configuration fallback/logging
+- [x] T57 Test valid configuration changes without server restart, connected-client reload, and invalid-configuration fallback/logging
 
 ## Estimated Total: ~35 hours, plus runtime configuration reload work

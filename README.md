@@ -5,14 +5,77 @@ Quando Web is a lightweight remote input controller and web server for Windows t
 ---
 
 ## Table of Contents
-1. [Development](#development-with-air-on-windows)
-2. [Editing the Configuration](#editing-the-configuration)
+1. [Build & Run](#build--run)
+2. [Configuration File Format](#configuration-file-format)
+3. [Development](#development-with-air-on-windows)
+4. [Editing the Configuration](#editing-the-configuration)
    - [Visual Grid Editor](#visual-grid-editor)
    - [Whole-File YAML Editor](#whole-file-yaml-editor)
    - [Global Settings](#global-settings)
-3. [Key Actions & Syntax](#key-actions)
-4. [Remote Access & Mobile Hotspot](#remote-access-from-android)
-5. [Security](#security)
+5. [Key Actions & Syntax](#key-actions)
+6. [Runtime Behavior](#runtime-behavior)
+7. [Remote Access & Mobile Hotspot](#remote-access-from-android)
+8. [Security](#security)
+
+---
+
+## Build & Run
+
+Requires Go on Windows (input simulation uses robotgo). Build the server from the repository root:
+
+```powershell
+go build -tags=win ./cmd/server/
+```
+
+The `win` build tag selects the Windows input-simulation backend (the same flags as `run.bat` / `.air.toml`).
+
+Run the resulting `server.exe` from the repository root so it can locate `config.yaml` and the static assets in `web/`. The server then runs in the system tray; see [Runtime Behavior](#runtime-behavior) for details.
+
+---
+
+## Configuration File Format
+
+The controller layout is defined in `config.yaml` at the repository root. Valid changes are hot-reloaded without restarting the server (see [Runtime Behavior](#runtime-behavior)).
+
+Top-level keys:
+
+| Key           | Description                                                                    |
+|---------------|--------------------------------------------------------------------------------|
+| `orientation` | `portrait`, `landscape`, or `auto` (default `landscape`)                       |
+| `landscape`   | Layout used for landscape orientation (the default layout)                     |
+| `portrait`    | Layout used for portrait orientation                                           |
+| `gamepad`     | Optional gamepad-control layout; a built-in default gamepad layout is provided when omitted |
+
+Each layout holds a `rows` list; each row holds a `buttons` list plus an optional `weight` (relative row height, default `100`). Each row item is a button or a non-interactive label:
+
+| Field           | Applies to        | Description                                                                     |
+|-----------------|-------------------|---------------------------------------------------------------------------------|
+| `kind`          | all items         | `button` (default), `label` (spacer/header, no action), or `game_button`        |
+| `label`         | all items         | Display text                                                                    |
+| `color`         | all items         | Background colour as hex, e.g. `#3498db`                                        |
+| `weight`        | items             | Optional relative width weight within the row (default `100`)                   |
+| `gamepad_input` | `game_button` only| Browser gamepad input mapped to this button's action                            |
+| `action`        | buttons           | What the button does; see [Key Actions](#key-actions)                           |
+
+Example:
+
+```yaml
+orientation: auto
+landscape:
+  rows:
+    - buttons:
+        - label: "Alt Tab"
+          color: "#3498db"
+          action:
+            type: key
+            keys:
+              - Alt
+              - Tab
+        - kind: label
+          label: ""
+          color: "#1a1a2e"
+          weight: 200
+```
 
 ---
 
@@ -65,6 +128,18 @@ action:
 - **Normalization**: Multi-character key names automatically normalize to start with an uppercase character (e.g., `tab` becomes `Tab`), while single-character keys preserve case (e.g., lowercase `t`). Duplicate keys are automatically removed on save.
 
 Gamepad availability depends on the browser and its Gamepad API permissions; browsers may require a secure context and a gamepad interaction before exposing a controller.
+
+---
+
+## Runtime Behavior
+
+- **Ports**: the server binds `0.0.0.0:80` and falls back to `8080` if port 80 is unavailable.
+- **Pages**: `/` serves the dashboard (with a QR code for the current LAN address), `/client` the controller page, `/edit` the whole-file YAML editor, and `/ws` the WebSocket endpoint used by controllers.
+- **System tray**: menu items are Show Log, Open Dashboard, Open Client, Start/Stop the `Quando Server` Mobile Hotspot, and Quit; the tray also shows the number of connected controllers.
+- **Logging**: activity is written to `%LOCALAPPDATA%\quando\log.txt` with `[YYYY-MM-DD HH:MM]` timestamps.
+- **Config hot reload**: `config.yaml` is re-read every 500 ms. Valid changes are applied without restarting and connected controllers reload automatically; invalid changes are rejected and the last valid configuration is retained.
+- **Key safety**: held keys are tracked per device with modifier reference counting, so shared modifiers (e.g. `Shift` held by two controllers) are only released when every holder releases them. When a controller disconnects, all keys it held are released automatically.
+- **Shutdown**: choosing Quit (or Ctrl+C) closes WebSocket clients, releases held keys, and stops the HTTP server gracefully.
 
 ---
 
