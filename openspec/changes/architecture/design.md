@@ -32,11 +32,14 @@ Constraints: the Go server builds on Windows with `CGO_ENABLED=0 go build -tags=
 
 ## Decisions
 
-### 1. Project layout: single `composeApp` module in a top-level `client/` Gradle project
+### 1. Project layout: top-level `client/` Gradle project with a shared `composeApp` module and a separate `androidApp` module
 
-A new `client/` directory holds a standalone Gradle Kotlin Multiplatform project (separate from the Go module) with one `composeApp` module carrying three targets: `androidTarget` (with the Android application plugin, manifest, and launcher Activity), `jvm("desktop")`, and `wasmJs`. Sources split into `commonMain`/`commonTest`, `androidMain`, `desktopMain`, `wasmJsMain`.
+A new `client/` directory holds a standalone Gradle Kotlin Multiplatform project (separate from the Go module) split into two modules: a shared `composeApp` module and an `androidApp` module providing the Android entry point. The split is required by AGP 9: the KMP plugin is no longer compatible with `com.android.application` in the same module, so the Android entry point must be extracted into its own module and the shared module moves to the Android-KMP library plugin (`com.android.kotlin.multiplatform.library`).
 
-*Alternative considered:* the standard CMP template split (shared library module + `androidApp` application module) — rejected as extra Gradle indirection with no benefit here; per-target modules — rejected because they duplicate shared setup.
+- `composeApp` — shared KMP module (`org.jetbrains.kotlin.multiplatform` + `com.android.kotlin.multiplatform.library`) carrying three targets: `androidTarget` (minSdk 26), `jvm("desktop")` (with the `application` plugin for the runnable distribution), and `wasmJs`. Sources split into `commonMain`/`commonTest`, `androidMain`, `desktopMain`, `wasmJsMain`.
+- `androidApp` — `com.android.application` module with the manifest and launcher Activity, depending on `composeApp`.
+
+*Alternative considered:* keeping everything in one `composeApp` module with the Android application plugin — rejected: under AGP 9 the KMP plugin is incompatible with `com.android.application`/`com.android.library` in a single module, and JetBrains' migration guidance requires extracting the Android entry point; per-target modules — rejected because they duplicate shared setup.
 
 ### 2. Shared-first architecture with expect/actual seams
 
@@ -86,7 +89,7 @@ Native targets get a settings dialog with a host/port field and a Connect action
 
 ### 11. Toolchain
 
-Kotlin 2.5.0 (Wasm stabilized) with Compose Multiplatform 1.13.0; a compatible Android Gradle Plugin; Android minSdk 26; Gradle wrapper committed to the repo. Desktop ships as a runnable distribution via the Gradle `application` plugin (`installDist` + launcher script); native installers are out of scope.
+Kotlin 2.5.0 (Wasm stabilized), Compose Multiplatform 1.13.0, and Android Gradle Plugin 9.5.3 — the latest stable 9.x (9.6.0-rc01 is a pre-release); AGP 9 is why Decision 1 splits the modules, since its KMP plugin is incompatible with `com.android.application`/`com.android.library`. Android minSdk 26; Gradle wrapper committed to the repo. Desktop ships as a runnable distribution via the Gradle `application` plugin (`installDist` + launcher script); native installers are out of scope.
 
 ## Risks / Trade-offs
 
