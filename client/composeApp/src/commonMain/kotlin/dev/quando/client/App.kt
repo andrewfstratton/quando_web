@@ -1,6 +1,7 @@
 package dev.quando.client
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -26,9 +27,11 @@ import dev.quando.client.connection.ConnectionStatus
 import dev.quando.client.connection.DEFAULT_SERVER_HOST
 import dev.quando.client.connection.DEFAULT_SERVER_PORT
 import dev.quando.client.connection.ServerAddress
+import dev.quando.client.model.Config
 import dev.quando.client.seams.AddressPersistence
 import dev.quando.client.seams.currentSameOriginAddress
 import dev.quando.client.seams.supportsAddressConfiguration
+import dev.quando.client.ui.ControlModeView
 import kotlinx.coroutines.delay
 
 /** Transient error-toast duration, matching the legacy web client. */
@@ -60,6 +63,7 @@ private fun ServerAddressFlow() {
 
     val statusState = remember { mutableStateOf(ConnectionStatus.DISCONNECTED) }
     val errorState = remember { mutableStateOf<String?>(null) }
+    val configState = remember { mutableStateOf<Config?>(null) }
     var controller by remember { mutableStateOf<ConnectionController?>(null) }
     var lastAddress by remember { mutableStateOf<ServerAddress?>(null) }
     var hostText by remember { mutableStateOf(saved.first) }
@@ -102,21 +106,32 @@ private fun ServerAddressFlow() {
                 portText = port.toString()
                 lastAddress = address
                 statusState.value = ConnectionStatus.DISCONNECTED
-                val next = ConnectionController(address, listener)
+                configState.value = null
+                val next = ConnectionController(
+                    address,
+                    listener,
+                    onConfig = { configState.value = it },
+                )
                 controller = next
                 next.connect()
             },
         )
     } else {
-        ConnectionStatusScreen(
-            address = lastAddress,
-            status = statusState.value,
-            onChangeAddress = {
-                active.stop()
-                controller = null
-                statusState.value = ConnectionStatus.DISCONNECTED
-            },
-        )
+        val config = configState.value
+        if (statusState.value == ConnectionStatus.CONNECTED && config != null) {
+            ControlModeScreen(config)
+        } else {
+            ConnectionStatusScreen(
+                address = lastAddress,
+                status = statusState.value,
+                onChangeAddress = {
+                    active.stop()
+                    controller = null
+                    statusState.value = ConnectionStatus.DISCONNECTED
+                    configState.value = null
+                },
+            )
+        }
     }
 }
 
@@ -151,6 +166,7 @@ private fun WasmSameOriginConnectionFlow() {
     val address = remember { currentSameOriginAddress() }
     val statusState = remember { mutableStateOf(ConnectionStatus.DISCONNECTED) }
     val errorState = remember { mutableStateOf<String?>(null) }
+    val configState = remember { mutableStateOf<Config?>(null) }
     var controller by remember { mutableStateOf<ConnectionController?>(null) }
 
     val listener = remember {
@@ -166,7 +182,11 @@ private fun WasmSameOriginConnectionFlow() {
     }
 
     LaunchedEffect(Unit) {
-        val next = ConnectionController(address, listener)
+        val next = ConnectionController(
+            address,
+            listener,
+            onConfig = { configState.value = it },
+        )
         controller = next
         next.connect()
     }
@@ -183,22 +203,41 @@ private fun WasmSameOriginConnectionFlow() {
         }
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-    ) {
-        val url = address.webSocketUrl()
-        when (statusState.value) {
-            ConnectionStatus.CONNECTED -> Text("Connected to $url")
-            ConnectionStatus.DISCONNECTED -> Text("Connecting to $url…")
+    val config = configState.value
+    if (statusState.value == ConnectionStatus.CONNECTED && config != null) {
+        ControlModeScreen(config)
+    } else {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            val url = address.webSocketUrl()
+            when (statusState.value) {
+                ConnectionStatus.CONNECTED -> Text("Connected to $url")
+                ConnectionStatus.DISCONNECTED -> Text("Connecting to $url…")
+            }
+            val error = errorState.value
+            if (error != null) {
+                Spacer(Modifier.height(8.dp))
+                Text(text = error, color = MaterialTheme.colorScheme.error)
+            }
         }
-        val error = errorState.value
-        if (error != null) {
-            Spacer(Modifier.height(8.dp))
-            Text(text = error, color = MaterialTheme.colorScheme.error)
-        }
+    }
+}
+
+/**
+ * Renders the control-mode layout for [config]. The layout orientation for
+ * "auto" configs is resolved from the current window size, matching the
+ * legacy page's `matchMedia("(orientation: portrait)")` preference
+ * (`autoOrientation` in `web/js/grid.js`).
+ */
+@Composable
+private fun ControlModeScreen(config: Config) {
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val detectedOrientation = if (maxHeight >= maxWidth) "portrait" else "landscape"
+        ControlModeView(config = config, detectedOrientation = detectedOrientation)
     }
 }

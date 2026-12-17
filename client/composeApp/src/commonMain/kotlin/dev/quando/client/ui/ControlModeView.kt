@@ -69,7 +69,7 @@ fun ControlModeView(
                 Text("No controls configured")
             }
         } else {
-            val totalRowWeight = rows.sumOf { if (it.weight > 0) it.weight else 100.0 }.toDouble().toFloat()
+            val totalRowWeight = rows.sumOf { if (it.weight > 0) it.weight else 100.0 }.toFloat()
             for (row in rows) {
                 val rowWeight = (if (row.weight > 0) row.weight else 100.0).toFloat()
                 val rowModifier = Modifier
@@ -82,7 +82,7 @@ fun ControlModeView(
                 ) {
                     val buttons = row.buttons
                     if (buttons.isNotEmpty()) {
-                        val totalButtonWeight = buttons.sumOf { if (it.weight > 0) it.weight else 100.0 }.toDouble().toFloat()
+                        val totalButtonWeight = buttons.sumOf { if (it.weight > 0) it.weight else 100.0 }.toFloat()
                         for (button in buttons) {
                             val buttonWeight = (if (button.weight > 0) button.weight else 100.0).toFloat()
                             val buttonModifier = Modifier

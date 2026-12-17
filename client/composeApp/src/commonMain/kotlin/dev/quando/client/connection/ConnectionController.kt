@@ -18,8 +18,9 @@ import kotlinx.coroutines.launch
  * Adapts the platform seams to the state machine's injectable interfaces:
  * - opens WebSocket connections through the [WebSocketClient] seam
  * - fetches `GET /api/config` through [HttpJson] and decodes it with
- *   [ConfigJson]; fetch and decode failures are silently ignored, matching
- *   the legacy client's `checkConfigAfterConnect` (`web/js/grid.js`)
+ *   [ConfigJson], delivering each result to [onConfig]; fetch and decode
+ *   failures are silently ignored, matching the legacy client's
+ *   `checkConfigAfterConnect` (`web/js/grid.js`)
  * - schedules reconnect delays as coroutines on an internal scope
  *
  * The controller owns its coroutine scope; [stop] cancels it, so a stopped
@@ -29,6 +30,7 @@ class ConnectionController(
     private val address: ServerAddress,
     listener: ConnectionStateListener,
     http: HttpJson = HttpJson(),
+    onConfig: (Config) -> Unit = {},
 ) {
     private val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
 
@@ -41,6 +43,7 @@ class ConnectionController(
         scheduler = CoroutineReconnectScheduler(scope),
         configLoader = HttpConfigLoader(scope, http, "${address.httpBaseUrl()}/api/config") { config ->
             currentConfig = config
+            onConfig(config)
         },
         policy = ReconnectPolicy(systemClock()),
         listener = listener,
