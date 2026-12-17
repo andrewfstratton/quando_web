@@ -52,7 +52,8 @@ landscape: # Default layout for landscape mode
           gamepad_input: R2
           color: '#3498db'
           action:
-            type: key
+            type: toggle
+            keys: Alt
       weight: 75
     - buttons:
         - kind: game_button

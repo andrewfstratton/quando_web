@@ -42,4 +42,3 @@ operations:
         (optionally pre-split its line in tasks.md) and stop after the first chunk.
       - Do not start the next task in the same turn unless it fits the remaining
         single-commit budget.
-      - Never commit the user's __GAMEPAD__.yaml working-tree edits; they are WIP.
