@@ -1,24 +1,34 @@
+@file:OptIn(ExperimentalWasmJsInterop::class)
+
 package dev.quando.client.seams
 
+import kotlin.js.ExperimentalWasmJsInterop
+import kotlin.js.JsString
+import kotlin.js.unsafeCast
 import kotlinx.browser.window
 import kotlinx.coroutines.await
-import org.khronos.webgl.WebSocket
+import org.w3c.dom.WebSocket
+import org.w3c.fetch.Response
 
 /**
  * HttpJson implementation for wasmJs using browser-native fetch API.
  */
 actual class HttpJson actual constructor() {
     actual suspend fun get(url: String): String {
-        val response = window.fetch(url).await()
+        // Explicit type arguments are required: kotlinx-coroutines 1.9.0's
+        // wasmJs klib does not allow inferring the type parameter of
+        // Promise<T>.await() under the Kotlin 2.5.0 compiler.
+        val response = window.fetch(url).await<Response>()
         if (!response.ok) {
-            throw RuntimeException("HTTP request failed: ${response.status}")
+            throw RuntimeException("Unexpected code ${response.status}")
         }
-        return response.text().await()
+        return response.text().await<JsString>().toString()
     }
 }
 
 /**
  * WebSocketClient implementation for wasmJs using browser-native WebSocket API.
+ * The server only exchanges JSON text frames, so only text data is handled here.
  */
 actual class WebSocketClient actual constructor(private val url: String) {
     private var webSocket: WebSocket? = null
@@ -27,16 +37,16 @@ actual class WebSocketClient actual constructor(private val url: String) {
         try {
             webSocket = WebSocket(url).also { ws ->
                 ws.onmessage = { event ->
-                    val data = event.asDynamic().data
+                    val data = event.data?.unsafeCast<JsString>()?.toString()
                     if (data != null) {
-                        onMessage(data.toString())
+                        onMessage(data)
                     }
                 }
-                ws.onclose = { event ->
+                ws.onclose = {
                     webSocket = null
                     onClose()
                 }
-                ws.onerror = { event ->
+                ws.onerror = {
                     webSocket = null
                     onError(RuntimeException("WebSocket error occurred"))
                 }
