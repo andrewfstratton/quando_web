@@ -151,12 +151,15 @@ class WebSocketMessageTest {
     }
 
     @Test
-    fun testEmptyKeysList() {
+    fun testEmptyKeysListIsOmitted() {
         val json = WebSocketMessageEncoder.encodePress(emptyList())
 
-        // Empty keys should still be encoded
+        // keys equal to their default (empty) are omitted; the server treats
+        // missing keys as no keys, the same as an empty list.
         assertTrue(json.contains("\"action\":\"press\""))
-        assertTrue(json.contains("\"keys\":[]"))
+        assertTrue(!json.contains("\"keys\""))
+        assertTrue(!json.contains("\"key\""))
+        assertTrue(!json.contains("\"modifiers\""))
     }
 
     @Test
