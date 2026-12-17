@@ -5,6 +5,7 @@ plugins {
     alias(libs.plugins.android.kotlin.multiplatform.library)
     alias(libs.plugins.compose.multiplatform)
     alias(libs.plugins.compose.compiler)
+    alias(libs.plugins.kotlin.serialization)
 }
 
 kotlin {
@@ -38,6 +39,7 @@ kotlin {
                 implementation("org.jetbrains.compose.material3:material3:1.13.0")
                 implementation("org.jetbrains.compose.ui:ui:1.13.0")
                 implementation("org.jetbrains.compose.components:components-resources:1.13.0")
+                implementation(libs.kotlinx.serialization.json)
             }
         }
         val commonTest by getting {

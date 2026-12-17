@@ -9,7 +9,7 @@
 
 ## 2. Shared foundations: model, platform seams, connection
 
-- [ ] 2.1 Implement `@Serializable` config model mirroring the server JSON exactly (orientation, portrait/landscape/gamepad layouts, rows with weight, buttons with kind/label/color/gamepad_input/weight, action with type/keys/text) — verify commonTest round-trip tests pass against fixtures captured from real `GET /api/config` and `GET /api/config/yaml?parsed=1` responses
+- [x] 2.1 Implement `@Serializable` config model mirroring the server JSON exactly (orientation, portrait/landscape/gamepad layouts, rows with weight, buttons with kind/label/color/gamepad_input/weight, action with type/keys/text) — verify commonTest round-trip tests pass against fixtures captured from real `GET /api/config` and `GET /api/config/yaml?parsed=1` responses
 - [ ] 2.2 Define `expect`/`actual` seams (`HttpJson`, `WebSocketClient`, `OrientationSource`, `GamepadSource`, address persistence) and implement the OkHttp actuals for Android and desktop — verify both JVM targets compile and seam unit tests pass in `commonTest`
 - [ ] 2.3 Implement the `wasmJs` actuals using browser-native WebSocket and fetch — verify the wasmJs target compiles and `wasmJsBrowserDistribution` builds with the actuals linked in
 - [ ] 2.4 Implement WebSocket message encode/decode restricted to `{action, keys, text}` with actions `press`/`release`/`type` — verify unit tests cover all three actions plus text payloads and assert no `key`/`modifiers` fields are ever emitted
