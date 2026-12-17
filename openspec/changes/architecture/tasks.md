@@ -14,7 +14,7 @@
 - [x] 2.3 Implement the `wasmJs` actuals using browser-native WebSocket and fetch — verify the wasmJs target compiles and `wasmJsBrowserDistribution` builds with the actuals linked in
 - [x] 2.4 Implement WebSocket message encode/decode restricted to `{action, keys, text}` with actions `press`/`release`/`type` — verify unit tests cover all three actions plus text payloads and assert no `key`/`modifiers` fields are ever emitted
 - [x] 2.5 Implement the shared reconnect policy (initial 1000 ms, doubling per failure, 30000 ms cap, reset on successful open) with an injectable clock — verify unit tests assert the delay sequence, cap, and reset per the spec scenarios
-- [ ] 2.6 Implement the connection state machine: open/close status transitions, refetch `GET /api/config` on `config_changed`, and surfacing `{error, message}` — verify unit tests with a fake WebSocket cover the connected/disconnected/reload scenarios
+- [x] 2.6 Implement the connection state machine: open/close status transitions, refetch `GET /api/config` on `config_changed`, and surfacing `{error, message}` — verify unit tests with a fake WebSocket cover the connected/disconnected/reload scenarios
 
 ## 3. Server address configuration for native targets
 

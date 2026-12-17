@@ -33,26 +33,27 @@ actual class HttpJson actual constructor() {
 actual class WebSocketClient actual constructor(private val url: String) {
     private var webSocket: WebSocket? = null
 
-    actual fun connect(onMessage: (String) -> Unit, onClose: () -> Unit, onError: (Throwable) -> Unit) {
+    actual fun connect(listener: WebSocketListener) {
         try {
             webSocket = WebSocket(url).also { ws ->
+                ws.onopen = { listener.onOpen() }
                 ws.onmessage = { event ->
                     val data = event.data?.unsafeCast<JsString>()?.toString()
                     if (data != null) {
-                        onMessage(data)
+                        listener.onMessage(data)
                     }
                 }
                 ws.onclose = {
                     webSocket = null
-                    onClose()
+                    listener.onClose()
                 }
                 ws.onerror = {
                     webSocket = null
-                    onError(RuntimeException("WebSocket error occurred"))
+                    listener.onError(RuntimeException("WebSocket error occurred"))
                 }
             }
         } catch (e: Throwable) {
-            onError(e)
+            listener.onError(e)
         }
     }
 

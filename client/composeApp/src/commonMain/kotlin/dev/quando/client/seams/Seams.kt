@@ -4,8 +4,27 @@ expect class HttpJson() {
     suspend fun get(url: String): String
 }
 
+/**
+ * Callbacks delivered by a [WebSocketClient] as the connection lifecycle
+ * progresses. Mirrors the legacy web client's onopen/onmessage/onclose/onerror
+ * handlers (`web/js/ws.js`).
+ */
+interface WebSocketListener {
+    /** The connection was established. */
+    fun onOpen()
+
+    /** A text frame was received from the server. */
+    fun onMessage(text: String)
+
+    /** The connection closed (cleanly or after an error). */
+    fun onClose()
+
+    /** The connection failed with [error]. */
+    fun onError(error: Throwable)
+}
+
 expect class WebSocketClient(url: String) {
-    fun connect(onMessage: (String) -> Unit, onClose: () -> Unit, onError: (Throwable) -> Unit)
+    fun connect(listener: WebSocketListener)
     fun send(text: String)
     fun close()
 }
