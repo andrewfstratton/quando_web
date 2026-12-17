@@ -10,28 +10,43 @@ plugins {
 kotlin {
     android {
         namespace = "dev.quando.client"
-        compileSdk = 36
+        compileSdk {
+            version = release(37) {
+                minorApiLevel = 1
+            }
+        }
         minSdk = 26
     }
 
     jvm("desktop")
 
     wasmJs {
-        moduleName = "quando-client"
+        browser {
+            commonWebpackConfig {
+                outputFileName = "quando-client.js"
+            }
+        }
+        outputModuleName.set("quando-client")
         binaries.executable()
     }
 
     sourceSets {
-        commonMain.dependencies {
-            implementation(compose.runtime)
-            implementation(compose.foundation)
-            implementation(compose.material3)
-            implementation(compose.ui)
-            @OptIn(org.jetbrains.compose.ExperimentalComposeLibrary::class)
-            implementation(compose.components.resources)
+        val commonMain by getting {
+            dependencies {
+                implementation("org.jetbrains.compose.runtime:runtime:1.13.0")
+                implementation("org.jetbrains.compose.foundation:foundation:1.13.0")
+                implementation("org.jetbrains.compose.material3:material3:1.13.0")
+                implementation("org.jetbrains.compose.ui:ui:1.13.0")
+                implementation("org.jetbrains.compose.components:components-resources:1.13.0")
+            }
         }
-        desktopMain.dependencies {
-            implementation(compose.desktop.currentOs)
+        val desktopMain by getting {
+            dependencies {
+                implementation("org.jetbrains.compose.ui:ui:1.13.0")
+                implementation("org.jetbrains.compose.foundation:foundation:1.13.0")
+                implementation("org.jetbrains.compose.material:material:1.13.0")
+                implementation("org.jetbrains.compose.runtime:runtime:1.13.0")
+            }
         }
     }
 }
