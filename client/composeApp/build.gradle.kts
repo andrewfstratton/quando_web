@@ -42,17 +42,33 @@ kotlin {
                 implementation(libs.kotlinx.serialization.json)
             }
         }
-        val commonTest by getting {
+        val jvmMain by creating {
+            dependsOn(commonMain)
             dependencies {
-                implementation(kotlin("test"))
+                implementation(libs.okhttp)
             }
         }
+        val androidMain by getting {
+            dependsOn(jvmMain)
+        }
         val desktopMain by getting {
+            dependsOn(jvmMain)
             dependencies {
                 implementation("org.jetbrains.compose.ui:ui:1.13.0")
                 implementation("org.jetbrains.compose.foundation:foundation:1.13.0")
                 implementation("org.jetbrains.compose.material:material:1.13.0")
                 implementation("org.jetbrains.compose.runtime:runtime:1.13.0")
+            }
+        }
+        val wasmJsMain by getting {
+            dependsOn(commonMain)
+            dependencies {
+                implementation("org.jetbrains.kotlinx:kotlinx-browser:0.3.0")
+            }
+        }
+        val commonTest by getting {
+            dependencies {
+                implementation(kotlin("test"))
             }
         }
     }
