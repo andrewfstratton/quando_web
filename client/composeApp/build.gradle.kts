@@ -31,8 +31,14 @@ kotlin {
         binaries.executable()
     }
 
+    // Opts out of the beta-status warning for expect/actual classes so the
+    // shared seams (AddressPersistence, WebSocket, HTTP) compile silently.
+    compilerOptions {
+        freeCompilerArgs.add("-Xexpect-actual-classes")
+    }
+
     sourceSets {
-        val commonMain by getting {
+        val commonMain = getByName("commonMain") {
             dependencies {
                 implementation("org.jetbrains.compose.runtime:runtime:1.13.0")
                 implementation("org.jetbrains.compose.foundation:foundation:1.13.0")
@@ -42,16 +48,20 @@ kotlin {
                 implementation(libs.kotlinx.serialization.json)
             }
         }
-        val jvmMain by creating {
+        // Shared JVM code (OkHttp-backed seams) for android and desktop. The
+        // default hierarchy template has no JVM group covering both targets,
+        // so this intermediate set is wired manually; the template is
+        // disabled in gradle.properties to match.
+        val jvmMain = create("jvmMain") {
             dependsOn(commonMain)
             dependencies {
                 implementation(libs.okhttp)
             }
         }
-        val androidMain by getting {
+        val androidMain = getByName("androidMain") {
             dependsOn(jvmMain)
         }
-        val desktopMain by getting {
+        val desktopMain = getByName("desktopMain") {
             dependsOn(jvmMain)
             dependencies {
                 // Provides the Dispatchers.Main implementation (AWT event
@@ -63,13 +73,13 @@ kotlin {
                 implementation("org.jetbrains.compose.runtime:runtime:1.13.0")
             }
         }
-        val wasmJsMain by getting {
+        val wasmJsMain = getByName("wasmJsMain") {
             dependsOn(commonMain)
             dependencies {
                 implementation("org.jetbrains.kotlinx:kotlinx-browser:0.3.0")
             }
         }
-        val commonTest by getting {
+        val commonTest = getByName("commonTest") {
             dependencies {
                 implementation(kotlin("test"))
             }
