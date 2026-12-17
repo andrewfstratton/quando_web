@@ -8,7 +8,7 @@ The client is a browser-only HTML/JavaScript page (`web/index.html` + `web/js/gr
 
 - Add a new Compose Multiplatform client project (Kotlin/Gradle, separate from the Go module) with three targets: **Android app**, **desktop application (JVM)**, and **browser (Compose for Web)**.
 - Port the `/client` page at full parity — both modes:
-  - **Control mode**: layout rendering from server config (weighted rows, labels, auto-shrinking text), button behaviors (tap, hold, toggle, repeat, macro, combo, mouse, gamepad, sticks, text), WebSocket input dispatch to `/ws` with auto-reconnect, connection status, gamepad connection indicator.
+  - **Control mode**: layout rendering from server config (weighted rows, labels, auto-shrinking text), button behaviors (key, toggle, and type actions with modifier-key decoration, activated by pointer or gamepad), WebSocket input dispatch to `/ws` with auto-reconnect, connection status, gamepad connection indicator.
   - **Edit mode**: component selection, drag/resize, delete/copy/cut/paste, height configuration, undo/redo, save via `/api/config`, live reload on `config_changed`.
 - Clients obtain their layout via the existing `GET /api/config` endpoint; no changes to the `/ws` wire protocol, input simulation, dashboard, editor, log, tray, or hotspot behavior.
 - **BREAKING** (browser delivery): the Go server serves the Compose browser build at `/client`, replacing the legacy HTML client; `web/index.html`, `web/js/grid.js`, `web/js/ws.js`, and `web/js/grid_gamepad_test.js` are removed.
