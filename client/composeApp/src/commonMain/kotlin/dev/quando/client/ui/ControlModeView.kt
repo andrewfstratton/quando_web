@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
@@ -138,6 +139,9 @@ private fun ControlComponent(
         Button(
             onClick = onClick,
             modifier = modifier,
+            // Legacy `.btn` corner radius (`web/style.css`); Material's
+            // default pill shape is too round for the control grid.
+            shape = RoundedCornerShape(8.dp),
             colors = ButtonDefaults.buttonColors(containerColor = bgColor)
         ) {
             Text(

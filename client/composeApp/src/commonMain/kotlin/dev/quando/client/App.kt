@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
+import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -20,6 +21,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import dev.quando.client.connection.ConnectionController
 import dev.quando.client.connection.ConnectionStateListener
@@ -37,10 +39,19 @@ import kotlinx.coroutines.delay
 /** Transient error-toast duration, matching the legacy web client. */
 private const val ERROR_TOAST_MILLIS = 3000L
 
+/**
+ * Dark background shared by every screen: the legacy page's body color
+ * (`web/style.css` body rule), so the Compose client keeps the dark look
+ * of the web client it replaces.
+ */
+private val QuandoBackground = Color(0xFF1A1A2E)
+
 @Composable
 fun QuandoApp() {
-    MaterialTheme {
-        Surface(modifier = Modifier.fillMaxSize()) {
+    MaterialTheme(
+        colorScheme = darkColorScheme(background = QuandoBackground),
+    ) {
+        Surface(modifier = Modifier.fillMaxSize(), color = QuandoBackground) {
             if (supportsAddressConfiguration) {
                 ServerAddressFlow()
             } else {
