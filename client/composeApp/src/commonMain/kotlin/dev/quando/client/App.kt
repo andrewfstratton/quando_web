@@ -2,26 +2,158 @@ package dev.quando.client
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import dev.quando.client.connection.ConnectionController
+import dev.quando.client.connection.ConnectionStateListener
+import dev.quando.client.connection.ConnectionStatus
+import dev.quando.client.connection.DEFAULT_SERVER_HOST
+import dev.quando.client.connection.DEFAULT_SERVER_PORT
+import dev.quando.client.connection.ServerAddress
+import dev.quando.client.seams.AddressPersistence
+import dev.quando.client.seams.supportsAddressConfiguration
+import kotlinx.coroutines.delay
+
+/** Transient error-toast duration, matching the legacy web client. */
+private const val ERROR_TOAST_MILLIS = 3000L
 
 @Composable
 fun QuandoApp() {
     MaterialTheme {
         Surface(modifier = Modifier.fillMaxSize()) {
-            Column(
-                modifier = Modifier.fillMaxSize(),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center,
-            ) {
-                Text(text = "quando")
-                Text(text = "Compose Multiplatform client placeholder")
+            if (supportsAddressConfiguration) {
+                ServerAddressFlow()
+            } else {
+                // Browser build: no configuration UI; same-origin connection
+                // lands with the wasmJs task.
+                PlaceholderScreen()
             }
         }
+    }
+}
+
+/**
+ * Native connection flow: the settings screen comes first (pre-filled with
+ * the saved or default address), then a status screen once the user
+ * connects. Server errors surface as a transient toast, matching the legacy
+ * web client.
+ */
+@Composable
+private fun ServerAddressFlow() {
+    val persistence = remember { AddressPersistence() }
+    val saved = remember { persistence.getSavedAddress(DEFAULT_SERVER_HOST, DEFAULT_SERVER_PORT) }
+
+    val statusState = remember { mutableStateOf(ConnectionStatus.DISCONNECTED) }
+    val errorState = remember { mutableStateOf<String?>(null) }
+    var controller by remember { mutableStateOf<ConnectionController?>(null) }
+    var lastAddress by remember { mutableStateOf<ServerAddress?>(null) }
+    var hostText by remember { mutableStateOf(saved.first) }
+    var portText by remember { mutableStateOf(saved.second.toString()) }
+
+    val listener = remember {
+        object : ConnectionStateListener {
+            override fun onStatusChanged(status: ConnectionStatus) {
+                statusState.value = status
+            }
+
+            override fun onError(message: String) {
+                errorState.value = message
+            }
+        }
+    }
+
+    // Stop the connection when the flow leaves the composition.
+    DisposableEffect(Unit) {
+        onDispose { controller?.stop() }
+    }
+
+    // Transient error toast: clears 3 s after the message arrives.
+    LaunchedEffect(errorState.value) {
+        if (errorState.value != null) {
+            delay(ERROR_TOAST_MILLIS)
+            errorState.value = null
+        }
+    }
+
+    val active = controller
+    if (active == null) {
+        ServerAddressScreen(
+            initialHost = hostText,
+            initialPortText = portText,
+            onConnect = { address ->
+                persistence.saveAddress(address.host, address.port)
+                hostText = address.host
+                portText = address.port.toString()
+                lastAddress = address
+                statusState.value = ConnectionStatus.DISCONNECTED
+                val next = ConnectionController(address, listener)
+                controller = next
+                next.connect()
+            },
+        )
+    } else {
+        ConnectionStatusScreen(
+            address = lastAddress,
+            status = statusState.value,
+            onChangeAddress = {
+                active.stop()
+                controller = null
+                statusState.value = ConnectionStatus.DISCONNECTED
+            },
+        )
+    }
+}
+
+/** Status screen shown after connecting: live status plus address change. */
+@Composable
+private fun ConnectionStatusScreen(
+    address: ServerAddress?,
+    status: ConnectionStatus,
+    onChangeAddress: () -> Unit,
+) {
+    val url = address?.webSocketUrl() ?: ""
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        when (status) {
+            ConnectionStatus.CONNECTED -> Text("Connected to $url")
+            ConnectionStatus.DISCONNECTED -> Text("Connecting to $url…")
+        }
+        Spacer(Modifier.height(16.dp))
+        Button(onClick = onChangeAddress) {
+            Text("Change server address")
+        }
+    }
+}
+
+@Composable
+private fun PlaceholderScreen() {
+    Column(
+        modifier = Modifier.fillMaxSize(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Text(text = "quando")
+        Text(text = "Compose Multiplatform client placeholder")
     }
 }

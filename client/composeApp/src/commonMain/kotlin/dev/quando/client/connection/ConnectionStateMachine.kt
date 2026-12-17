@@ -94,10 +94,28 @@ class ConnectionStateMachine(
     private var sessionOpened = false
     private var sessionIsReconnectAttempt = false
     private var errorReported = false
+    private var stopped = false
 
     /** Opens the initial connection to the server. */
     fun connect() {
+        stopped = false
         startSession(reconnectAttempt = false)
+    }
+
+    /**
+     * Intentional teardown: closes the current session and suppresses
+     * reconnect scheduling until [connect] is called again. Used when the
+     * user leaves the settings screen or the app shuts down.
+     */
+    fun stop() {
+        if (stopped) return
+        stopped = true
+        val current = session
+        session = null
+        sessionOpened = false
+        sessionIsReconnectAttempt = false
+        current?.close()
+        updateStatus(ConnectionStatus.DISCONNECTED)
     }
 
     private fun startSession(reconnectAttempt: Boolean) {
@@ -138,6 +156,9 @@ class ConnectionStateMachine(
     }
 
     private fun handleConnectionLost() {
+        // A trailing close/error after an intentional stop() must not
+        // schedule a reconnect.
+        if (stopped) return
         session = null
         val wasConnected = sessionOpened
         sessionOpened = false

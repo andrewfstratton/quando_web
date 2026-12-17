@@ -1,0 +1,4 @@
+- `[/]` 2.5 Implement the shared reconnect policy
+  - [ ] Create `ReconnectPolicy` class with injectable clock
+  - [ ] Add commonTest coverage for delay sequence, cap, and reset
+  - [ ] Run tests and mark task complete

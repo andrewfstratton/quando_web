@@ -103,3 +103,5 @@ actual class AddressPersistence actual constructor() {
         // Could use localStorage for explicit overrides if needed in future
     }
 }
+
+actual val supportsAddressConfiguration: Boolean = false

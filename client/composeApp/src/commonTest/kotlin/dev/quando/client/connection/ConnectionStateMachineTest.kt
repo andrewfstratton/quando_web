@@ -249,4 +249,23 @@ class ConnectionStateMachineTest {
         assertEquals(1, h.scheduler.scheduled.size, "only one reconnect is scheduled")
         assertEquals(1000L, h.scheduler.lastDelayMillis)
     }
+
+    @Test
+    fun testStopClosesSessionAndSuppressesReconnect() {
+        val h = Harness()
+        h.machine.connect()
+        h.lastSession.emitOpen()
+
+        h.machine.stop()
+
+        assertEquals(1, h.lastSession.closeCount, "stop closes the live session")
+        assertEquals(ConnectionStatus.DISCONNECTED, h.machine.status)
+        assertTrue(h.scheduler.scheduled.isEmpty(), "stop schedules no reconnect")
+
+        // A close/error arriving after stop must not resurrect the connection.
+        h.lastSession.emitClose()
+        h.lastSession.emitError(RuntimeException("late failure"))
+        assertTrue(h.scheduler.scheduled.isEmpty())
+        assertEquals(1, h.opener.sessions.size)
+    }
 }

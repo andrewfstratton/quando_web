@@ -41,3 +41,11 @@ expect class AddressPersistence() {
     fun getSavedAddress(defaultHost: String, defaultPort: Int): Pair<String, Int>
     fun saveAddress(host: String, port: Int)
 }
+
+/**
+ * True on native targets (Android/desktop), where the user configures the
+ * server address on a settings screen; false on the browser build, which
+ * connects to the server that serves it with no configuration UI (per the
+ * `multiplatform-client` spec).
+ */
+expect val supportsAddressConfiguration: Boolean

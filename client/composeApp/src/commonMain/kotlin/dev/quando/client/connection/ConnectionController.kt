@@ -1,0 +1,112 @@
+package dev.quando.client.connection
+
+import dev.quando.client.model.Config
+import dev.quando.client.model.ConfigJson
+import dev.quando.client.seams.HttpJson
+import dev.quando.client.seams.WebSocketClient
+import dev.quando.client.seams.WebSocketListener
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+/**
+ * Production wiring of [ConnectionStateMachine].
+ *
+ * Adapts the platform seams to the state machine's injectable interfaces:
+ * - opens WebSocket connections through the [WebSocketClient] seam
+ * - fetches `GET /api/config` through [HttpJson] and decodes it with
+ *   [ConfigJson]; fetch and decode failures are silently ignored, matching
+ *   the legacy client's `checkConfigAfterConnect` (`web/js/grid.js`)
+ * - schedules reconnect delays as coroutines on an internal scope
+ *
+ * The controller owns its coroutine scope; [stop] cancels it, so a stopped
+ * controller must not be reused — create a new one for the next connection.
+ */
+class ConnectionController(
+    private val address: ServerAddress,
+    listener: ConnectionStateListener,
+    http: HttpJson = HttpJson(),
+) {
+    private val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
+
+    /** The most recently fetched config; null until the first successful fetch. */
+    var currentConfig: Config? = null
+        private set
+
+    private val machine = ConnectionStateMachine(
+        opener = SeamsWebSocketOpener(address.webSocketUrl()),
+        scheduler = CoroutineReconnectScheduler(scope),
+        configLoader = HttpConfigLoader(scope, http, "${address.httpBaseUrl()}/api/config") { config ->
+            currentConfig = config
+        },
+        policy = ReconnectPolicy(systemClock()),
+        listener = listener,
+    )
+
+    /** Current connection status. */
+    val status: ConnectionStatus get() = machine.status
+
+    /** Opens the WebSocket connection; failures retry with the reconnect policy. */
+    fun connect() {
+        machine.connect()
+    }
+
+    /** Intentional teardown: closes the session and cancels pending reconnects. */
+    fun stop() {
+        machine.stop()
+        scope.cancel()
+    }
+}
+
+/** Opens [WebSocketClient] connections and exposes them as [WebSocketSession]s. */
+private class SeamsWebSocketOpener(private val url: String) : WebSocketOpener {
+    override fun open(listener: WebSocketListener): WebSocketSession {
+        val client = WebSocketClient(url)
+        client.connect(listener)
+        return object : WebSocketSession {
+            override fun send(text: String) {
+                client.send(text)
+            }
+
+            override fun close() {
+                client.close()
+            }
+        }
+    }
+}
+
+/** Runs reconnect tasks after a delay on [scope]. */
+private class CoroutineReconnectScheduler(private val scope: CoroutineScope) : ReconnectScheduler {
+    override fun schedule(delayMillis: Long, task: () -> Unit) {
+        scope.launch {
+            delay(delayMillis)
+            task()
+        }
+    }
+}
+
+/** Fetches and decodes the server config, ignoring failures (legacy parity). */
+private class HttpConfigLoader(
+    private val scope: CoroutineScope,
+    private val http: HttpJson,
+    private val url: String,
+    private val onConfig: (Config) -> Unit,
+) : ConfigLoader {
+    override fun loadConfig() {
+        scope.launch {
+            val text = try {
+                http.get(url)
+            } catch (_: Exception) {
+                return@launch
+            }
+            try {
+                onConfig(ConfigJson.decode(text))
+            } catch (_: Exception) {
+                // An undecodable config is ignored, matching the legacy client.
+            }
+        }
+    }
+}

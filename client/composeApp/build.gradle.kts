@@ -54,6 +54,9 @@ kotlin {
         val desktopMain by getting {
             dependsOn(jvmMain)
             dependencies {
+                // Provides the Dispatchers.Main implementation (AWT event
+                // thread) used by ConnectionController on desktop.
+                implementation(libs.kotlinx.coroutines.swing)
                 implementation("org.jetbrains.compose.ui:ui:1.13.0")
                 implementation("org.jetbrains.compose.foundation:foundation:1.13.0")
                 implementation("org.jetbrains.compose.material:material:1.13.0")

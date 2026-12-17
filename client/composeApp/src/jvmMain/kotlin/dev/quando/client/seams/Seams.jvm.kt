@@ -75,3 +75,5 @@ actual class AddressPersistence actual constructor() {
         prefs.flush()
     }
 }
+
+actual val supportsAddressConfiguration: Boolean = true
