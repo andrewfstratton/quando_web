@@ -32,3 +32,14 @@ githubCopilot:
 #     archive:
 #       guidance:
 #         - Summarize the archive outcome before finishing
+
+operations:
+  apply:
+    guidance:
+      - Implement exactly one commit's worth of task-list work per turn, then stop.
+      - Commit that chunk with a short imperative message before ending the turn.
+      - If the next task is larger than one commit, split it into smaller commits
+        (optionally pre-split its line in tasks.md) and stop after the first chunk.
+      - Do not start the next task in the same turn unless it fits the remaining
+        single-commit budget.
+      - Never commit the user's __GAMEPAD__.yaml working-tree edits; they are WIP.
