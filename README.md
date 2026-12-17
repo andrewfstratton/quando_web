@@ -21,6 +21,7 @@ Quando Web is a lightweight remote input controller and web server for Windows t
 
 ## Build & Run
 
+### Server
 Requires Go on Windows (input simulation uses robotgo). Build the server from the repository root:
 
 ```powershell
@@ -30,6 +31,20 @@ go build -tags=win ./cmd/server/
 The `win` build tag selects the Windows input-simulation backend (the same flags as `run.bat` / `.air.toml`).
 
 Run the resulting `server.exe` from the repository root so it can locate `config.yaml` and the static assets in `web/`. The server then runs in the system tray; see [Runtime Behavior](#runtime-behavior) for details.
+
+### Client (Compose Multiplatform)
+Requires:
+- **JDK**: Java Development Kit (JDK 17 or JDK 25, such as the JBR bundled with Android Studio at `C:\Program Files\Android\Android Studio\jbr`). Ensure `JAVA_HOME` is set to your JDK path.
+- **Gradle**: Built-in wrapper (`./gradlew`) in the `client/` directory.
+- **Android SDK**: Required for Android builds (`minSdk 26`, `compileSdk 37`).
+
+Build and test from the `client/` directory:
+```powershell
+cd client
+$env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr"
+.\gradlew :composeApp:allTests
+.\gradlew :composeApp:assembleAndroidMain :androidApp:assembleDebug :composeApp:run
+```
 
 ---
 

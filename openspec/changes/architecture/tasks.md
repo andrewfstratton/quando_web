@@ -5,7 +5,7 @@
 - [x] 1.1 Create the standalone `client/` Gradle project (settings.gradle.kts, root build with Kotlin 2.5.0 + Compose Multiplatform 1.13.0 + AGP 9.5.3 plugins, committed Gradle wrapper) — verify `gradlew --version` runs from `client/` on a clean checkout
 - [x] 1.2 Add the `composeApp` shared module (KMP plugin + Android-KMP library plugin `com.android.kotlin.multiplatform.library` with `kotlin { android { ... } }` DSL, minSdk 26; `jvm("desktop")` with `compose.desktop.application` run config; `wasmJs` executable) plus the `androidApp` module (plain `com.android.application`, manifest, launcher Activity) depending on it, with a placeholder screen — verify `:composeApp:assembleAndroidMain`, `:androidApp:assembleDebug`, `:composeApp:run`, and `:composeApp:wasmJsBrowserDistribution` all succeed
 - [x] 1.3 Add `.gitignore` entries for Gradle/Android build outputs and the copied web bundle — verify `git status` stays clean after a full build
-- [ ] 1.4 Add a `commonTest` smoke test and document client build prerequisites (JDK, Gradle, Android SDK) in the README — verify `:composeApp:allTests` passes and the documented commands run as written
+- [x] 1.4 Add a `commonTest` smoke test and document client build prerequisites (JDK, Gradle, Android SDK) in the README — verify `:composeApp:allTests` passes and the documented commands run as written
 
 ## 2. Shared foundations: model, platform seams, connection
 
