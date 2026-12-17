@@ -32,6 +32,13 @@ The client MUST provide the same control-mode and edit-mode behavior on every su
 - **WHEN** a user edits the layout on any supported target
 - **THEN** the same component operations are available: selection, move, resize, clipboard operations, undo/redo, and save
 
+### Requirement: Control-mode appearance parity
+The client MUST render control mode with the legacy appearance: the dark page background, the legacy button corner radius, and contrast-aware label text (black on bright button backgrounds, white on dark ones), rather than a light theme with fully rounded buttons.
+
+#### Scenario: Control layout renders with the legacy appearance
+- **WHEN** the client displays a control layout from the server configuration
+- **THEN** the dark legacy background and button corner radius are used, and each label renders in black text on a bright background or white text on a dark background
+
 ### Requirement: Server address configuration for native targets
 The Android and desktop clients MUST allow the user to specify the address of the Quando server to connect to. The browser build MUST connect to the server that serves it without additional configuration.
 
