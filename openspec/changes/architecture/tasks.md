@@ -24,7 +24,7 @@
 
 ## 4. Control mode port
 
-- [ ] 4.1 Implement shared layout/orientation resolution (auto-detect with fallback to the other orientation when the preferred layout has no rows; explicit portrait/landscape; gamepad layout in the model) — verify unit tests cover auto and fallback cases matching the legacy `autoOrientation` behavior
+- [x] 4.1 Implement shared layout/orientation resolution (auto-detect with fallback to the other orientation when the preferred layout has no rows; explicit portrait/landscape; gamepad layout in the model) — verify unit tests cover auto and fallback cases matching the legacy `autoOrientation` behavior
 - [ ] 4.2 Render weighted rows, labels, and buttons with auto-shrinking text in Compose (control mode) — verify rendering matches the legacy page side by side against the same server config
 - [ ] 4.3 Implement the shared button-behavior state machine (tap, hold, toggle, repeat, macro, combo, mouse, gamepad input, sticks, text) — verify commonTest covers each action type and the exact `{action, keys, text}` sequences dispatched
 - [ ] 4.4 Wire button activation through the connection state machine to `/ws` dispatch — verify activating a control on the desktop app delivers the expected input to a running server
