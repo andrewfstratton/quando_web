@@ -4,7 +4,6 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
 import okhttp3.WebSocket
-import java.util.prefs.Preferences
 
 actual class HttpJson actual constructor() {
     private val client = OkHttpClient()
@@ -58,22 +57,6 @@ actual class OrientationSource actual constructor() {
 
 actual class GamepadSource actual constructor() {
     // Gamepad source actual placeholder for JVM
-}
-
-actual class AddressPersistence actual constructor() {
-    private val prefs = Preferences.userNodeForPackage(AddressPersistence::class.java)
-
-    actual fun getSavedAddress(defaultHost: String, defaultPort: Int): Pair<String, Int> {
-        val host = prefs.get("host", defaultHost)
-        val port = prefs.getInt("port", defaultPort)
-        return Pair(host, port)
-    }
-
-    actual fun saveAddress(host: String, port: Int) {
-        prefs.put("host", host)
-        prefs.putInt("port", port)
-        prefs.flush()
-    }
 }
 
 actual val supportsAddressConfiguration: Boolean = true
