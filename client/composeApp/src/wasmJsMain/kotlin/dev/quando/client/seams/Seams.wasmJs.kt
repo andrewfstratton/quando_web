@@ -2,6 +2,7 @@
 
 package dev.quando.client.seams
 
+import dev.quando.client.connection.ServerAddress
 import kotlin.js.ExperimentalWasmJsInterop
 import kotlin.js.JsString
 import kotlin.js.unsafeCast
@@ -92,16 +93,26 @@ actual class GamepadSource actual constructor() {
  */
 actual class AddressPersistence actual constructor() {
     actual fun getSavedAddress(defaultHost: String, defaultPort: Int): Pair<String, Int> {
-        // For browser, derive from current window location (same-origin)
-        val host = window.location.hostname.ifEmpty { defaultHost }
-        val port = window.location.port.toIntOrNull() ?: defaultPort
+        val storedHost = window.localStorage.getItem("quando_host")
+        val storedPort = window.localStorage.getItem("quando_port")?.toIntOrNull()
+        val host = storedHost?.ifEmpty { null } ?: window.location.hostname.ifEmpty { defaultHost }
+        val port = storedPort ?: window.location.port.toIntOrNull() ?: defaultPort
         return Pair(host, port)
     }
 
     actual fun saveAddress(host: String, port: Int) {
-        // No-op for browser - address is derived from serving origin
-        // Could use localStorage for explicit overrides if needed in future
+        window.localStorage.setItem("quando_host", host)
+        window.localStorage.setItem("quando_port", port.toString())
     }
 }
 
 actual val supportsAddressConfiguration: Boolean = false
+
+actual fun currentSameOriginAddress(): ServerAddress {
+    val protocol = window.location.protocol
+    val host = window.location.hostname.ifEmpty { "127.0.0.1" }
+    val portStr = window.location.port
+    val secure = protocol == "https:"
+    val port = portStr.toIntOrNull()
+    return ServerAddress(host, port, secure)
+}

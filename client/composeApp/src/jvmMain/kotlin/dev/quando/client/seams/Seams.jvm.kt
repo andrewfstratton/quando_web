@@ -1,5 +1,6 @@
 package dev.quando.client.seams
 
+import dev.quando.client.connection.ServerAddress
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
@@ -60,3 +61,5 @@ actual class GamepadSource actual constructor() {
 }
 
 actual val supportsAddressConfiguration: Boolean = true
+
+actual fun currentSameOriginAddress(): ServerAddress = ServerAddress("127.0.0.1", 80)

@@ -27,6 +27,7 @@ import dev.quando.client.connection.DEFAULT_SERVER_HOST
 import dev.quando.client.connection.DEFAULT_SERVER_PORT
 import dev.quando.client.connection.ServerAddress
 import dev.quando.client.seams.AddressPersistence
+import dev.quando.client.seams.currentSameOriginAddress
 import dev.quando.client.seams.supportsAddressConfiguration
 import kotlinx.coroutines.delay
 
@@ -40,9 +41,7 @@ fun QuandoApp() {
             if (supportsAddressConfiguration) {
                 ServerAddressFlow()
             } else {
-                // Browser build: no configuration UI; same-origin connection
-                // lands with the wasmJs task.
-                PlaceholderScreen()
+                WasmSameOriginConnectionFlow()
             }
         }
     }
@@ -97,9 +96,10 @@ private fun ServerAddressFlow() {
             initialHost = hostText,
             initialPortText = portText,
             onConnect = { address ->
-                persistence.saveAddress(address.host, address.port)
+                val port = address.port ?: DEFAULT_SERVER_PORT
+                persistence.saveAddress(address.host, port)
                 hostText = address.host
-                portText = address.port.toString()
+                portText = port.toString()
                 lastAddress = address
                 statusState.value = ConnectionStatus.DISCONNECTED
                 val next = ConnectionController(address, listener)
@@ -147,13 +147,58 @@ private fun ConnectionStatusScreen(
 }
 
 @Composable
-private fun PlaceholderScreen() {
+private fun WasmSameOriginConnectionFlow() {
+    val address = remember { currentSameOriginAddress() }
+    val statusState = remember { mutableStateOf(ConnectionStatus.DISCONNECTED) }
+    val errorState = remember { mutableStateOf<String?>(null) }
+    var controller by remember { mutableStateOf<ConnectionController?>(null) }
+
+    val listener = remember {
+        object : ConnectionStateListener {
+            override fun onStatusChanged(status: ConnectionStatus) {
+                statusState.value = status
+            }
+
+            override fun onError(message: String) {
+                errorState.value = message
+            }
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        val next = ConnectionController(address, listener)
+        controller = next
+        next.connect()
+    }
+
+    DisposableEffect(Unit) {
+        onDispose { controller?.stop() }
+    }
+
+    // Transient error toast: clears 3 s after the message arrives.
+    LaunchedEffect(errorState.value) {
+        if (errorState.value != null) {
+            delay(ERROR_TOAST_MILLIS)
+            errorState.value = null
+        }
+    }
+
     Column(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Text(text = "quando")
-        Text(text = "Compose Multiplatform client placeholder")
+        val url = address.webSocketUrl()
+        when (statusState.value) {
+            ConnectionStatus.CONNECTED -> Text("Connected to $url")
+            ConnectionStatus.DISCONNECTED -> Text("Connecting to $url…")
+        }
+        val error = errorState.value
+        if (error != null) {
+            Spacer(Modifier.height(8.dp))
+            Text(text = error, color = MaterialTheme.colorScheme.error)
+        }
     }
 }

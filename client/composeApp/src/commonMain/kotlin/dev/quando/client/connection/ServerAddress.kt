@@ -16,12 +16,22 @@ private const val MAX_PORT = 65535
  * URLs derive from the same host/port. The server is plain HTTP (no TLS),
  * so URLs always use the `ws`/`http` schemes.
  */
-data class ServerAddress(val host: String, val port: Int) {
+data class ServerAddress(val host: String, val port: Int? = null, val secure: Boolean = false) {
+    constructor(host: String, port: Int) : this(host, port, false)
+
     /** WebSocket endpoint of the server (`internal/server/ws.go`). */
-    fun webSocketUrl(): String = "ws://$host:$port/ws"
+    fun webSocketUrl(): String {
+        val scheme = if (secure) "wss" else "ws"
+        val portSuffix = if (port != null && port > 0) ":$port" else ""
+        return "$scheme://$host$portSuffix/ws"
+    }
 
     /** HTTP base URL for REST calls such as `GET /api/config`. */
-    fun httpBaseUrl(): String = "http://$host:$port"
+    fun httpBaseUrl(): String {
+        val scheme = if (secure) "https" else "http"
+        val portSuffix = if (port != null && port > 0) ":$port" else ""
+        return "$scheme://$host$portSuffix"
+    }
 }
 
 /**

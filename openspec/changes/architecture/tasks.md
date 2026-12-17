@@ -20,7 +20,7 @@
 
 - [x] 3.1 Implement a server-address settings screen (host/port field + Connect action) in commonMain — verify the desktop app launches, accepts an address, and connects to a running server
 - [x] 3.2 Wire address persistence per platform: Android SharedPreferences actual, desktop `java.util.prefs` actual — verify the configured address survives an app restart on both targets
-- [ ] 3.3 Implement same-origin address derivation in wasmJs with no configuration UI — verify the browser dist connects to the server that serves it with zero user configuration
+- [x] 3.3 Implement same-origin address derivation in wasmJs with no configuration UI — verify the browser dist connects to the server that serves it with zero user configuration
 
 ## 4. Control mode port
 

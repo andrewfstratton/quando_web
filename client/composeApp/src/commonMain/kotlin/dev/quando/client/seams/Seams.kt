@@ -1,5 +1,7 @@
 package dev.quando.client.seams
 
+import dev.quando.client.connection.ServerAddress
+
 expect class HttpJson() {
     suspend fun get(url: String): String
 }
@@ -49,3 +51,9 @@ expect class AddressPersistence() {
  * `multiplatform-client` spec).
  */
 expect val supportsAddressConfiguration: Boolean
+
+/**
+ * Derives the same-origin server address for the browser build, or returns
+ * a default address on native targets.
+ */
+expect fun currentSameOriginAddress(): ServerAddress
