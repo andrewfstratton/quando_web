@@ -29,6 +29,8 @@ import dev.quando.client.connection.ConnectionStatus
 import dev.quando.client.connection.DEFAULT_SERVER_HOST
 import dev.quando.client.connection.DEFAULT_SERVER_PORT
 import dev.quando.client.connection.ServerAddress
+import dev.quando.client.control.ButtonBehaviorMachine
+import dev.quando.client.control.WebSocketActionSink
 import dev.quando.client.model.Config
 import dev.quando.client.seams.AddressPersistence
 import dev.quando.client.seams.currentSameOriginAddress
@@ -130,7 +132,7 @@ private fun ServerAddressFlow() {
     } else {
         val config = configState.value
         if (statusState.value == ConnectionStatus.CONNECTED && config != null) {
-            ControlModeScreen(config)
+            ControlModeScreen(config, active)
         } else {
             ConnectionStatusScreen(
                 address = lastAddress,
@@ -215,8 +217,9 @@ private fun WasmSameOriginConnectionFlow() {
     }
 
     val config = configState.value
-    if (statusState.value == ConnectionStatus.CONNECTED && config != null) {
-        ControlModeScreen(config)
+    val active = controller
+    if (statusState.value == ConnectionStatus.CONNECTED && config != null && active != null) {
+        ControlModeScreen(config, active)
     } else {
         Column(
             modifier = Modifier
@@ -246,9 +249,19 @@ private fun WasmSameOriginConnectionFlow() {
  * (`autoOrientation` in `web/js/grid.js`).
  */
 @Composable
-private fun ControlModeScreen(config: Config) {
+private fun ControlModeScreen(config: Config, controller: ConnectionController) {
+    // One machine per connection: its sink dispatches resolved actions
+    // through the live controller, which silently drops frames while no
+    // session is open.
+    val machine = remember(controller) {
+        ButtonBehaviorMachine(WebSocketActionSink(controller::send))
+    }
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val detectedOrientation = if (maxHeight >= maxWidth) "portrait" else "landscape"
-        ControlModeView(config = config, detectedOrientation = detectedOrientation)
+        ControlModeView(
+            config = config,
+            machine = machine,
+            detectedOrientation = detectedOrientation,
+        )
     }
 }

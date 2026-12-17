@@ -10,21 +10,29 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.changedToDownIgnoreConsumed
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.quando.client.QuandoBackground
+import dev.quando.client.control.ButtonBehaviorMachine
+import dev.quando.client.control.ControlDescriptor
+import dev.quando.client.control.ControlId
 import dev.quando.client.model.Button
 import dev.quando.client.model.Config
+import dev.quando.client.model.Layout
 import dev.quando.client.model.resolveLayout
 
 /**
@@ -50,17 +58,63 @@ fun parseColor(colorStr: String, defaultColor: Color): Color {
 }
 
 /**
- * Renders control mode layout with weighted rows, labels, and buttons matching the legacy web client.
+ * Display label for a `game_button` control, porting `gamepadInputLabel`
+ * (`web/js/grid.js`): every editor select option has its value equal to its
+ * text, so the display is the raw value, or `"(none)"` when unset.
+ */
+internal fun gamepadInputLabel(gamepadInput: String?): String =
+    if (gamepadInput.isNullOrEmpty()) "(none)" else gamepadInput
+
+/** Legacy default button color (`renderGrid` in `web/js/grid.js`: `#3498db`). */
+internal val DEFAULT_BUTTON_COLOR = Color(0xFF3498DB)
+
+/**
+ * Builds the machine's control registry from the resolved [layout]. Every
+ * rendered control is included, labels included: `renderGrid` stamps
+ * `data-gamepad-input` on every element and the legacy gamepad poll
+ * (`updateGamepads` in `web/js/grid.js`) activates any element with a
+ * matching input regardless of its label class.
+ */
+internal fun buildControlDescriptors(layoutName: String, layout: Layout): List<ControlDescriptor> =
+    layout.rows.flatMapIndexed { rowIndex, row ->
+        row.buttons.mapIndexed { buttonIndex, button ->
+            ControlDescriptor(
+                id = ControlId(layoutName, rowIndex, buttonIndex),
+                gamepadInput = button.gamepadInput,
+                action = button.action,
+            )
+        }
+    }
+
+/**
+ * Renders the control-mode layout with weighted rows, labels, and buttons
+ * matching the legacy web client. Pointer activation is wired through
+ * [machine]: each button feeds its pointer events to the state machine,
+ * which dispatches resolved actions through its sink onto the live
+ * connection.
  */
 @Composable
 fun ControlModeView(
     config: Config,
+    machine: ButtonBehaviorMachine,
     detectedOrientation: String = "landscape",
     forceGamepad: Boolean = false,
-    onButtonClick: (Button) -> Unit = {}
 ) {
-    val (_, layout) = resolveLayout(config, detectedOrientation, forceGamepad)
+    val (layoutName, layout) = resolveLayout(config, detectedOrientation, forceGamepad)
     val rows = layout.rows
+
+    // Build the registry and register it with the machine — releasing every
+    // held and toggled control first, like the legacy `renderLayouts` —
+    // before any button composes. Keyed on the resolved layout: a window
+    // resize does not re-register, and leaving composition (e.g. a
+    // disconnect) drops the cache so the next entry re-registers.
+    remember(layoutName, rows) {
+        machine.updateControls(buildControlDescriptors(layoutName, layout))
+    }
+
+    // Snapshot-visible counter: every machine mutation initiated from this
+    // view bumps it, recomposing the pressed/toggle-on visuals.
+    val activationVersion = remember { mutableStateOf(0) }
 
     Column(
         modifier = Modifier.fillMaxSize().padding(8.dp),
@@ -72,7 +126,7 @@ fun ControlModeView(
             }
         } else {
             val totalRowWeight = rows.sumOf { if (it.weight > 0) it.weight else 100.0 }.toFloat()
-            for (row in rows) {
+            rows.forEachIndexed { rowIndex, row ->
                 val rowWeight = (if (row.weight > 0) row.weight else 100.0).toFloat()
                 val rowModifier = Modifier
                     .fillMaxWidth()
@@ -85,7 +139,7 @@ fun ControlModeView(
                     val buttons = row.buttons
                     if (buttons.isNotEmpty()) {
                         val totalButtonWeight = buttons.sumOf { if (it.weight > 0) it.weight else 100.0 }.toFloat()
-                        for (button in buttons) {
+                        buttons.forEachIndexed { buttonIndex, button ->
                             val buttonWeight = (if (button.weight > 0) button.weight else 100.0).toFloat()
                             val buttonModifier = Modifier
                                 .fillMaxHeight()
@@ -94,7 +148,9 @@ fun ControlModeView(
                             ControlComponent(
                                 button = button,
                                 modifier = buttonModifier,
-                                onClick = { onButtonClick(button) }
+                                machine = machine,
+                                controlId = ControlId(layoutName, rowIndex, buttonIndex),
+                                activationVersion = activationVersion,
                             )
                         }
                     }
@@ -104,58 +160,125 @@ fun ControlModeView(
     }
 }
 
+/**
+ * Renders one button cell. Labels are inert (transparent, unrounded, no
+ * pointer handling); buttons dispatch through the [ButtonBehaviorMachine] on
+ * pointer activation and show held/toggle-on state.
+ */
 @Composable
 private fun ControlComponent(
     button: Button,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit = {}
+    modifier: Modifier,
+    machine: ButtonBehaviorMachine,
+    controlId: ControlId,
+    activationVersion: MutableState<Int>,
 ) {
+    activationVersion.value
     val isLabel = button.kind == "label"
-    val bgColor = parseColor(button.color, if (isLabel) Color.Transparent else MaterialTheme.colorScheme.primary)
+    val held = machine.isHeld(controlId)
+    val toggleOn = machine.isToggledOn(controlId)
+
+    // Legacy renderGrid: an unset label color is transparent; an unset
+    // button color is the default blue. The pressed/toggle-on state
+    // brightens the element's own background (the `.pressed` / `.toggle-on`
+    // brightness filter in `web/style.css`).
+    val baseColor = parseColor(
+        button.color,
+        if (isLabel) Color.Transparent else DEFAULT_BUTTON_COLOR,
+    )
+    val active = held || toggleOn
+    val displayColor = if (active) brightenedForActiveState(baseColor) else baseColor
     // Legacy composites the item's background through its ancestors before
     // checking contrast; the only transparent case is an unset label color,
-    // which shows the dark page background behind it.
-    val effectiveBackground = if (bgColor.alpha == 0f) QuandoBackground else bgColor
-    val textColor = if (needsDarkText(effectiveBackground)) Color.Black else Color.White
+    // which shows the dark page background behind it. Dark text follows the
+    // legacy classes: `needs-dark-text` on the base background,
+    // `needs-dark-text-active` on the brightened one while held or toggled.
+    val contrastBase = if (baseColor.alpha == 0f) QuandoBackground else baseColor
+    val darkText = if (active) {
+        needsDarkTextActive(contrastBase)
+    } else {
+        needsDarkText(contrastBase)
+    }
+    val textColor = if (darkText) Color.Black else Color.White
 
+    // renderGrid: game buttons display their gamepad input, every other
+    // control its label.
     val displayText = if (button.kind == "game_button") {
-        button.gamepadInput?.ifEmpty { button.label } ?: button.label
+        gamepadInputLabel(button.gamepadInput)
     } else {
         button.label
     }
 
+    // Legacy `.grid-label`: unrounded, shadowless, never pointer-interactive.
     if (isLabel) {
         Box(
-            modifier = modifier
-                .background(bgColor)
-                .padding(4.dp),
-            contentAlignment = Alignment.Center
+            modifier = modifier.background(displayColor),
+            contentAlignment = Alignment.Center,
         ) {
-            Text(
-                text = displayText,
-                color = textColor,
-                fontSize = 14.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                textAlign = TextAlign.Center
-            )
+            ControlLabel(displayText, textColor)
         }
-    } else {
-        Button(
-            onClick = onClick,
-            modifier = modifier,
-            // Legacy `.btn` corner radius (`web/style.css`); Material's
-            // default pill shape is too round for the control grid.
-            shape = RoundedCornerShape(8.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = bgColor, contentColor = textColor)
-        ) {
-            Text(
-                text = displayText,
-                color = textColor,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                textAlign = TextAlign.Center
-            )
-        }
+        return
     }
+
+    // Pointer activation, porting the legacy container wiring in
+    // `web/js/grid.js`: down starts the press, a move outside the bounds
+    // finishes it without activation, and up activates only when the
+    // pointer is still inside. Compose hit-tests a pressed pointer only on
+    // down, so this node keeps receiving the pointer's events (with
+    // positions outside its bounds) until release, and no sibling sees the
+    // pointer. The machine dedups pointer ids globally — exactly the
+    // legacy `activePointers` map — so a pointer already finished by a
+    // drag-off is ignored on later events.
+    val shape = RoundedCornerShape(8.dp)
+    Box(
+        modifier = modifier
+            .pointerInput(controlId) {
+                awaitPointerEventScope {
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        for (change in event.changes) {
+                            val pointerId = change.id.value.toInt()
+                            if (change.changedToDownIgnoreConsumed()) {
+                                machine.pointerDown(pointerId, controlId)
+                                activationVersion.value += 1
+                            } else if (change.previousPressed) {
+                                val inBounds = change.position.x >= 0f &&
+                                    change.position.x <= size.width &&
+                                    change.position.y >= 0f &&
+                                    change.position.y <= size.height
+                                if (!change.pressed || !inBounds) {
+                                    // A synthesized cancel arrives as a
+                                    // consumed up-change; it never activates,
+                                    // matching the legacy pointercancel and
+                                    // lostpointercapture handlers.
+                                    val activated =
+                                        !change.pressed && inBounds && !change.isConsumed
+                                    machine.pointerUp(pointerId, activated)
+                                    activationVersion.value += 1
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            .shadow(elevation = 2.dp, shape = shape)
+            .background(displayColor, shape),
+        contentAlignment = Alignment.Center,
+    ) {
+        ControlLabel(displayText, textColor)
+    }
+}
+
+/** Centered control text, matching the legacy `.btn` typography. */
+@Composable
+private fun ControlLabel(text: String, color: Color) {
+    Text(
+        text = text,
+        color = color,
+        fontSize = 14.sp,
+        fontWeight = FontWeight.SemiBold,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        textAlign = TextAlign.Center,
+    )
 }

@@ -52,6 +52,15 @@ class ConnectionController(
     /** Current connection status. */
     val status: ConnectionStatus get() = machine.status
 
+    /**
+     * Sends [text] over the live WebSocket connection. When no session is
+     * open the frame is silently dropped, matching the legacy `ws.send`
+     * semantics.
+     */
+    fun send(text: String) {
+        machine.send(text)
+    }
+
     /** Opens the WebSocket connection; failures retry with the reconnect policy. */
     fun connect() {
         machine.connect()

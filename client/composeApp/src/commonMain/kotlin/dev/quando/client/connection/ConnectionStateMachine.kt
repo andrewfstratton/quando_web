@@ -90,6 +90,16 @@ class ConnectionStateMachine(
     var status: ConnectionStatus = ConnectionStatus.DISCONNECTED
         private set
 
+    /**
+     * Sends [text] over the current WebSocket session, if connected.
+     *
+     * Matches legacy `ws.send` semantics: silently drops the message when
+     * there is no open session.
+     */
+    fun send(text: String) {
+        session?.send(text)
+    }
+
     private var session: WebSocketSession? = null
     private var sessionOpened = false
     private var sessionIsReconnectAttempt = false

@@ -2,6 +2,7 @@ package dev.quando.client.ui
 
 import androidx.compose.ui.graphics.Color
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -35,5 +36,30 @@ class ContrastTest {
     fun extremes() {
         assertTrue(needsDarkText(Color.White))
         assertFalse(needsDarkText(Color.Black))
+    }
+
+    @Test
+    fun activeStateBrighteningFlipsDarkText() {
+        // #bfbf59: base luminance ≈ 0.49 < 0.60 (white text), but the
+        // brightened background reaches ≈ 0.74 ≥ 0.60 (dark text while
+        // pressed or toggled on).
+        val color = parseColor("#bfbf59", Color.Black)
+        assertFalse(needsDarkText(color))
+        assertTrue(needsDarkTextActive(color))
+    }
+
+    @Test
+    fun darkButtonStaysLightTextWhenActive() {
+        assertFalse(needsDarkTextActive(parseColor("#1c5e17", Color.Black)))
+    }
+
+    @Test
+    fun brightButtonStaysDarkTextWhenActive() {
+        assertTrue(needsDarkTextActive(parseColor("#2aeac3", Color.Black)))
+    }
+
+    @Test
+    fun brightenedChannelsClampAtWhite() {
+        assertEquals(Color.White, brightenedForActiveState(Color(0.9f, 0.9f, 0.9f)))
     }
 }
