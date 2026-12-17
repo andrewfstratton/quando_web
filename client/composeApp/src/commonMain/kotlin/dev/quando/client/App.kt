@@ -44,7 +44,7 @@ private const val ERROR_TOAST_MILLIS = 3000L
  * (`web/style.css` body rule), so the Compose client keeps the dark look
  * of the web client it replaces.
  */
-private val QuandoBackground = Color(0xFF1A1A2E)
+internal val QuandoBackground = Color(0xFF1A1A2E)
 
 @Composable
 fun QuandoApp() {

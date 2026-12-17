@@ -22,6 +22,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dev.quando.client.QuandoBackground
 import dev.quando.client.model.Button
 import dev.quando.client.model.Config
 import dev.quando.client.model.resolveLayout
@@ -111,7 +112,11 @@ private fun ControlComponent(
 ) {
     val isLabel = button.kind == "label"
     val bgColor = parseColor(button.color, if (isLabel) Color.Transparent else MaterialTheme.colorScheme.primary)
-    val textColor = if (isLabel) MaterialTheme.colorScheme.onSurface else Color.White
+    // Legacy composites the item's background through its ancestors before
+    // checking contrast; the only transparent case is an unset label color,
+    // which shows the dark page background behind it.
+    val effectiveBackground = if (bgColor.alpha == 0f) QuandoBackground else bgColor
+    val textColor = if (needsDarkText(effectiveBackground)) Color.Black else Color.White
 
     val displayText = if (button.kind == "game_button") {
         button.gamepadInput?.ifEmpty { button.label } ?: button.label
@@ -142,7 +147,7 @@ private fun ControlComponent(
             // Legacy `.btn` corner radius (`web/style.css`); Material's
             // default pill shape is too round for the control grid.
             shape = RoundedCornerShape(8.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = bgColor)
+            colors = ButtonDefaults.buttonColors(containerColor = bgColor, contentColor = textColor)
         ) {
             Text(
                 text = displayText,
