@@ -68,12 +68,14 @@ class ButtonBehaviorMachine(private val sink: ActionSink) {
      */
     fun gamepadButtonDown(gamepadIndex: Int, buttonIndex: Int) {
         val name = GAMEPAD_BUTTON_NAMES.getOrNull(buttonIndex) ?: return
+        val normalizedName = name.substringBefore("/").trim()
         val id = GamepadButtonId(gamepadIndex, buttonIndex)
         if (activeGamepadButtons.containsKey(id)) return
         val states = mutableListOf<Activation>()
         activeGamepadButtons[id] = states
         for (descriptor in controls) {
-            if (descriptor.gamepadInput != name) continue
+            val inputName = descriptor.gamepadInput?.trim() ?: continue
+            if (inputName != name && inputName != normalizedName) continue
             val activation = beginActivation(descriptor)
             states.add(activation)
             if (activation.actionType != "key") complete(activation, activated = true)
