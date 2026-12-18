@@ -801,6 +801,91 @@ func TestButtonEditorMoveComponent(t *testing.T) {
 	}
 }
 
+// TestButtonEditorMoveComponentScenarios locks down the row-structure rules the
+// client relies on when computing where a dragged component lands: inserting at
+// the left-most slot of its own row, adjacent same-row swaps, moving the sole
+// button of a row (which removes that row), and moving from a multi-button row
+// (which keeps the remaining buttons). A regression here would surface as a
+// blank or misplaced row in the controller grid.
+func TestButtonEditorMoveComponentScenarios(t *testing.T) {
+	for _, tc := range []struct {
+		name                              string
+		initial                           string
+		row, button, targetRow, targetBtn int
+		position                          string
+		want                              [][]string
+	}{
+		{
+			name: "same row to left-most slot",
+			initial: "landscape:\n  rows:\n    - buttons:\n" +
+				"        - label: A\n          action: {type: key, keys: a}\n" +
+				"        - label: B\n          action: {type: key, keys: b}\n" +
+				"        - label: C\n          action: {type: key, keys: c}\n",
+			row: 0, button: 2, targetRow: 0, targetBtn: 0, position: "left",
+			want: [][]string{{"C", "A", "B"}},
+		},
+		{
+			name: "same row adjacent swaps",
+			initial: "landscape:\n  rows:\n    - buttons:\n" +
+				"        - label: A\n          action: {type: key, keys: a}\n" +
+				"        - label: B\n          action: {type: key, keys: b}\n",
+			row: 0, button: 1, targetRow: 0, targetBtn: 0, position: "left",
+			want: [][]string{{"B", "A"}},
+		},
+		{
+			name: "single-button source row moves into another row",
+			initial: "landscape:\n  rows:\n    - buttons:\n" +
+				"        - label: A\n          action: {type: key, keys: a}\n" +
+				"        - label: B\n          action: {type: key, keys: b}\n" +
+				"    - buttons:\n        - label: C\n          action: {type: key, keys: c}\n",
+			row: 1, button: 0, targetRow: 0, targetBtn: 0, position: "left",
+			want: [][]string{{"C", "A", "B"}},
+		},
+		{
+			name: "multi-button source row keeps remaining buttons",
+			initial: "landscape:\n  rows:\n    - buttons:\n" +
+				"        - label: A\n          action: {type: key, keys: a}\n" +
+				"        - label: B\n          action: {type: key, keys: b}\n" +
+				"    - buttons:\n" +
+				"        - label: C\n          action: {type: key, keys: c}\n" +
+				"        - label: D\n          action: {type: key, keys: d}\n",
+			row: 1, button: 0, targetRow: 0, targetBtn: 0, position: "left",
+			want: [][]string{{"C", "A", "B"}, {"D"}},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "config.yaml")
+			if err := os.WriteFile(path, []byte(tc.initial), 0600); err != nil {
+				t.Fatal(err)
+			}
+			handler := newConfigEditorHandler(path)
+			response := editorRequest(t, handler, http.MethodPatch, map[string]any{
+				"revision": configRevision([]byte(tc.initial)), "layout": "landscape",
+				"row": tc.row, "button": tc.button,
+				"target_row": tc.targetRow, "target_button": tc.targetBtn, "position": tc.position,
+			})
+			if response.Code != http.StatusOK {
+				t.Fatalf("move = %d %q", response.Code, response.Body.String())
+			}
+			var result editableConfig
+			if err := json.Unmarshal(response.Body.Bytes(), &result); err != nil {
+				t.Fatal(err)
+			}
+			var got [][]string
+			for _, row := range result.Config.Landscape.Rows {
+				var labels []string
+				for _, b := range row.Buttons {
+					labels = append(labels, b.Label)
+				}
+				got = append(got, labels)
+			}
+			if !reflect.DeepEqual(got, tc.want) {
+				t.Fatalf("rows = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
 func TestButtonEditorGameButton(t *testing.T) {
 	initial := `landscape:
   rows:

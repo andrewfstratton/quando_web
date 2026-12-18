@@ -1338,6 +1338,17 @@ const GRID = (function () {
     return { layout, row: tgtRow, button: insertAfter ? tgtBtn + 1 : tgtBtn };
   }
 
+  // Pure mapping from the pointer's position over the target button to the
+  // drop side: top/bottom edge bands take precedence, otherwise the left/right
+  // half decides insert-before/after. Stateless by design - consulting a prior
+  // hover sticks the wrong side when the pointer crosses onto another button.
+  function computeDropPosition(relX, relY) {
+    if (relY < 0.08) return "top";
+    if (relY > 0.92) return "bottom";
+    if (relX < 0.5) return "left";
+    return "right";
+  }
+
   function setupDragAndDrop() {
     const gridContainer = document.getElementById("controller");
     if (!gridContainer) return;
@@ -1393,24 +1404,10 @@ const GRID = (function () {
         const relY = (e.clientY - rect.top) / rect.height;
         const relX = (e.clientX - rect.left) / rect.width;
 
-        let position = "right";
-        const isSameTargetBtn = dragTarget && dragTarget.row === Number(targetBtn.dataset.row) && dragTarget.layout === targetBtn.dataset.layout;
-
-        if (isSameTargetBtn && (dragTarget.position === "top" || dragTarget.position === "bottom") && relY >= 0.15 && relY <= 0.85) {
-          position = dragTarget.position;
-        } else if (isSameTargetBtn && (dragTarget.position === "left" || dragTarget.position === "right") && relY >= 0.08 && relY <= 0.92) {
-          position = dragTarget.position;
-        } else {
-          if (relY < 0.08) {
-            position = "top";
-          } else if (relY > 0.92) {
-            position = "bottom";
-          } else if (relX < 0.5) {
-            position = "left";
-          } else {
-            position = "right";
-          }
-        }
+        // Recompute from the pointer's current location so a stale hover never
+        // lands the drop on the wrong side; stability comes from the target-key
+        // check below plus the movement threshold.
+        const position = computeDropPosition(relX, relY);
 
         const newTarget = {
           layout: targetBtn.dataset.layout,
