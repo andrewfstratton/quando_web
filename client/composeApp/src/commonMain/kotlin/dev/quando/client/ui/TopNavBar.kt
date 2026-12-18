@@ -84,7 +84,7 @@ fun TopNavBar(
                 // (legacy `updateUndoRedoButtons` in `web/js/grid.js`).
                 IconButton(
                     icon = UndoVectorIcon,
-                    enabled = onUndo != null && editorState.undoStack.isNotEmpty(),
+                    enabled = onUndo != null && editorState.undoStack.size > 1,
                     onClick = { onUndo?.invoke() }
                 )
                 IconButton(

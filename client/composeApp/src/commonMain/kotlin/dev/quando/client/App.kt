@@ -301,11 +301,19 @@ private fun ControlModeScreen(
             loadedConfig.value = null
             try {
                 val snapshot = controller.loadEditorSnapshot()
+                val initialUndo = EditorSnapshotForUndo(
+                    yaml = snapshot.yaml,
+                    config = snapshot.config,
+                    revision = snapshot.revision,
+                    selection = null,
+                    layout = "landscape"
+                )
                 editorState.value = EditorState(
                     config = snapshot.config,
                     yaml = snapshot.yaml,
                     revision = snapshot.revision,
                     file = snapshot.file,
+                    undoStack = listOf(initialUndo),
                 )
                 loadedConfig.value = snapshot.config
             } catch (error: Exception) {
