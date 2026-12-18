@@ -44,6 +44,48 @@ fun EditorState.selectedPosition(): Pair<Int, Int>? = when (val sel = selection)
     null -> null
 }
 
+fun EditorState.deleteSelected(): EditorState {
+    val sel = selection ?: return this
+    val layout = activeLayout()
+    val newRows = mutableListOf<Row>()
+    for ((rIdx, row) in layout.rows.withIndex()) {
+        when (sel) {
+            is EditorSelection.RowSelection -> {
+                if (sel.layout == activeLayoutName && sel.row == rIdx) continue
+                newRows.add(row)
+            }
+            is EditorSelection.ButtonSelection -> {
+                if (sel.layout == activeLayoutName && sel.row == rIdx) {
+                    val newButtons = row.buttons.filterIndexed { bIdx, _ -> bIdx != sel.button }
+                    newRows.add(row.copy(buttons = newButtons))
+                } else {
+                    newRows.add(row)
+                }
+            }
+        }
+    }
+    return withLayout(activeLayoutName, Layout(newRows)).copy(selection = null)
+}
+
+fun EditorState.copySelected(): EditorState {
+    val (_, button) = selectedComponent() ?: return this
+    return copy(clipboardButton = button)
+}
+
+fun EditorState.cutSelected(): EditorState {
+    val next = copySelected()
+    return next.deleteSelected()
+}
+
+fun EditorState.pasteInto(targetRow: Int): EditorState {
+    val layout = activeLayout()
+    val row = layout.rows.getOrNull(targetRow) ?: return this
+    val btn = clipboardButton ?: return this
+    val newButtons = row.buttons + btn
+    val newRows = layout.rows.mapIndexed { idx, r -> if (idx == targetRow) r.copy(buttons = newButtons) else r }
+    return withLayout(activeLayoutName, Layout(newRows))
+}
+
 // ── Layout helpers ───────────────────────────────────────────────────────────
 
 fun EditorState.activeLayout(): Layout = when (activeLayoutName) {

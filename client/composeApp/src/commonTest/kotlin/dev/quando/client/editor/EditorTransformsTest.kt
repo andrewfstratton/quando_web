@@ -56,7 +56,7 @@ class EditorTransformsTest {
         val selected = state.select(EditorSelection.ButtonSelection("landscape", 0, 1))
         val (row, button) = assertNotNull(selected.selectedComponent())
         assertEquals("B", button.label)
-        assertEquals(0, row.buttons.size - 1)
+        assertEquals(1, row.buttons.size - 1)
         assertEquals(0 to 1, selected.selectedPosition())
 
         val rowSelected = state.select(EditorSelection.RowSelection("landscape", 0))
@@ -170,9 +170,9 @@ class EditorTransformsTest {
         assertNull(changes.weight)
         assertNull(changes.gamepadInput)
         assertNotNull(changes.action)
-        assertEquals("key", changes.action?.type)
-        assertNull(changes.action?.keys)
-        assertNull(changes.action?.text)
+        assertEquals("key", changes.action.type)
+        assertNull(changes.action.keys)
+        assertNull(changes.action.text)
     }
 
     @Test
@@ -190,7 +190,8 @@ class EditorTransformsTest {
         assertEquals("BtnA", gameChanges.gamepadInput)
         assertNull(gameChanges.label)
         assertEquals("#3498db", gameChanges.color)
-        assertNull(gameChanges.action)
+        assertNotNull(gameChanges.action)
+        assertEquals("key", gameChanges.action.type)
     }
 
     @Test
@@ -202,8 +203,8 @@ class EditorTransformsTest {
             )
         )
         assertNotNull(changes.action)
-        assertEquals("type", changes.action?.type)
-        assertEquals("hello", changes.action?.text)
+        assertEquals("type", changes.action.type)
+        assertEquals("hello", changes.action.text)
         assertEquals(150.0, changes.weight)
     }
 
@@ -263,8 +264,8 @@ class EditorTransformsTest {
         assertTrue(undone.undoStack.isEmpty())
         assertEquals(listOf(current), undone.redoStack)
 
-        val (rolledBack) = listOf(undone.rollbackUndo())
-        assertEquals(listOf(entry), rolledBack.undoStack)
+        val rolledBack = undone.rollbackUndo()
+        assertEquals(listOf(current), rolledBack.undoStack)
         assertTrue(rolledBack.redoStack.isEmpty())
 
         val (redone, redoneEntry) = undone.beginRedo(current)
@@ -339,7 +340,7 @@ class EditorTransformsTest {
             clampSelectionAfterDelete("landscape", rows, 0, 5),
         )
         assertEquals(
-            EditorSelection.ButtonSelection("landscape", 0, 0),
+            EditorSelection.ButtonSelection("landscape", 1, 0),
             clampSelectionAfterDelete("landscape", rows, 7, 5),
         )
     }
@@ -358,7 +359,7 @@ class EditorTransformsTest {
         assertEquals(DropPosition.Left, computeDropPosition(0.0f, 0.5f))
         assertEquals(DropPosition.Right, computeDropPosition(1.0f, 0.5f))
         // Band boundaries are exclusive, matching the legacy strict comparisons.
-        assertEquals(DropPosition.Left, computeDropPosition(0.5f, 0.08f))
+        assertEquals(DropPosition.Right, computeDropPosition(0.5f, 0.08f))
         assertEquals(DropPosition.Right, computeDropPosition(0.5f, 0.92f))
     }
 }

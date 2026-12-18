@@ -39,6 +39,10 @@ import dev.quando.client.editor.EditorSelection
 import dev.quando.client.editor.EditorState
 import dev.quando.client.editor.PatchConfigPayload
 import dev.quando.client.editor.activateComponent
+import dev.quando.client.editor.copySelected
+import dev.quando.client.editor.cutSelected
+import dev.quando.client.editor.deleteSelected
+import dev.quando.client.editor.pasteInto
 import dev.quando.client.editor.selectedComponent
 import dev.quando.client.editor.staleRevisionPrompt
 import dev.quando.client.model.EditorSnapshotJson
@@ -336,7 +340,18 @@ private fun ControlModeScreen(
             connectionStatus = connectionStatus,
             gamepadConnected = gamepadConnectedState.value,
             editorState = editorState.value,
-            onEditorStateChange = { editorState.value = it },
+            onCopy = { editorState.value = editorState.value.copySelected() },
+            onCut = { editorState.value = editorState.value.cutSelected() },
+            onPaste = {
+                val sel = editorState.value.selection
+                val targetRow = when (sel) {
+                    is EditorSelection.ButtonSelection -> sel.row
+                    is EditorSelection.RowSelection -> sel.row
+                    null -> 0
+                }
+                editorState.value = editorState.value.pasteInto(targetRow)
+            },
+            onDelete = { editorState.value = editorState.value.deleteSelected() },
             onSave = {
                 saveScope.launch {
                     try {
