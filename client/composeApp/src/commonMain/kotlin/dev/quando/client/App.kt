@@ -43,6 +43,7 @@ import dev.quando.client.editor.activateComponent
 import dev.quando.client.editor.applyRestoredSnapshot
 import dev.quando.client.editor.beginRedo
 import dev.quando.client.editor.beginUndo
+import dev.quando.client.editor.componentChangesForPaste
 import dev.quando.client.editor.copySelected
 import dev.quando.client.editor.cutSelected
 import dev.quando.client.editor.deleteSelected
@@ -362,7 +363,17 @@ private fun ControlModeScreen(
                     layout = editorState.value.activeLayoutName
                 )
                 val (newState, entry) = editorState.value.beginUndo(current)
-                editorState.value = newState.applyRestoredSnapshot(entry, entry.revision)
+                if (entry != current) {
+                    saveScope.launch {
+                        try {
+                            val result = controller.saveEditorYaml(entry.yaml, editorState.value.revision)
+                            if (result.isSuccessful) {
+                                val saved = EditorSnapshotJson.decode(result.body)
+                                editorState.value = newState.applyRestoredSnapshot(entry, saved.revision)
+                            }
+                        } catch (_: Throwable) {}
+                    }
+                }
             },
             onRedo = {
                 val current = EditorSnapshotForUndo(
@@ -373,12 +384,126 @@ private fun ControlModeScreen(
                     layout = editorState.value.activeLayoutName
                 )
                 val (newState, entry) = editorState.value.beginRedo(current)
-                editorState.value = newState.applyRestoredSnapshot(entry, entry.revision)
+                if (entry != current) {
+                    saveScope.launch {
+                        try {
+                            val result = controller.saveEditorYaml(entry.yaml, editorState.value.revision)
+                            if (result.isSuccessful) {
+                                val saved = EditorSnapshotJson.decode(result.body)
+                                editorState.value = newState.applyRestoredSnapshot(entry, saved.revision)
+                            }
+                        } catch (_: Throwable) {}
+                    }
+                }
             },
             onCopy = { editorState.value = editorState.value.copySelected() },
-            onCut = { editorState.value = editorState.value.cutSelected() },
-            onPaste = { editorState.value = editorState.value.pasteInto() },
-            onDelete = { editorState.value = editorState.value.deleteSelected() },
+            onCut = {
+                val sel = editorState.value.selection as? EditorSelection.ButtonSelection ?: return@TopNavBar
+                val (_, button) = editorState.value.selectedComponent() ?: return@TopNavBar
+                editorState.value = editorState.value.copy(clipboardButton = button)
+                val preChange = EditorSnapshotForUndo(
+                    yaml = editorState.value.yaml,
+                    config = editorState.value.config,
+                    revision = editorState.value.revision,
+                    selection = editorState.value.selection,
+                    layout = editorState.value.activeLayoutName
+                )
+                val payload = PatchConfigPayload(
+                    revision = editorState.value.revision,
+                    layout = sel.layout,
+                    row = sel.row,
+                    button = sel.button,
+                    delete = true
+                )
+                saveScope.launch {
+                    try {
+                        val response = controller.patchEditorComponent(payload)
+                        if (response.isSuccessful) {
+                            val saved = EditorSnapshotJson.decode(response.body)
+                            editorState.value = editorState.value
+                                .pushUndo(preChange)
+                                .copy(config = saved.config, revision = saved.revision)
+                            val snapshot = controller.loadEditorSnapshot()
+                            editorState.value = editorState.value.copy(
+                                config = snapshot.config,
+                                revision = snapshot.revision,
+                                yaml = snapshot.yaml
+                            )
+                        }
+                    } catch (_: Throwable) {}
+                }
+            },
+            onPaste = {
+                val sel = editorState.value.selection as? EditorSelection.ButtonSelection ?: return@TopNavBar
+                val clipboard = editorState.value.clipboardButton ?: return@TopNavBar
+                val preChange = EditorSnapshotForUndo(
+                    yaml = editorState.value.yaml,
+                    config = editorState.value.config,
+                    revision = editorState.value.revision,
+                    selection = editorState.value.selection,
+                    layout = editorState.value.activeLayoutName
+                )
+                val changes = componentChangesForPaste(clipboard)
+                val payload = PatchConfigPayload(
+                    revision = editorState.value.revision,
+                    layout = sel.layout,
+                    row = sel.row,
+                    button = sel.button,
+                    insert = "after",
+                    changes = changes
+                )
+                saveScope.launch {
+                    try {
+                        val response = controller.patchEditorComponent(payload)
+                        if (response.isSuccessful) {
+                            val saved = EditorSnapshotJson.decode(response.body)
+                            editorState.value = editorState.value
+                                .pushUndo(preChange)
+                                .copy(config = saved.config, revision = saved.revision)
+                            val snapshot = controller.loadEditorSnapshot()
+                            editorState.value = editorState.value.copy(
+                                config = snapshot.config,
+                                revision = snapshot.revision,
+                                yaml = snapshot.yaml
+                            )
+                        }
+                    } catch (_: Throwable) {}
+                }
+            },
+            onDelete = {
+                val sel = editorState.value.selection as? EditorSelection.ButtonSelection ?: return@TopNavBar
+                val preChange = EditorSnapshotForUndo(
+                    yaml = editorState.value.yaml,
+                    config = editorState.value.config,
+                    revision = editorState.value.revision,
+                    selection = editorState.value.selection,
+                    layout = editorState.value.activeLayoutName
+                )
+                val payload = PatchConfigPayload(
+                    revision = editorState.value.revision,
+                    layout = sel.layout,
+                    row = sel.row,
+                    button = sel.button,
+                    delete = true
+                )
+                saveScope.launch {
+                    try {
+                        val response = controller.patchEditorComponent(payload)
+                        if (response.isSuccessful) {
+                            val saved = EditorSnapshotJson.decode(response.body)
+                            editorState.value = editorState.value
+                                .pushUndo(preChange)
+                                .copy(config = saved.config, revision = saved.revision)
+                            val snapshot = controller.loadEditorSnapshot()
+                            editorState.value = editorState.value.copy(
+                                config = snapshot.config,
+                                revision = snapshot.revision,
+                                yaml = snapshot.yaml
+                            )
+                        }
+                    } catch (_: Throwable) {}
+                }
+            },
             onSave = {
                 saveScope.launch {
                     try {
