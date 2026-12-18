@@ -9,10 +9,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -23,6 +25,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -34,9 +37,9 @@ import dev.quando.client.editor.cutSelected
 import dev.quando.client.editor.deleteSelected
 import dev.quando.client.editor.pasteInto
 
-val TopNavBackground = Color(0xFF0F1A30)
+val TopNavBackground = Color(0xFF0D182B)
 val SegmentActiveColor = Color(0xFF1D61E7)
-val BorderColor = Color(0xFF2E3D5C)
+val BorderColor = Color(0xFF233352)
 val ConnectedGreen = Color(0xFF22C55E)
 val DisconnectedRed = Color(0xFFEF4444)
 
@@ -77,8 +80,8 @@ fun TopNavBar(
         ) {
             if (isEditMode && editorState != null && onEditorStateChange != null) {
                 // Undo / Redo
-                IconButton(text = "↶", enabled = onUndo != null, onClick = { onUndo?.invoke() })
-                IconButton(text = "↷", enabled = onRedo != null, onClick = { onRedo?.invoke() })
+                IconButton(icon = UndoVectorIcon, enabled = onUndo != null, onClick = { onUndo?.invoke() })
+                IconButton(icon = RedoVectorIcon, enabled = onRedo != null, onClick = { onRedo?.invoke() })
 
                 // Divider
                 Box(
@@ -93,19 +96,19 @@ fun TopNavBar(
 
                 // Copy
                 IconButton(
-                    text = "❐",
+                    icon = CopyVectorIcon,
                     enabled = hasSelection,
                     onClick = { onEditorStateChange(editorState.copySelected()) }
                 )
                 // Cut
                 IconButton(
-                    text = "✂",
+                    icon = CutVectorIcon,
                     enabled = hasSelection,
                     onClick = { onEditorStateChange(editorState.cutSelected()) }
                 )
                 // Paste
                 IconButton(
-                    text = "📋",
+                    icon = PasteVectorIcon,
                     enabled = hasClipboard,
                     onClick = {
                         val sel = editorState.selection
@@ -119,7 +122,7 @@ fun TopNavBar(
                 )
                 // Delete / Trash
                 IconButton(
-                    text = "🗑",
+                    icon = TrashVectorIcon,
                     enabled = hasSelection,
                     onClick = { onEditorStateChange(editorState.deleteSelected()) }
                 )
@@ -151,7 +154,7 @@ fun TopNavBar(
                 modifier = Modifier
                     .clip(RoundedCornerShape(16.dp))
                     .border(1.dp, BorderColor, RoundedCornerShape(16.dp))
-                    .background(Color(0xFF14223E))
+                    .background(Color(0xFF131D33))
                     .padding(2.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -173,7 +176,7 @@ fun TopNavBar(
                     modifier = Modifier
                         .clip(RoundedCornerShape(6.dp))
                         .border(1.dp, BorderColor, RoundedCornerShape(6.dp))
-                        .background(Color(0xFF14223E))
+                        .background(Color(0xFF131D33))
                         .clickable {
                             if (onOpenMenu != null) onOpenMenu() else menuExpanded = !menuExpanded
                         }
@@ -183,7 +186,7 @@ fun TopNavBar(
                     Text(
                         text = "☰",
                         color = Color.White,
-                        fontSize = 16.sp,
+                        fontSize = 15.sp,
                         fontWeight = FontWeight.Bold
                     )
                 }
@@ -213,8 +216,7 @@ private fun StatusIndicator(label: String, isConnected: Boolean) {
     ) {
         Box(
             modifier = Modifier
-                .width(8.dp)
-                .height(8.dp)
+                .size(8.dp)
                 .clip(RoundedCornerShape(50))
                 .background(if (isConnected) ConnectedGreen else DisconnectedRed)
         )
@@ -247,21 +249,36 @@ private fun SegmentItem(label: String, isActive: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-private fun IconButton(text: String, enabled: Boolean = true, onClick: () -> Unit) {
+private fun IconButton(
+    icon: ImageVector? = null,
+    text: String? = null,
+    enabled: Boolean = true,
+    onClick: () -> Unit
+) {
+    val alpha = if (enabled) 1f else 0.3f
     Box(
         modifier = Modifier
-            .clip(RoundedCornerShape(6.dp))
-            .border(1.dp, if (enabled) BorderColor else BorderColor.copy(alpha = 0.3f), RoundedCornerShape(6.dp))
-            .background(if (enabled) Color(0xFF14223E) else Color(0xFF10192A))
+            .clip(RoundedCornerShape(8.dp))
+            .border(1.dp, if (enabled) BorderColor else BorderColor.copy(alpha = 0.3f), RoundedCornerShape(8.dp))
+            .background(if (enabled) Color(0xFF131D33) else Color(0xFF0F1728))
             .clickable(enabled = enabled, onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 6.dp),
+            .padding(8.dp),
         contentAlignment = Alignment.Center
     ) {
-        Text(
-            text = text,
-            color = if (enabled) Color.White else Color.White.copy(alpha = 0.3f),
-            fontSize = 14.sp,
-            fontWeight = FontWeight.SemiBold
-        )
+        if (icon != null) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = Color.White.copy(alpha = alpha),
+                modifier = Modifier.size(18.dp)
+            )
+        } else if (text != null) {
+            Text(
+                text = text,
+                color = Color.White.copy(alpha = alpha),
+                fontSize = 14.sp,
+                fontWeight = FontWeight.SemiBold
+            )
+        }
     }
 }
