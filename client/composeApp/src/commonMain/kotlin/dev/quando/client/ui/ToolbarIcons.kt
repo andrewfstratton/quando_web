@@ -2,189 +2,45 @@ package dev.quando.client.ui
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.graphics.vector.path
+import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.unit.dp
 
-private fun createIcon(name: String, block: ImageVector.Builder.() -> Unit): ImageVector {
+private fun createMaterialIcon(name: String, pathData: String): ImageVector {
     return ImageVector.Builder(
         name = name,
         defaultWidth = 18.dp,
         defaultHeight = 18.dp,
         viewportWidth = 24f,
         viewportHeight = 24f
-    ).apply(block).build()
+    ).apply {
+        addPath(
+            pathData = PathParser().parsePathString(pathData).toNodes(),
+            fill = SolidColor(Color.White)
+        )
+    }.build()
 }
 
 val UndoVectorIcon: ImageVector by lazy {
-    createIcon("Undo") {
-        path(
-            stroke = SolidColor(Color.White),
-            strokeLineWidth = 2.2f,
-            strokeLineCap = StrokeCap.Round,
-            strokeLineJoin = StrokeJoin.Round
-        ) {
-            moveTo(8f, 7f)
-            lineTo(3f, 12f)
-            lineTo(8f, 17f)
-            moveTo(3f, 12f)
-            curveTo(9f, 12f, 16f, 13f, 19f, 19f)
-            curveTo(19f, 14f, 15f, 7f, 8f, 7f)
-        }
-    }
+    createMaterialIcon("Undo", "M12.5 8c-2.65 0-5.05.99-6.9 2.6L2 7v9h9l-3.62-3.62c1.39-1.16 3.16-1.88 5.12-1.88 3.54 0 6.55 2.31 7.6 5.5l2.37-.78C21.08 11.03 17.15 8 12.5 8z")
 }
 
 val RedoVectorIcon: ImageVector by lazy {
-    createIcon("Redo") {
-        path(
-            stroke = SolidColor(Color.White),
-            strokeLineWidth = 2.2f,
-            strokeLineCap = StrokeCap.Round,
-            strokeLineJoin = StrokeJoin.Round
-        ) {
-            moveTo(16f, 7f)
-            lineTo(21f, 12f)
-            lineTo(16f, 17f)
-            moveTo(21f, 12f)
-            curveTo(15f, 12f, 8f, 13f, 5f, 19f)
-            curveTo(5f, 14f, 9f, 7f, 16f, 7f)
-        }
-    }
+    createMaterialIcon("Redo", "M18.4 10.6C16.55 8.99 14.15 8 11.5 8 6.85 8 2.92 11.03 1.53 15.22l2.37.78c1.05-3.19 4.06-5.5 7.6-5.5 1.96 0 3.73.72 5.12 1.88L13 16h9V7l-3.6 3.6z")
 }
 
 val CopyVectorIcon: ImageVector by lazy {
-    createIcon("Copy") {
-        // Back square
-        path(
-            stroke = SolidColor(Color.White),
-            strokeLineWidth = 2f,
-            strokeLineCap = StrokeCap.Round,
-            strokeLineJoin = StrokeJoin.Round
-        ) {
-            moveTo(9f, 5f)
-            lineTo(15f, 5f)
-            curveTo(16.1f, 5f, 17f, 5.9f, 17f, 7f)
-            lineTo(17f, 13f)
-        }
-        // Front square
-        path(
-            stroke = SolidColor(Color.White),
-            strokeLineWidth = 2f,
-            strokeLineCap = StrokeCap.Round,
-            strokeLineJoin = StrokeJoin.Round
-        ) {
-            moveTo(6f, 9f)
-            lineTo(15f, 9f)
-            curveTo(16.1f, 9f, 17f, 9.9f, 17f, 11f)
-            lineTo(17f, 18f)
-            curveTo(17f, 19.1f, 16.1f, 20f, 15f, 20f)
-            lineTo(6f, 20f)
-            curveTo(4.9f, 20f, 4f, 19.1f, 4f, 18f)
-            lineTo(4f, 11f)
-            curveTo(4f, 9.9f, 4.9f, 9f, 6f, 9f)
-            close()
-        }
-    }
+    createMaterialIcon("Copy", "M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z")
 }
 
 val CutVectorIcon: ImageVector by lazy {
-    createIcon("Cut") {
-        path(
-            stroke = SolidColor(Color.White),
-            strokeLineWidth = 2f,
-            strokeLineCap = StrokeCap.Round,
-            strokeLineJoin = StrokeJoin.Round
-        ) {
-            // Crossing blades
-            moveTo(6f, 6f)
-            lineTo(18f, 18f)
-            moveTo(18f, 6f)
-            lineTo(11f, 13f)
-            moveTo(6f, 18f)
-            lineTo(9f, 15f)
-            // Left top loop
-            moveTo(6f, 4f)
-            curveTo(4.9f, 4f, 4f, 4.9f, 4f, 6f)
-            curveTo(4f, 7.1f, 4.9f, 8f, 6f, 8f)
-            curveTo(7.1f, 8f, 8f, 7.1f, 8f, 6f)
-            curveTo(8f, 4.9f, 7.1f, 4f, 6f, 4f)
-            // Left bottom loop
-            moveTo(6f, 16f)
-            curveTo(4.9f, 16f, 4f, 16.9f, 4f, 18f)
-            curveTo(4f, 19.1f, 4.9f, 20f, 6f, 20f)
-            curveTo(7.1f, 20f, 8f, 19.1f, 8f, 18f)
-            curveTo(8f, 16.9f, 7.1f, 16f, 6f, 16f)
-        }
-    }
+    createMaterialIcon("Cut", "M9.64 7.64c.23-.5.36-1.05.36-1.64 0-2.21-1.79-4-4-4S2 3.79 2 6s1.79 4 4 4c.59 0 1.14-.13 1.64-.36L10 12l-2.36 2.36C7.14 14.13 6.59 14 6 14c-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4c0-.59-.13-1.14-.36-1.64L12 14l7 7h3v-1L9.64 7.64zM6 8c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm0 12c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm6-7.5c-.28 0-.5-.22-.5-.5s.22-.5.5-.5.5.22.5.5-.22.5-.5.5zM19 3l-6 6 2 2 7-7V3h-3z")
 }
 
 val PasteVectorIcon: ImageVector by lazy {
-    createIcon("Paste") {
-        // Board
-        path(
-            stroke = SolidColor(Color.White),
-            strokeLineWidth = 2f,
-            strokeLineCap = StrokeCap.Round,
-            strokeLineJoin = StrokeJoin.Round
-        ) {
-            moveTo(6f, 7f)
-            lineTo(18f, 7f)
-            lineTo(18f, 20f)
-            curveTo(18f, 20.55f, 17.55f, 21f, 17f, 21f)
-            lineTo(7f, 21f)
-            curveTo(6.45f, 21f, 6f, 20.55f, 6f, 20f)
-            close()
-        }
-        // Clip
-        path(
-            stroke = SolidColor(Color.White),
-            strokeLineWidth = 2f,
-            strokeLineCap = StrokeCap.Round,
-            strokeLineJoin = StrokeJoin.Round
-        ) {
-            moveTo(9f, 4f)
-            curveTo(9f, 3.45f, 9.45f, 3f, 10f, 3f)
-            lineTo(14f, 3f)
-            curveTo(14.55f, 3f, 15f, 3.45f, 15f, 4f)
-            lineTo(15f, 7f)
-            lineTo(9f, 7f)
-            close()
-        }
-    }
+    createMaterialIcon("Paste", "M19 2h-4.18C14.4 1.84 13.3 1 12 1c-1.3 0-2.4.84-2.82 2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-7 0c.55 0 1 .45 1 1s-.45 1-1 1-1-.45-1-1 .45-1 1-1zm7 17H5V4h2v3h10V4h2v15z")
 }
 
 val TrashVectorIcon: ImageVector by lazy {
-    createIcon("Trash") {
-        path(
-            stroke = SolidColor(Color.White),
-            strokeLineWidth = 2f,
-            strokeLineCap = StrokeCap.Round,
-            strokeLineJoin = StrokeJoin.Round
-        ) {
-            // Lid line
-            moveTo(4f, 6f)
-            lineTo(20f, 6f)
-            // Handle
-            moveTo(9f, 6f)
-            lineTo(9f, 4f)
-            curveTo(9f, 3.45f, 9.45f, 3f, 10f, 3f)
-            lineTo(14f, 3f)
-            curveTo(14.55f, 3f, 15f, 3.45f, 15f, 4f)
-            lineTo(15f, 6f)
-            // Can body
-            moveTo(6f, 6f)
-            lineTo(7f, 19f)
-            curveTo(7f, 20.1f, 7.9f, 21f, 9f, 21f)
-            lineTo(15f, 21f)
-            curveTo(16.1f, 21f, 17f, 20.1f, 17f, 19f)
-            lineTo(18f, 6f)
-            // Vertical stripes
-            moveTo(10f, 10f)
-            lineTo(10f, 17f)
-            moveTo(14f, 10f)
-            lineTo(14f, 17f)
-        }
-    }
+    createMaterialIcon("Trash", "M16 9v10H8V9h8m-1.5-6h-5l-1 1H5v2h14V4h-3.5l-1-1zM18 7H6v12c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7z")
 }
