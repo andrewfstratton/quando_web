@@ -42,7 +42,16 @@ data class PatchConfigPayload(
     val layout: String? = null,
     val row: Int? = null,
     val button: Int? = null,
-    val position: Int? = null,
+    /**
+     * Drop position for a move operation, mirroring the server's
+     * `position` field (`web/js/grid.js`): `"left"`, `"right"`, `"top"`, or
+     * `"bottom"`. Omitted for non-move patches.
+     */
+    val position: String? = null,
+    @SerialName("target_row")
+    val targetRow: Int? = null,
+    @SerialName("target_button")
+    val targetButton: Int? = null,
     val insert: String? = null,
     @SerialName("insert_row")
     val insertRow: String? = null,

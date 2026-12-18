@@ -30,12 +30,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.quando.client.connection.ConnectionStatus
-import dev.quando.client.editor.EditorSelection
 import dev.quando.client.editor.EditorState
-import dev.quando.client.editor.copySelected
-import dev.quando.client.editor.cutSelected
-import dev.quando.client.editor.deleteSelected
-import dev.quando.client.editor.pasteInto
+import dev.quando.client.editor.selectedComponent
 
 val TopNavBackground = Color(0xFF0D182B)
 val SegmentActiveColor = Color(0xFF1D61E7)
@@ -56,11 +52,15 @@ fun TopNavBar(
     connectionStatus: ConnectionStatus,
     gamepadConnected: Boolean,
     editorState: EditorState?,
-    onEditorStateChange: ((EditorState) -> Unit)?,
+    editorBusy: Boolean = false,
     onOpenMenu: (() -> Unit)? = null,
     onUndo: (() -> Unit)? = null,
     onRedo: (() -> Unit)? = null,
     onSave: (() -> Unit)? = null,
+    onCopy: (() -> Unit)? = null,
+    onCut: (() -> Unit)? = null,
+    onPaste: (() -> Unit)? = null,
+    onDelete: (() -> Unit)? = null,
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
 
@@ -79,10 +79,19 @@ fun TopNavBar(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             modifier = Modifier.weight(1f, fill = false)
         ) {
-            if (isEditMode && editorState != null && onEditorStateChange != null) {
-                // Undo / Redo
-                IconButton(icon = UndoVectorIcon, enabled = onUndo != null, onClick = { onUndo?.invoke() })
-                IconButton(icon = RedoVectorIcon, enabled = onRedo != null, onClick = { onRedo?.invoke() })
+            if (isEditMode && editorState != null) {
+                // Undo / Redo — enabled only when the matching stack is non-empty
+                // (legacy `updateUndoRedoButtons` in `web/js/grid.js`).
+                IconButton(
+                    icon = UndoVectorIcon,
+                    enabled = onUndo != null && editorState.undoStack.isNotEmpty(),
+                    onClick = { onUndo?.invoke() }
+                )
+                IconButton(
+                    icon = RedoVectorIcon,
+                    enabled = onRedo != null && editorState.redoStack.isNotEmpty(),
+                    onClick = { onRedo?.invoke() }
+                )
 
                 // Divider
                 Box(
@@ -92,40 +101,36 @@ fun TopNavBar(
                         .background(BorderColor)
                 )
 
-                val hasSelection = editorState.selection != null
-                val hasClipboard = editorState.clipboardButton != null || editorState.clipboardRow != null
+                // Enable rules mirror the legacy `updateClipboardButtons`
+                // (`web/js/grid.js`): copy/cut/delete need a selected
+                // component, paste needs a clipboard component, and all are
+                // disabled while a server operation is in flight.
+                val hasSelection = !editorBusy && editorState.selectedComponent() != null
+                val hasClipboard = !editorBusy && editorState.clipboardButton != null
 
                 // Copy
                 IconButton(
                     icon = CopyVectorIcon,
                     enabled = hasSelection,
-                    onClick = { onEditorStateChange(editorState.copySelected()) }
+                    onClick = { onCopy?.invoke() }
                 )
                 // Cut
                 IconButton(
                     icon = CutVectorIcon,
                     enabled = hasSelection,
-                    onClick = { onEditorStateChange(editorState.cutSelected()) }
+                    onClick = { onCut?.invoke() }
                 )
                 // Paste
                 IconButton(
                     icon = PasteVectorIcon,
                     enabled = hasClipboard,
-                    onClick = {
-                        val sel = editorState.selection
-                        val targetRow = when (sel) {
-                            is EditorSelection.ButtonSelection -> sel.row
-                            is EditorSelection.RowSelection -> sel.row
-                            null -> 0
-                        }
-                        onEditorStateChange(editorState.pasteInto(targetRow))
-                    }
+                    onClick = { onPaste?.invoke() }
                 )
                 // Delete / Trash
                 IconButton(
                     icon = TrashVectorIcon,
                     enabled = hasSelection,
-                    onClick = { onEditorStateChange(editorState.deleteSelected()) }
+                    onClick = { onDelete?.invoke() }
                 )
             }
         }
