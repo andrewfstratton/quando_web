@@ -79,11 +79,80 @@ actual class OrientationSource actual constructor() {
 }
 
 /**
- * GamepadSource implementation for wasmJs (placeholder - will be implemented in task 4.6).
+ * GamepadSource implementation for wasmJs using browser Gamepad API and requestAnimationFrame polling.
  */
-actual class GamepadSource actual constructor(listener: GamepadListener) {
-    actual fun start() {}
-    actual fun stop() {}
+actual class GamepadSource actual constructor(private val listener: GamepadListener) {
+    private var running = false
+    private val pressedButtons = mutableMapOf<String, Boolean>()
+
+    private val connectHandler: (org.w3c.dom.events.Event) -> Unit = { _ ->
+        listener.onConnected(0)
+    }
+
+    private val disconnectHandler: (org.w3c.dom.events.Event) -> Unit = { _ ->
+        listener.onDisconnected(0)
+    }
+
+    private val visibilityHandler: (org.w3c.dom.events.Event) -> Unit = { _ ->
+        if (window.document.hidden) {
+            pressedButtons.clear()
+        }
+    }
+
+    actual fun start() {
+        if (running) return
+        running = true
+        window.addEventListener("gamepadconnected", connectHandler)
+        window.addEventListener("gamepaddisconnected", disconnectHandler)
+        window.document.addEventListener("visibilitychange", visibilityHandler)
+        pollGamepads()
+    }
+
+    actual fun stop() {
+        if (!running) return
+        running = false
+        window.removeEventListener("gamepadconnected", connectHandler)
+        window.removeEventListener("gamepaddisconnected", disconnectHandler)
+        window.document.removeEventListener("visibilitychange", visibilityHandler)
+        pressedButtons.clear()
+    }
+
+    private fun pollGamepads() {
+        if (!running) return
+        try {
+            val gamepads = window.navigator.asDynamic().getGamepads()
+            if (gamepads != null) {
+                val length = gamepads.length as Int
+                for (i in 0 until length) {
+                    val gp = gamepads[i]
+                    if (gp != null) {
+                        val index = gp.index as Int
+                        val buttons = gp.buttons
+                        if (buttons != null) {
+                            val btnLen = buttons.length as Int
+                            for (b in 0 until btnLen) {
+                                val btn = buttons[b]
+                                val pressed = btn.pressed as Boolean
+                                val key = "$index:$b"
+                                val wasPressed = pressedButtons[key] ?: false
+                                if (pressed && !wasPressed) {
+                                    pressedButtons[key] = true
+                                    listener.onButtonDown(index, b)
+                                } else if (!pressed && wasPressed) {
+                                    pressedButtons[key] = false
+                                    listener.onButtonUp(index, b)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        } catch (_: Throwable) {
+        }
+        if (running) {
+            window.requestAnimationFrame { _ -> pollGamepads() }
+        }
+    }
 }
 }
 
