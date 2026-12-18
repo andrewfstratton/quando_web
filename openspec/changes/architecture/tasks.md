@@ -36,7 +36,7 @@
 
 ## 5. Edit mode port
 
-- [ ] 5.1 Implement the editor snapshot flow from `GET /api/config/yaml?parsed=1` (`yaml` + `revision` + parsed `config`) as the edit-mode entry point — verify the editor loads the current layout and revision from a running server
+- [x] 5.1 Implement the editor snapshot flow from `GET /api/config/yaml?parsed=1` (`yaml` + `revision` + parsed `config`) as the edit-mode entry point — verify the editor loads the current layout and revision from a running server
 - [ ] 5.2 Implement shared editor operations as pure state transforms (select, move, resize, delete, copy/cut/paste, row height) — verify commonTest covers each operation against a sample config
 - [ ] 5.3 Build the edit-mode UI on the shared operations (selection highlight, drag/resize gestures, insertion controls) — verify edit mode on desktop matches the legacy editor behavior for the same action sequences
 - [ ] 5.4 Implement the save flow: targeted edits via PATCH `{revision, layout, row/button, position, insert, changes}` and full saves via PUT `{yaml, revision}` — verify a saved edit persists on the server (reflected by `GET /api/config`) and remains readable by the `/edit` text editor
