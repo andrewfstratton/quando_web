@@ -91,6 +91,20 @@ Native targets get a settings dialog with a host/port field and a Connect action
 
 Kotlin 2.5.0 (Wasm stabilized), Compose Multiplatform 1.13.0, and Android Gradle Plugin 9.5.3 — the latest stable 9.x (9.6.0-rc01 is a pre-release); AGP 9 is why Decision 1 splits the modules, since its KMP plugin is incompatible with `com.android.application`/`com.android.library`. Android minSdk 26; Gradle wrapper committed to the repo. Desktop ships as a runnable distribution via the Gradle `application` plugin (`installDist` + launcher script); native installers are out of scope.
 
+### 12. Top Navigation Bar and Edit Mode Toolbar layout parity
+
+The top bar spans the width of the app header with a dark background (`#1A1A2E`):
+- **Center**: Status indicators for Server (green/red dot + "Server") and Gamepad (green/red dot + "Gamepad").
+- **Right**: Segmented control pill `[ Control | Edit ]` with the active mode highlighted in blue (`#3498DB`), plus a hamburger menu button `[ ☰ ]`.
+- **Left (Edit Mode)**: Icon-based editing toolbar containing:
+  - `[ ↶ ]` Undo
+  - `[ ↷ ]` Redo
+  - Divider
+  - `[ 📋 ]` Copy
+  - `[ ✂ ]` Cut
+  - `[ 📋↙ ]` Paste
+  - `[ 🗑 ]` Delete / Trash
+
 ## Risks / Trade-offs
 
 - [Kotlin/Wasm and Compose for Web are Beta] → Pin Kotlin 2.5.0 / CMP 1.13.0; the scaffolding task group smoke-builds all three targets before any porting work; platform interop is isolated in `wasmJsMain` actuals so Beta quirks cannot contaminate shared code.

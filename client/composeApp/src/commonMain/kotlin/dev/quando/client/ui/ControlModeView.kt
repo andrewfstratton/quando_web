@@ -171,52 +171,6 @@ fun ControlModeView(
                 }
             }
         }
-
-        // Status indicators overlay (top-right corner)
-        Row(
-            modifier = Modifier
-                .align(Alignment.TopEnd)
-                .padding(12.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            if (onToggleEditMode != null) {
-                Button(onClick = onToggleEditMode) {
-                    Text(if (isEditMode) "Done Editing" else "Edit Mode")
-                }
-            }
-            IndicatorBadge(
-                label = if (connectionStatus == ConnectionStatus.CONNECTED) "Connected" else "Disconnected",
-                color = if (connectionStatus == ConnectionStatus.CONNECTED) Color(0xFF2ECC71) else Color(0xFFE74C3C)
-            )
-            IndicatorBadge(
-                label = if (gamepadConnected) "Gamepad Connected" else "No Gamepad",
-                color = if (gamepadConnected) Color(0xFF3498DB) else Color(0xFF7F8C8D)
-            )
-        }
-    }
-}
-
-@Composable
-private fun IndicatorBadge(label: String, color: Color) {
-    Row(
-        modifier = Modifier
-            .background(Color(0xAA000000), RoundedCornerShape(12.dp))
-            .padding(horizontal = 8.dp, vertical = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Box(
-            modifier = Modifier
-                .background(color, RoundedCornerShape(50))
-                .padding(4.dp)
-        )
-        Text(
-            text = label,
-            color = Color.White,
-            fontSize = 11.sp,
-            fontWeight = FontWeight.Medium
-        )
     }
 }
 

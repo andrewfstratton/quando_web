@@ -39,6 +39,20 @@ The client MUST render control mode with the legacy appearance: the dark page ba
 - **WHEN** the client displays a control layout from the server configuration
 - **THEN** the dark legacy background and button corner radius are used, and each label renders in black text on a bright background or white text on a dark background
 
+### Requirement: Top navigation bar and edit mode toolbar parity
+The client MUST render a top navigation bar matching the legacy DHTML interface:
+- Center status indicators for Server (connection state) and Gamepad (gamepad availability).
+- Right-aligned segmented mode toggle pill (`Control` | `Edit`) and a hamburger menu button `[ ☰ ]`.
+- In Edit Mode, a left-aligned editing toolbar with icon actions for Undo, Redo, Copy, Cut, Paste, and Delete (Trash).
+
+#### Scenario: Top bar displays indicators and mode toggle in Control Mode
+- **WHEN** the client is in Control Mode
+- **THEN** the top bar displays the Server and Gamepad status indicators, the segmented mode toggle with "Control" active, and the menu button
+
+#### Scenario: Top bar displays editing tools in Edit Mode
+- **WHEN** the client switches to Edit Mode
+- **THEN** the top bar displays the editing toolbar with icon buttons for Undo, Redo, Copy, Cut, Paste, and Delete, alongside the Server and Gamepad status indicators, the mode toggle with "Edit" active, and the menu button
+
 ### Requirement: Server address configuration for native targets
 The Android and desktop clients MUST allow the user to specify the address of the Quando server to connect to. The browser build MUST connect to the server that serves it without additional configuration.
 

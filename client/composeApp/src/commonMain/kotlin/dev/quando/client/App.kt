@@ -43,6 +43,7 @@ import dev.quando.client.seams.GamepadSource
 import dev.quando.client.seams.currentSameOriginAddress
 import dev.quando.client.seams.supportsAddressConfiguration
 import dev.quando.client.ui.ControlModeView
+import dev.quando.client.ui.TopNavBar
 import kotlinx.coroutines.delay
 
 /** Transient error-toast duration, matching the legacy web client. */
@@ -294,14 +295,14 @@ private fun ControlModeScreen(
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
-        if (isEditMode.value) {
-            EditModeToolbar(
-                state = editorState.value,
-                onStateChange = { editorState.value = it },
-                onSave = {},
-                onToggleMode = { isEditMode.value = false },
-            )
-        }
+        TopNavBar(
+            isEditMode = isEditMode.value,
+            onToggleEditMode = { isEditMode.value = it },
+            connectionStatus = connectionStatus,
+            gamepadConnected = gamepadConnectedState.value,
+            editorState = editorState.value,
+            onEditorStateChange = { editorState.value = it },
+        )
         BoxWithConstraints(modifier = Modifier.weight(1f)) {
             val detectedOrientation = if (maxHeight >= maxWidth) "portrait" else "landscape"
             val activeConfig = if (isEditMode.value) editorState.value.config else config
