@@ -1,6 +1,7 @@
 package dev.quando.client.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -102,6 +103,8 @@ fun ControlModeView(
     forceGamepad: Boolean = false,
     connectionStatus: ConnectionStatus = ConnectionStatus.CONNECTED,
     gamepadConnected: Boolean = false,
+    selectedId: ControlId? = null,
+    onSelectControl: ((ControlId) -> Unit)? = null,
 ) {
     val (layoutName, layout) = resolveLayout(config, detectedOrientation, forceGamepad)
     val rows = layout.rows
@@ -149,11 +152,14 @@ fun ControlModeView(
                                     .fillMaxHeight()
                                     .weight(buttonWeight / totalButtonWeight)
 
+                                val controlId = ControlId(layoutName, rowIndex, buttonIndex)
                                 ControlComponent(
                                     button = button,
                                     modifier = buttonModifier,
                                     machine = machine,
-                                    controlId = ControlId(layoutName, rowIndex, buttonIndex),
+                                    controlId = controlId,
+                                    isSelected = (selectedId == controlId),
+                                    onSelectControl = onSelectControl,
                                     activationVersion = activationVersion,
                                 )
                             }
@@ -217,6 +223,8 @@ private fun ControlComponent(
     modifier: Modifier,
     machine: ButtonBehaviorMachine,
     controlId: ControlId,
+    isSelected: Boolean = false,
+    onSelectControl: ((ControlId) -> Unit)? = null,
     activationVersion: MutableState<Int>,
 ) {
     activationVersion.value
@@ -276,8 +284,13 @@ private fun ControlComponent(
     // legacy `activePointers` map — so a pointer already finished by a
     // drag-off is ignored on later events.
     val shape = RoundedCornerShape(8.dp)
+    val baseModifier = if (isSelected) {
+        modifier.border(2.dp, Color(0xFFF1C40F), shape)
+    } else {
+        modifier
+    }
     Box(
-        modifier = modifier
+        modifier = baseModifier
             .pointerInput(controlId) {
                 awaitPointerEventScope {
                     while (true) {
@@ -285,6 +298,7 @@ private fun ControlComponent(
                         for (change in event.changes) {
                             val pointerId = change.id.value.toInt()
                             if (change.changedToDownIgnoreConsumed()) {
+                                onSelectControl?.invoke(controlId)
                                 machine.pointerDown(pointerId, controlId)
                                 activationVersion.value += 1
                             } else if (change.previousPressed) {
