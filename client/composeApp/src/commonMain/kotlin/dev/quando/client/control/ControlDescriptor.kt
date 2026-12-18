@@ -17,9 +17,17 @@ data class ControlDescriptor(
 
 /** Standard gamepad button names by button index (`web/js/grid.js`). */
 val GAMEPAD_BUTTON_NAMES = listOf(
-    "A", "B", "X", "Y", "L1", "R1", "L2", "R2", "Select",
-    "Start", "L3", "R3", "Up", "Down", "Left", "Right", "Home",
+    "A / ✖", "B / ⬤", "X / ◼", "Y / ▲",
+    "L1", "R1", "L2", "R2",
+    "Select / Share", "Start / Options",
+    "L3", "R3",
+    "Up", "Down", "Left", "Right",
+    "Home / PS"
 )
+//val GAMEPAD_BUTTON_NAMES = listOf(
+//    "A", "B", "X", "Y", "L1", "R1", "L2", "R2", "Select",
+//    "Start", "L3", "R3", "Up", "Down", "Left", "Right", "Home",
+//)
 
 /**
  * Maps a key to its modifier display name, or null when the key is not a
