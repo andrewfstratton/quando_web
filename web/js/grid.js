@@ -20,6 +20,7 @@ const GRID = (function () {
   let selectedRow = 0;
   let selectedButtonIndex = 0;
   let clipboardComponent = null;
+  let suppressClickAfterDrag = false;
 
   function gamepadInputLabel(gamepadInput) {
     const select = document.getElementById("field-gamepad-input");
@@ -195,10 +196,7 @@ const GRID = (function () {
       }
       renderLayouts(activeConfig, selectedLayout);
       updateUndoRedoButtons();
-      const restoredButton = document.querySelector(`.btn[data-layout="${selectedLayout}"][data-row="${selectedRow}"][data-button="${selectedButtonIndex}"]`);
-      if (restoredButton) {
-        restoredButton.click();
-      }
+      saveClientState();
       showError("Undo applied.");
     } catch (error) {
       redoStack.pop();
@@ -240,10 +238,7 @@ const GRID = (function () {
       }
       renderLayouts(activeConfig, selectedLayout);
       updateUndoRedoButtons();
-      const restoredButton = document.querySelector(`.btn[data-layout="${selectedLayout}"][data-row="${selectedRow}"][data-button="${selectedButtonIndex}"]`);
-      if (restoredButton) {
-        restoredButton.click();
-      }
+      saveClientState();
       showError("Redo applied.");
     } catch (error) {
       undoStack.pop();
@@ -1232,6 +1227,15 @@ const GRID = (function () {
     });
 
     gridContainer.addEventListener("click", (e) => {
+      if (suppressClickAfterDrag) {
+        // A drag just ended and the browser synthesized a click on the common
+        // ancestor of the pointerdown/pointerup targets. Consume it so it
+        // cannot select or open a component, but never leave the flag set:
+        // control clicks (which are siblings of .btn, never drag targets)
+        // must still pass through.
+        suppressClickAfterDrag = false;
+        if (e.target.closest(".btn")) return;
+      }
       const editControl = e.target.closest(".button-edit");
       if (editControl && editMode) {
         const el = editControl.parentElement.querySelector(`.btn[data-button="${editControl.dataset.button}"]`);
@@ -1251,22 +1255,36 @@ const GRID = (function () {
         return;
       }
       const el = e.target.closest(".btn");
-      if (editMode && el && !addingButton) {
-        selectedLayout = el.dataset.layout;
-        selectedRow = Number(el.dataset.row);
-        selectedButtonIndex = Number(el.dataset.button);
-        renderLayouts(activeConfig, selectedLayout);
-        saveClientState();
+      if (!editMode || !el || addingButton) return;
+      const layout = el.dataset.layout;
+      const row = Number(el.dataset.row);
+      const button = Number(el.dataset.button);
+      if (layout === selectedLayout && row === selectedRow && button === selectedButtonIndex) {
         void openButtonEditor(el);
         return;
       }
-      if (editMode && el && !addingButton) {
-        selectedLayout = el.dataset.layout;
-        selectedRow = Number(el.dataset.row);
-        selectedButtonIndex = Number(el.dataset.button);
-        renderLayouts(activeConfig, selectedLayout);
-        saveClientState();
-      }
+      selectedLayout = layout;
+      selectedRow = row;
+      selectedButtonIndex = button;
+      renderLayouts(activeConfig, selectedLayout);
+      saveClientState();
+    });
+
+    gridContainer.addEventListener("dblclick", (e) => {
+      if (suppressClickAfterDrag || !editMode) return;
+      if (e.target.closest(".button-edit") || e.target.closest(".button-add") || e.target.closest(".row-add")) return;
+      const el = e.target.closest(".btn");
+      if (!el || addingButton) return;
+      const layout = el.dataset.layout;
+      const row = Number(el.dataset.row);
+      const button = Number(el.dataset.button);
+      selectedLayout = layout;
+      selectedRow = row;
+      selectedButtonIndex = button;
+      renderLayouts(activeConfig, selectedLayout);
+      saveClientState();
+      const current = document.querySelector(`.btn[data-layout="${layout}"][data-row="${row}"][data-button="${button}"]`);
+      void openButtonEditor(current || el);
     });
 
     gridContainer.addEventListener("pointermove", (e) => {
@@ -1296,6 +1314,30 @@ const GRID = (function () {
     });
   }
 
+  // Mirrors the server's move semantics (cmd/server/button_editor.go) so the
+  // selection can follow the moved component after a successful drop.
+  function computeMovedPosition(source, target) {
+    const layout = target.layout;
+    const rows = activeConfig[layout]?.rows || [];
+    const srcButtons = rows[source.row]?.buttons || [];
+    if (source.row === target.row &&
+        (source.button === target.button + 1 || source.button === target.button - 1)) {
+      // Adjacent swap: the moved component takes the target's former slot.
+      return { layout, row: target.row, button: target.button };
+    }
+    let tgtRow = target.row;
+    let tgtBtn = target.button;
+    if (srcButtons.length === 1) {
+      // The source row is removed entirely.
+      if (source.row < tgtRow) tgtRow--;
+    } else if (source.row === tgtRow && source.button < tgtBtn) {
+      tgtBtn--;
+    }
+    // "right"/"bottom" insert after the target; "left" (and same-row "top") insert before it.
+    const insertAfter = target.position === "right" || target.position === "bottom";
+    return { layout, row: tgtRow, button: insertAfter ? tgtBtn + 1 : tgtBtn };
+  }
+
   function setupDragAndDrop() {
     const gridContainer = document.getElementById("controller");
     if (!gridContainer) return;
@@ -1312,6 +1354,7 @@ const GRID = (function () {
 
     gridContainer.addEventListener("pointerdown", (e) => {
       if (!editMode) return;
+      suppressClickAfterDrag = false;
       const el = e.target.closest(".btn");
       if (!el || el.classList.contains("grid-label") || e.target.closest(".button-edit") || e.target.closest(".button-add")) return;
       dragStartX = e.clientX;
@@ -1399,6 +1442,7 @@ const GRID = (function () {
       if (!dragSource) return;
       if (isDraggingComponent) {
         e.preventDefault();
+        suppressClickAfterDrag = true;
         dragSource.el.classList.remove("dragging");
         gridContainer.querySelectorAll(".btn").forEach(b => {
           b.classList.remove("drop-left", "drop-right", "drop-top", "drop-bottom");
@@ -1437,12 +1481,13 @@ const GRID = (function () {
           }
           const result = await response.json();
 
+          const moved = computeMovedPosition(source, target);
           undoStack.push({
             yaml: snapshot.yaml,
             config: snapshot.config,
             revision: snapshot.revision,
-            selectedRow: target.row,
-            selectedButton: target.button,
+            selectedRow: source.row,
+            selectedButton: source.button,
             layout: source.layout,
           });
           redoStack.length = 0;
@@ -1450,17 +1495,19 @@ const GRID = (function () {
 
           activeConfig = result.config;
           editorRevision = result.revision;
-          renderLayouts(activeConfig, source.layout);
+          selectedLayout = moved.layout;
+          selectedRow = moved.row;
+          selectedButtonIndex = moved.button;
+          renderLayouts(activeConfig, selectedLayout);
+          saveClientState();
           showError("Component moved.");
         } catch (error) {
-          if (origConfig) {
-            activeConfig = origConfig;
-            renderLayouts(activeConfig, source.layout);
-          }
+          // The server applies moves atomically, so a failed PATCH leaves the
+          // on-disk config unchanged and activeConfig untouched.
           showError("Could not move component: " + error.message);
         } finally {
           savingButton = false;
-          updateClipboardButtons();
+          updateUndoRedoButtons();
         }
       } else {
         dragSource = null;
@@ -1856,17 +1903,6 @@ const GRID = (function () {
     document.getElementById("button-error").textContent = "";
     try {
       const snapshot = await editorSnapshot();
-      undoStack.push({
-        yaml: snapshot.yaml,
-        config: snapshot.config,
-        revision: snapshot.revision,
-        selectedRow: selectedButton.row,
-        selectedButton: selectedButton.index,
-        layout: selectedButton.layout,
-      });
-      redoStack.length = 0;
-      updateUndoRedoButtons();
-
       const draft = selectedButton.newRow;
       const target = !draft
         ? { row: selectedButton.row, button: selectedButton.index }
@@ -1879,6 +1915,17 @@ const GRID = (function () {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(request),
       });
+      // Only record history once the server accepted the change.
+      undoStack.push({
+        yaml: snapshot.yaml,
+        config: snapshot.config,
+        revision: snapshot.revision,
+        selectedRow: selectedButton.row,
+        selectedButton: selectedButton.index,
+        layout: selectedButton.layout,
+      });
+      redoStack.length = 0;
+      updateUndoRedoButtons();
       const savedLayout = selectedButton.layout;
       activeConfig = result.config;
       editorRevision = result.revision;
@@ -1895,7 +1942,7 @@ const GRID = (function () {
       savingButton = false;
       form.querySelector("fieldset").disabled = false;
       updateSaveButton();
-      updateClipboardButtons();
+      updateUndoRedoButtons();
     }
   }
 
@@ -2329,9 +2376,6 @@ const GRID = (function () {
       const onOrientationChange = () => {
         handleOrientationChange(activeConfig);
       };
-      if (orientationMedia.addEventListener) {
-        orientationMedia.addEventListener("change", onOrientationGroupChange = () => { handleOrientationChange(activeConfig); }); // wait, standard listener
-      }
       orientationMedia.addEventListener("change", onOrientationChange);
 
       const overlay = document.getElementById("loading-overlay");

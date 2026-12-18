@@ -2,6 +2,7 @@ package dev.quando.client.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -163,6 +164,7 @@ fun ControlModeView(
                                     controlId = controlId,
                                     isSelected = (selectedId == controlId),
                                     onSelectControl = onSelectControl,
+                                    isEditMode = isEditMode,
                                     activationVersion = activationVersion,
                                 )
                             }
@@ -175,9 +177,8 @@ fun ControlModeView(
 }
 
 /**
- * Renders one button cell. Labels are inert (transparent, unrounded, no
- * pointer handling); buttons dispatch through the [ButtonBehaviorMachine] on
- * pointer activation and show held/toggle-on state.
+ * Renders one component. Labels are inert in control mode; in edit mode
+ * every component can be selected without dispatching a control action.
  */
 @Composable
 private fun ControlComponent(
@@ -187,6 +188,7 @@ private fun ControlComponent(
     controlId: ControlId,
     isSelected: Boolean = false,
     onSelectControl: ((ControlId) -> Unit)? = null,
+    isEditMode: Boolean,
     activationVersion: MutableState<Int>,
 ) {
     activationVersion.value
@@ -225,8 +227,8 @@ private fun ControlComponent(
         button.label
     }
 
-    // Legacy `.grid-label`: unrounded, shadowless, never pointer-interactive.
-    if (isLabel) {
+    // Legacy `.grid-label`: unrounded, shadowless, and inert in control mode.
+    if (isLabel && !isEditMode) {
         Box(
             modifier = modifier.background(displayColor),
             contentAlignment = Alignment.Center,
@@ -245,14 +247,18 @@ private fun ControlComponent(
     // pointer. The machine dedups pointer ids globally — exactly the
     // legacy `activePointers` map — so a pointer already finished by a
     // drag-off is ignored on later events.
-    val shape = RoundedCornerShape(8.dp)
+    val shape = RoundedCornerShape(if (isLabel) 0.dp else 8.dp)
     val baseModifier = if (isSelected) {
         modifier.border(2.dp, Color(0xFFF1C40F), shape)
     } else {
         modifier
     }
-    Box(
-        modifier = baseModifier
+    val inputModifier = if (isEditMode) {
+        Modifier.pointerInput(controlId, onSelectControl) {
+            detectTapGestures(onTap = { onSelectControl?.invoke(controlId) })
+        }
+    } else {
+        Modifier
             .pointerInput(controlId) {
                 awaitPointerEventScope {
                     while (true) {
@@ -260,7 +266,6 @@ private fun ControlComponent(
                         for (change in event.changes) {
                             val pointerId = change.id.value.toInt()
                             if (change.changedToDownIgnoreConsumed()) {
-                                onSelectControl?.invoke(controlId)
                                 machine.pointerDown(pointerId, controlId)
                                 activationVersion.value += 1
                             } else if (change.previousPressed) {
@@ -283,7 +288,11 @@ private fun ControlComponent(
                     }
                 }
             }
-            .shadow(elevation = 2.dp, shape = shape)
+    }
+    Box(
+        modifier = baseModifier
+            .then(inputModifier)
+            .shadow(elevation = if (isLabel) 0.dp else 2.dp, shape = shape)
             .background(displayColor, shape),
         contentAlignment = Alignment.Center,
     ) {

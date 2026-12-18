@@ -32,6 +32,57 @@ The client MUST provide the same control-mode and edit-mode behavior on every su
 - **WHEN** a user edits the layout on any supported target
 - **THEN** the same component operations are available: selection, move, resize, clipboard operations, undo/redo, and save
 
+### Requirement: Component property editing
+In edit mode, clicking or tapping an already selected component, including by double clicking or double tapping it, MUST open its property editor. The first click or tap selects the component without sending its control action. Saved property changes MUST persist through the revision-based configuration API, while cancellation leaves the component unchanged.
+
+#### Scenario: Edit a selected component
+- **WHEN** a user clicks or taps a selected button, game button, or label
+- **THEN** its current properties are available to edit and saving persists the changes
+
+#### Scenario: Double click or double tap
+- **WHEN** a user double clicks or double taps a component
+- **THEN** the component is selected and its property editor opens without activating the control
+
+### Requirement: Component drag reordering
+The client MUST let users drag a component to a new position within or across rows on every target. After a successful move, the selection MUST follow the moved component, and the pointer release ending the drag MUST NOT additionally select or open the component. A rejected move MUST leave the displayed layout unchanged.
+
+#### Scenario: Selection follows a moved component
+- **WHEN** a user drops a component onto a new position
+- **THEN** the component is moved in the configuration and the new position becomes selected
+
+#### Scenario: Drop does not trigger editing
+- **WHEN** a drag-and-drop ends over a component
+- **THEN** the property editor does not open as a result of the drop
+
+### Requirement: Paste placement
+When pasting, the client MUST insert the duplicated component immediately after the currently selected component and MUST move the selection to the pasted component.
+
+#### Scenario: Paste next to the selection
+- **WHEN** a user pastes while a component is selected
+- **THEN** the duplicate appears directly after the selected component and becomes selected
+
+### Requirement: Component insertion controls
+In edit mode, the client MUST provide controls for inserting a button next to the selected component and a row above or below it. Activating an insertion control opens the property editor for the new component; cancelling without saving MUST remove it and leave the configuration unchanged.
+
+#### Scenario: Insert a new button
+- **WHEN** a user activates a button insertion control and saves the properties
+- **THEN** the button is inserted at the indicated position and persists to the configuration
+
+#### Scenario: Cancel an insertion
+- **WHEN** a user closes the insertion editor without saving
+- **THEN** the configuration is unchanged
+
+### Requirement: Undo and redo availability
+The client MUST offer undo and redo in edit mode on every target. The undo and redo controls MUST be enabled only when history exists, an undo entry MUST be recorded only after the server accepts the change, and undo or redo MUST NOT open the property editor.
+
+#### Scenario: Undo after a saved change
+- **WHEN** a user saves an editor change and then activates undo
+- **THEN** the previous configuration is restored without opening the property editor
+
+#### Scenario: Rejected change leaves history unchanged
+- **WHEN** the server rejects an editor change
+- **THEN** no undo entry is recorded
+
 ### Requirement: Control-mode appearance parity
 The client MUST render control mode with the legacy appearance: the dark page background, the legacy button corner radius, and contrast-aware label text (black on bright button backgrounds, white on dark ones), rather than a light theme with fully rounded buttons.
 

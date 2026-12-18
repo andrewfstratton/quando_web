@@ -7,6 +7,24 @@ import dev.quando.client.model.Row
 
 fun EditorState.select(selection: EditorSelection?): EditorState = copy(selection = selection)
 
+fun EditorState.selectComponent(selection: EditorSelection.ButtonSelection): EditorState =
+    copy(activeLayoutName = selection.layout, selection = selection)
+
+fun EditorState.activateComponent(selection: EditorSelection.ButtonSelection): Pair<EditorState, Boolean> =
+    selectComponent(selection) to (this.selection == selection)
+
+fun EditorState.selectedComponent(): Pair<Row, Button>? {
+    val selected = selection as? EditorSelection.ButtonSelection ?: return null
+    val layout = when (selected.layout) {
+        "portrait" -> config.portrait
+        "landscape" -> config.landscape
+        "gamepad" -> config.gamepad ?: return null
+        else -> return null
+    }
+    val row = layout.rows.getOrNull(selected.row) ?: return null
+    return row to (row.buttons.getOrNull(selected.button) ?: return null)
+}
+
 fun EditorState.deleteSelected(): EditorState {
     val sel = selection ?: return this
     val layout = activeLayout()

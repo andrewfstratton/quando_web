@@ -6,26 +6,29 @@ import dev.quando.client.connection.ServerAddress
 import kotlin.js.ExperimentalWasmJsInterop
 import kotlin.js.JsString
 import kotlin.js.unsafeCast
-import kotlin.js.JsAny
 import kotlinx.browser.window
 import kotlinx.coroutines.await
 import org.w3c.dom.WebSocket
 import org.w3c.fetch.Response
 import org.w3c.fetch.RequestInit
 
-private val emptySaveRequestInit: JsAny = js("{}")
-private val emptyJsonHeaders: JsonHeaders = js("{}").unsafeCast<JsonHeaders>()
+@JsFun("(method, body) => ({method, headers: {'Content-Type': 'application/json'}, body})")
+private external fun saveRequestInit(method: String, body: String): RequestInit
 
-external interface JsonHeaders : JsAny {
-    @JsName("Content-Type")
-    var contentType: String
-}
+@JsFun("() => document.hidden")
+private external fun documentHidden(): Boolean
 
-external interface SaveRequestInit : RequestInit {
-    override var method: String
-    override var headers: JsAny
-    override var body: JsString?
-}
+@JsFun("() => navigator.getGamepads?.().length ?? 0")
+private external fun gamepadCount(): Int
+
+@JsFun("(index) => navigator.getGamepads()[index]?.buttons.length ?? -1")
+private external fun gamepadButtonCount(index: Int): Int
+
+@JsFun("(index, button) => navigator.getGamepads()[index]?.buttons[button]?.pressed ?? false")
+private external fun gamepadButtonPressed(index: Int, button: Int): Boolean
+
+@JsFun("(event) => event.gamepad.index")
+private external fun gamepadEventIndex(event: org.w3c.dom.events.Event): Int
 
 /**
  * HttpJson implementation for wasmJs using browser-native fetch API.
@@ -49,18 +52,13 @@ actual class HttpJson actual constructor() {
         send(url, "PATCH", body)
 
     private suspend fun send(url: String, method: String, body: String): HttpJsonResponse {
-        val init = emptySaveRequestInit.unsafeCast<SaveRequestInit>()
-        init.method = method
-        val headers = emptyJsonHeaders
-        headers.contentType = "application/json"
-        init.headers = headers
-        init.body = JsString(body)
-        val response = window.fetch(url, init).await<Response>()
+        val response = window.fetch(url, saveRequestInit(method, body)).await<Response>()
         return HttpJsonResponse(
             statusCode = response.status.toInt(),
             body = response.text().await<JsString>().toString(),
         )
     }
+}
 
 /**
  * WebSocketClient implementation for wasmJs using browser-native WebSocket API.
@@ -118,19 +116,21 @@ actual class OrientationSource actual constructor() {
  */
 actual class GamepadSource actual constructor(private val listener: GamepadListener) {
     private var running = false
-    private val pressedButtons = mutableMapOf<String, Boolean>()
+    private val pressedButtons = mutableSetOf<Pair<Int, Int>>()
 
-    private val connectHandler: (org.w3c.dom.events.Event) -> Unit = { _ ->
-        listener.onConnected(0)
+    private val connectHandler: (org.w3c.dom.events.Event) -> Unit = { event ->
+        listener.onConnected(gamepadEventIndex(event))
     }
 
-    private val disconnectHandler: (org.w3c.dom.events.Event) -> Unit = { _ ->
-        listener.onDisconnected(0)
+    private val disconnectHandler: (org.w3c.dom.events.Event) -> Unit = { event ->
+        val index = gamepadEventIndex(event)
+        releaseButtons(index)
+        listener.onDisconnected(index)
     }
 
     private val visibilityHandler: (org.w3c.dom.events.Event) -> Unit = { _ ->
-        if (window.document.hidden) {
-            pressedButtons.clear()
+        if (documentHidden()) {
+            releaseButtons()
         }
     }
 
@@ -149,40 +149,28 @@ actual class GamepadSource actual constructor(private val listener: GamepadListe
         window.removeEventListener("gamepadconnected", connectHandler)
         window.removeEventListener("gamepaddisconnected", disconnectHandler)
         window.document.removeEventListener("visibilitychange", visibilityHandler)
-        pressedButtons.clear()
+        releaseButtons()
+    }
+
+    private fun releaseButtons(gamepadIndex: Int? = null) {
+        val released = pressedButtons.filter { gamepadIndex == null || it.first == gamepadIndex }
+        released.forEach { (index, button) -> listener.onButtonUp(index, button) }
+        pressedButtons.removeAll(released.toSet())
     }
 
     private fun pollGamepads() {
         if (!running) return
-        try {
-            val gamepads = window.navigator.asDynamic().getGamepads()
-            if (gamepads != null) {
-                val length = gamepads.length as Int
-                for (i in 0 until length) {
-                    val gp = gamepads[i]
-                    if (gp != null) {
-                        val index = gp.index as Int
-                        val buttons = gp.buttons
-                        if (buttons != null) {
-                            val btnLen = buttons.length as Int
-                            for (b in 0 until btnLen) {
-                                val btn = buttons[b]
-                                val pressed = btn.pressed as Boolean
-                                val key = "$index:$b"
-                                val wasPressed = pressedButtons[key] ?: false
-                                if (pressed && !wasPressed) {
-                                    pressedButtons[key] = true
-                                    listener.onButtonDown(index, b)
-                                } else if (!pressed && wasPressed) {
-                                    pressedButtons[key] = false
-                                    listener.onButtonUp(index, b)
-                                }
-                            }
-                        }
+        if (!documentHidden()) {
+            for (index in 0 until gamepadCount()) {
+                for (button in 0 until gamepadButtonCount(index)) {
+                    val key = index to button
+                    if (gamepadButtonPressed(index, button)) {
+                        if (pressedButtons.add(key)) listener.onButtonDown(index, button)
+                    } else if (pressedButtons.remove(key)) {
+                        listener.onButtonUp(index, button)
                     }
                 }
             }
-        } catch (_: Throwable) {
         }
         if (running) {
             window.requestAnimationFrame { _ -> pollGamepads() }

@@ -1,9 +1,15 @@
 # quando_web configuration file
+
 # Grid layout and button definitions for the remote controller UI.
+
 #
+
 # Orientation modes:
+
 #   portrait     - always show in portrait mode, ignore rotation
+
 #   landscape    - always show in landscape mode (DEFAULT)
+
 #   auto         - choose the layout matching the device orientation
 
 orientation: auto
@@ -15,6 +21,7 @@ landscape: # Default layout for landscape mode
           action:
             type: key
             keys: VolumeUp
+          weight: 100
         - kind: label
           label: ""
           color: "#1a1a2e"

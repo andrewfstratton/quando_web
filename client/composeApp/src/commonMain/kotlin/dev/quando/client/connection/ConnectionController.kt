@@ -3,6 +3,7 @@ package dev.quando.client.connection
 import dev.quando.client.model.Config
 import dev.quando.client.model.ConfigJson
 import dev.quando.client.editor.PutConfigPayload
+import dev.quando.client.editor.PatchConfigPayload
 import dev.quando.client.model.EditorSnapshot
 import dev.quando.client.model.EditorSnapshotJson
 import dev.quando.client.seams.HttpJson
@@ -89,6 +90,9 @@ class ConnectionController(
             "$httpBaseUrl/api/config/yaml",
             json.encodeToString(PutConfigPayload(yaml = yaml, revision = revision)),
         )
+
+    suspend fun patchEditorComponent(payload: PatchConfigPayload): HttpJsonResponse =
+        httpJson.patch("$httpBaseUrl/api/config/yaml", json.encodeToString(payload))
 }
 
 /** Opens [WebSocketClient] connections and exposes them as [WebSocketSession]s. */

@@ -1,6 +1,8 @@
 package dev.quando.client.seams
 
 import dev.quando.client.connection.ServerAddress
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.MediaType.Companion.toMediaType
@@ -11,11 +13,11 @@ import okhttp3.WebSocket
 actual class HttpJson actual constructor() {
     private val client = OkHttpClient()
 
-    actual suspend fun get(url: String): String {
+    actual suspend fun get(url: String): String = withContext(Dispatchers.IO) {
         val request = Request.Builder().url(url).get().build()
         client.newCall(request).execute().use { response ->
             if (!response.isSuccessful) throw java.io.IOException("Unexpected code $response")
-            return response.body?.string() ?: ""
+            response.body?.string() ?: ""
         }
     }
 
@@ -25,14 +27,14 @@ actual class HttpJson actual constructor() {
     actual suspend fun patch(url: String, body: String): HttpJsonResponse =
         send(url, "PATCH", body)
 
-    private fun send(url: String, method: String, body: String): HttpJsonResponse {
+    private suspend fun send(url: String, method: String, body: String): HttpJsonResponse = withContext(Dispatchers.IO) {
         val requestBody = body.toRequestBody("application/json".toMediaType())
         val request = Request.Builder()
             .url(url)
             .method(method, requestBody)
             .build()
         client.newCall(request).execute().use { response ->
-            return HttpJsonResponse(
+            HttpJsonResponse(
                 statusCode = response.code,
                 body = response.body?.string() ?: "",
             )

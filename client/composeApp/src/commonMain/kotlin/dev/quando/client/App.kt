@@ -34,10 +34,12 @@ import dev.quando.client.connection.ServerAddress
 import dev.quando.client.control.ButtonBehaviorMachine
 import dev.quando.client.control.ControlId
 import dev.quando.client.control.WebSocketActionSink
-import dev.quando.client.editor.EditModeToolbar
+import dev.quando.client.editor.ComponentEditor
 import dev.quando.client.editor.EditorSelection
 import dev.quando.client.editor.EditorState
-import dev.quando.client.editor.select
+import dev.quando.client.editor.PatchConfigPayload
+import dev.quando.client.editor.activateComponent
+import dev.quando.client.editor.selectedComponent
 import dev.quando.client.editor.staleRevisionPrompt
 import dev.quando.client.model.EditorSnapshotJson
 import dev.quando.client.model.Config
@@ -275,13 +277,19 @@ private fun ControlModeScreen(
     }
     val gamepadConnectedState = remember { mutableStateOf(false) }
     val isEditMode = remember { mutableStateOf(false) }
-    val editorState = remember(config) { mutableStateOf(EditorState(config = config)) }
+    val editorState = remember(controller) { mutableStateOf(EditorState(config = config)) }
+    val loadedConfig = remember(controller) { mutableStateOf<Config?>(null) }
+    val editingComponent = remember { mutableStateOf<EditorSelection.ButtonSelection?>(null) }
+    val componentError = remember { mutableStateOf<String?>(null) }
+    val savingComponent = remember { mutableStateOf(false) }
     val conflictMessage = remember { mutableStateOf<String?>(null) }
     val saveError = remember { mutableStateOf<String?>(null) }
     val saveScope = rememberCoroutineScope()
 
     LaunchedEffect(isEditMode.value) {
         if (isEditMode.value) {
+            machine.releaseAll()
+            loadedConfig.value = null
             try {
                 val snapshot = controller.loadEditorSnapshot()
                 editorState.value = EditorState(
@@ -290,16 +298,19 @@ private fun ControlModeScreen(
                     revision = snapshot.revision,
                     file = snapshot.file,
                 )
-            } catch (error: Throwable) {
+                loadedConfig.value = snapshot.config
+            } catch (error: Exception) {
                 saveError.value = error.message ?: "Could not load editor snapshot"
             }
+        } else {
+            editingComponent.value = null
         }
     }
 
     DisposableEffect(machine) {
         val gamepadSource = GamepadSource(object : GamepadListener {
             override fun onButtonDown(gamepadIndex: Int, buttonIndex: Int) {
-                machine.gamepadButtonDown(gamepadIndex, buttonIndex)
+                if (!isEditMode.value) machine.gamepadButtonDown(gamepadIndex, buttonIndex)
             }
 
             override fun onButtonUp(gamepadIndex: Int, buttonIndex: Int) {
@@ -329,6 +340,14 @@ private fun ControlModeScreen(
             onSave = {
                 saveScope.launch {
                     try {
+                        if (loadedConfig.value == null || editorState.value.yaml.isEmpty()) {
+                            saveError.value = "Load the editor configuration before saving."
+                            return@launch
+                        }
+                        if (editorState.value.config != loadedConfig.value) {
+                            saveError.value = "Cannot save unsaved layout changes as YAML."
+                            return@launch
+                        }
                         val result = controller.saveEditorYaml(
                             yaml = editorState.value.yaml,
                             revision = editorState.value.revision,
@@ -371,7 +390,8 @@ private fun ControlModeScreen(
                                     revision = snapshot.revision,
                                     file = snapshot.file,
                                 )
-                            } catch (error: Throwable) {
+                                loadedConfig.value = snapshot.config
+                            } catch (error: Exception) {
                                 saveError.value = error.message ?: "Could not reload configuration"
                             }
                         }
@@ -382,6 +402,80 @@ private fun ControlModeScreen(
                 dismissButton = {
                     Button(onClick = { conflictMessage.value = null }) {
                         Text("Keep editing")
+                    }
+                },
+            )
+        }
+        saveError.value?.let { message ->
+            AlertDialog(
+                onDismissRequest = { saveError.value = null },
+                title = { Text("Editor error") },
+                text = { Text(message) },
+                confirmButton = { Button(onClick = { saveError.value = null }) { Text("OK") } },
+            )
+        }
+        val selected = editingComponent.value
+        val component = if (selected == editorState.value.selection) editorState.value.selectedComponent() else null
+        if (selected != null && component != null) {
+            ComponentEditor(
+                button = component.second,
+                row = component.first,
+                saving = savingComponent.value,
+                error = componentError.value,
+                onDismiss = {
+                    editingComponent.value = null
+                    componentError.value = null
+                },
+                onSave = { changes ->
+                    if (loadedConfig.value == null) {
+                        componentError.value = "Load the editor configuration before saving."
+                    } else if (editorState.value.config != loadedConfig.value) {
+                        componentError.value = "Reload before editing a component with unsaved layout changes."
+                    } else {
+                        savingComponent.value = true
+                        componentError.value = null
+                        val payload = PatchConfigPayload(
+                            revision = editorState.value.revision,
+                            layout = selected.layout,
+                            row = selected.row,
+                            button = selected.button,
+                            changes = changes,
+                        )
+                        saveScope.launch {
+                            try {
+                                val response = controller.patchEditorComponent(payload)
+                                if (response.isConflict) {
+                                    componentError.value = "Configuration changed on disk. Copy your edits, cancel, and reload."
+                                } else if (!response.isSuccessful) {
+                                    componentError.value = response.body.ifBlank { "Save failed (${response.statusCode})" }
+                                } else {
+                                    val saved = EditorSnapshotJson.decode(response.body)
+                                    editorState.value = editorState.value.copy(
+                                        config = saved.config,
+                                        revision = saved.revision,
+                                        yaml = "",
+                                    )
+                                    loadedConfig.value = null
+                                    editingComponent.value = null
+                                    val snapshot = controller.loadEditorSnapshot()
+                                    editorState.value = editorState.value.copy(
+                                        config = snapshot.config,
+                                        revision = snapshot.revision,
+                                        yaml = snapshot.yaml,
+                                        file = snapshot.file,
+                                    )
+                                    loadedConfig.value = snapshot.config
+                                }
+                            } catch (error: Exception) {
+                                if (editingComponent.value == null) {
+                                    saveError.value = "Component saved, but could not reload configuration: ${error.message}"
+                                } else {
+                                    componentError.value = error.message ?: "Could not save component."
+                                }
+                            } finally {
+                                savingComponent.value = false
+                            }
+                        }
                     }
                 },
             )
@@ -403,9 +497,12 @@ private fun ControlModeScreen(
                 selectedId = selectedControlId,
                 onSelectControl = { controlId ->
                     if (isEditMode.value) {
-                        editorState.value = editorState.value.select(
-                            EditorSelection.ButtonSelection(controlId.layout, controlId.row, controlId.button)
-                        )
+                        val selection = EditorSelection.ButtonSelection(controlId.layout, controlId.row, controlId.button)
+                        val (state, openEditor) = editorState.value.activateComponent(selection)
+                        editorState.value = state
+                        if (openEditor) {
+                            editingComponent.value = selection
+                        }
                     }
                 },
                 onToggleEditMode = {

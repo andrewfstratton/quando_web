@@ -1,0 +1,61 @@
+package dev.quando.client.editor
+
+import dev.quando.client.model.Action
+import dev.quando.client.model.Button
+import dev.quando.client.model.Config
+import dev.quando.client.model.Layout
+import dev.quando.client.model.Row
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+
+class ComponentEditorTest {
+    @Test
+    fun selectingAgainOpensTheEditorForButtonsAndLabels() {
+        val config = Config(portrait = Layout(listOf(Row(listOf(
+            Button(label = "Button"),
+            Button(kind = "label", label = "Label"),
+        )))))
+        val button = EditorSelection.ButtonSelection("portrait", 0, 0)
+        val label = EditorSelection.ButtonSelection("portrait", 0, 1)
+        val (selected, firstOpens) = EditorState(config = config).activateComponent(button)
+        assertFalse(firstOpens)
+        assertEquals("portrait", selected.activeLayoutName)
+        assertEquals("Button", selected.selectedComponent()?.second?.label)
+        assertTrue(selected.activateComponent(button).second)
+        val (selectedLabel, labelOpens) = selected.activateComponent(label)
+        assertFalse(labelOpens)
+        assertEquals("Label", selectedLabel.selectedComponent()?.second?.label)
+        assertTrue(selectedLabel.activateComponent(label).second)
+    }
+
+    @Test
+    fun editsProduceTargetedChangesAndPreserveUnchangedFields() {
+        val button = Button(label = "Old", color = "#123456", action = Action(type = "toggle", keys = listOf("Ctrl", "A")))
+        val original = ComponentDraft.from(button, Row(weight = 100.0))
+        val changes = original.copy(label = "New", actionType = "key", keys = "Shift B", weight = "125").changes(original)
+        val payload = PatchConfigPayload("revision", "portrait", 1, 2, changes = changes)
+        val json = Json.encodeToString(payload)
+        assertTrue(json.contains("\"label\":\"New\""))
+        assertTrue(json.contains("\"type\":\"key\""))
+        assertTrue(json.contains("\"keys\":[\"Shift\",\"B\"]"))
+        assertFalse(json.contains("\"color\""))
+        assertFalse(json.contains("\"row_weight\""))
+        assertEquals(PatchConfigChanges(), original.changes(original))
+    }
+
+    @Test
+    fun labelsDoNotSendActionsAndInvalidWeightsAreRejected() {
+        val original = ComponentDraft.from(Button(action = Action(keys = listOf("A"))), Row())
+        val changes = original.copy(kind = "label", label = "Caption").changes(original)
+        assertEquals("label", changes.kind)
+        assertEquals(null, changes.action)
+        assertEquals(null, changes.gamepadInput)
+        assertFailsWith<IllegalArgumentException> { original.copy(weight = "0").changes(original) }
+        assertFailsWith<IllegalArgumentException> { original.copy(rowWeight = "NaN").changes(original) }
+    }
+}

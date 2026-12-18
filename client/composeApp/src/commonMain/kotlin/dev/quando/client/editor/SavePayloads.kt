@@ -1,6 +1,5 @@
 package dev.quando.client.editor
 
-import dev.quando.client.model.Action
 import dev.quando.client.seams.HttpJsonResponse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -27,7 +26,14 @@ data class PatchConfigChanges(
     val weight: Double? = null,
     @SerialName("row_weight")
     val rowWeight: Double? = null,
-    val action: Action? = null
+    val action: PatchActionChanges? = null
+)
+
+@Serializable
+data class PatchActionChanges(
+    val type: String? = null,
+    val keys: List<String>? = null,
+    val text: String? = null,
 )
 
 @Serializable

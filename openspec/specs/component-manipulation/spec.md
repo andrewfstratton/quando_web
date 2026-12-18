@@ -2,9 +2,54 @@
 
 ## Purpose
 
-Defines component deletion, clipboard editing operations (copy, paste, cut), and height configuration settings within the editor.
+Defines component deletion, clipboard editing operations (copy, paste, cut), drag reordering, component insertion, undo/redo history, and height configuration settings within the editor.
 
 ## Requirements
+
+### Requirement: Component property editing
+In edit mode, the system SHALL open a component's property editor when an already selected component is clicked or tapped again, including a double click or double tap. The first click or tap on a different component SHALL select it without activating its control action.
+
+#### Scenario: Opening and saving component properties
+- **WHEN** an operator selects a component and clicks or taps it again
+- **THEN** its current properties are displayed for editing and saved changes persist to the configuration
+
+#### Scenario: Opening a component with a double click or tap
+- **WHEN** an operator double clicks or double taps a component in edit mode
+- **THEN** the component is selected and its property editor opens without sending a control action
+
+#### Scenario: Cancelling component editing
+- **WHEN** an operator cancels the property editor
+- **THEN** the component remains unchanged
+
+### Requirement: Component drag reordering
+In edit mode, the system SHALL allow operators to drag a component to a new position within or across rows. After a successful move, the selection SHALL follow the moved component, and the click synthesized when the drag ends SHALL NOT select or open a component. A rejected move SHALL leave the displayed layout unchanged.
+
+#### Scenario: Dragging a component to a new position
+- **WHEN** an operator drags a component onto a new position and releases the pointer
+- **THEN** the component is moved to that position on the server and the selection follows the moved component
+
+#### Scenario: Click after a drag does not re-select
+- **WHEN** a drag ends and the browser synthesizes a click at the drop location
+- **THEN** the click neither selects nor opens a component, and the next deliberate click behaves normally
+
+#### Scenario: A rejected move leaves the layout unchanged
+- **WHEN** the server rejects a move request
+- **THEN** the displayed layout is unchanged and an error is reported
+
+### Requirement: Component insertion
+In edit mode, the system SHALL provide insertion controls for adding a button next to the selected component and for adding a row above or below it. Activating an insertion control SHALL open the property editor for the new component, and cancelling without saving SHALL revert the workspace to its previous state.
+
+#### Scenario: Inserting a new button
+- **WHEN** an operator activates a button insertion control and saves the new component's properties
+- **THEN** the component is inserted at the indicated position and persists to the configuration
+
+#### Scenario: Inserting a new row
+- **WHEN** an operator activates a row insertion control and saves the new row's component properties
+- **THEN** a new row is added above or below the indicated row
+
+#### Scenario: Cancelling an insertion
+- **WHEN** an operator opens an insertion control and closes the editor without saving
+- **THEN** the placeholder component is removed and the workspace is unchanged
 
 ### Requirement: Component deletion
 The system SHALL allow operators to delete components from the editor workspace.
@@ -19,6 +64,25 @@ The system SHALL support copy, paste, and cut operations for editor components.
 #### Scenario: Copying and pasting a component
 - **WHEN** an operator copies and pastes a component
 - **THEN** a duplicate of the component is created and placed in the workspace
+
+#### Scenario: Pasting next to the selected component
+- **WHEN** an operator pastes while a component is selected
+- **THEN** the duplicate is inserted immediately after the selected component and the selection moves to the pasted component
+
+### Requirement: Undo and redo of editor changes
+The system SHALL provide undo and redo operations for editor changes in edit mode. An undo entry SHALL be recorded only after the server accepts the change. The undo and redo controls SHALL be enabled only when their history is non-empty, and undo or redo SHALL NOT open the property editor.
+
+#### Scenario: Undo restores the previous state
+- **WHEN** an operator activates undo after a successful editor change
+- **THEN** the previous layout is restored, the selection returns to the position recorded for the change, and the property editor does not open
+
+#### Scenario: Redo re-applies an undone change
+- **WHEN** an operator activates redo after undoing
+- **THEN** the change is re-applied and the history controls update accordingly
+
+#### Scenario: A rejected change creates no history
+- **WHEN** the server rejects an editor change
+- **THEN** no undo entry is recorded and the undo and redo controls reflect the unchanged history
 
 ### Requirement: Component height configuration
 The system SHALL allow operators to adjust and set component height configurations.
