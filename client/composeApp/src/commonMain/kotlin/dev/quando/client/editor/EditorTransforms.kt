@@ -153,6 +153,53 @@ fun computeMovedPosition(
     return MovedPosition(tgtRow, if (insertAfter) tgtBtn + 1 else tgtBtn)
 }
 
+fun EditorState.moveComponent(
+    sourceRow: Int,
+    sourceButton: Int,
+    targetRow: Int,
+    targetButton: Int,
+    dropPosition: DropPosition
+): EditorState {
+    val layout = activeLayout()
+    val rows = layout.rows.toMutableList()
+    val srcRow = rows.getOrNull(sourceRow) ?: return this
+    val btn = srcRow.buttons.getOrNull(sourceButton) ?: return this
+
+    val positionStr = when (dropPosition) {
+        DropPosition.Top -> "top"
+        DropPosition.Bottom -> "bottom"
+        DropPosition.Left -> "left"
+        DropPosition.Right -> "right"
+    }
+    val moved = computeMovedPosition(rows, sourceRow, sourceButton, targetRow, targetButton, positionStr)
+
+    val newSrcButtons = srcRow.buttons.toMutableList()
+    newSrcButtons.removeAt(sourceButton)
+    if (newSrcButtons.isEmpty() && sourceRow != targetRow) {
+        rows.removeAt(sourceRow)
+    } else {
+        rows[sourceRow] = srcRow.copy(buttons = newSrcButtons)
+    }
+
+    val adjTargetRow = if (sourceRow < targetRow && newSrcButtons.isEmpty()) targetRow - 1 else targetRow
+    val tgtRowObj = rows.getOrNull(adjTargetRow)
+    if (tgtRowObj != null) {
+        val newTgtButtons = tgtRowObj.buttons.toMutableList()
+        val insertIdx = moved.button.coerceIn(0, newTgtButtons.size)
+        newTgtButtons.add(insertIdx, btn)
+        rows[adjTargetRow] = tgtRowObj.copy(buttons = newTgtButtons)
+        return withLayout(activeLayoutName, Layout(rows)).copy(
+            selection = EditorSelection.ButtonSelection(activeLayoutName, adjTargetRow, insertIdx)
+        )
+    } else {
+        rows.add(Row(buttons = listOf(btn)))
+        val newRowIdx = rows.size - 1
+        return withLayout(activeLayoutName, Layout(rows)).copy(
+            selection = EditorSelection.ButtonSelection(activeLayoutName, newRowIdx, 0)
+        )
+    }
+}
+
 /**
  * Which edge of the hovered component a drag is pointing at. Mirrors the
  * legacy `computeDropPosition` in `web/js/grid.js`: vertical bands win near
