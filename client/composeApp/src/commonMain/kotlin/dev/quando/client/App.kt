@@ -36,9 +36,13 @@ import dev.quando.client.control.ControlId
 import dev.quando.client.control.WebSocketActionSink
 import dev.quando.client.editor.ComponentEditor
 import dev.quando.client.editor.EditorSelection
+import dev.quando.client.editor.EditorSnapshotForUndo
 import dev.quando.client.editor.EditorState
 import dev.quando.client.editor.PatchConfigPayload
 import dev.quando.client.editor.activateComponent
+import dev.quando.client.editor.applyRestoredSnapshot
+import dev.quando.client.editor.beginRedo
+import dev.quando.client.editor.beginUndo
 import dev.quando.client.editor.copySelected
 import dev.quando.client.editor.cutSelected
 import dev.quando.client.editor.deleteSelected
@@ -340,17 +344,31 @@ private fun ControlModeScreen(
             connectionStatus = connectionStatus,
             gamepadConnected = gamepadConnectedState.value,
             editorState = editorState.value,
+            onUndo = {
+                val current = EditorSnapshotForUndo(
+                    yaml = editorState.value.yaml,
+                    config = editorState.value.config,
+                    revision = editorState.value.revision,
+                    selection = editorState.value.selection,
+                    layout = editorState.value.activeLayoutName
+                )
+                val (newState, entry) = editorState.value.beginUndo(current)
+                editorState.value = newState.applyRestoredSnapshot(entry, entry.revision)
+            },
+            onRedo = {
+                val current = EditorSnapshotForUndo(
+                    yaml = editorState.value.yaml,
+                    config = editorState.value.config,
+                    revision = editorState.value.revision,
+                    selection = editorState.value.selection,
+                    layout = editorState.value.activeLayoutName
+                )
+                val (newState, entry) = editorState.value.beginRedo(current)
+                editorState.value = newState.applyRestoredSnapshot(entry, entry.revision)
+            },
             onCopy = { editorState.value = editorState.value.copySelected() },
             onCut = { editorState.value = editorState.value.cutSelected() },
-            onPaste = {
-                val sel = editorState.value.selection
-                val targetRow = when (sel) {
-                    is EditorSelection.ButtonSelection -> sel.row
-                    is EditorSelection.RowSelection -> sel.row
-                    null -> 0
-                }
-                editorState.value = editorState.value.pasteInto(targetRow)
-            },
+            onPaste = { editorState.value = editorState.value.pasteInto() },
             onDelete = { editorState.value = editorState.value.deleteSelected() },
             onSave = {
                 saveScope.launch {

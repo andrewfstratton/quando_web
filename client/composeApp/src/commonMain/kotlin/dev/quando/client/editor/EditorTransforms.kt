@@ -309,6 +309,27 @@ sealed interface PasteTarget {
     data class InsertButton(val layout: String, val row: Int, val button: Int, val side: String) : PasteTarget
 }
 
+fun EditorState.pasteInto(): EditorState {
+    val btn = clipboardButton ?: return this
+    val layout = activeLayout()
+    val (selRow, selButton) = selectedPosition() ?: (0 to 0)
+    if (layout.rows.isEmpty()) {
+        val newRows = listOf(Row(buttons = listOf(btn)))
+        return withLayout(activeLayoutName, Layout(newRows)).copy(
+            selection = EditorSelection.ButtonSelection(activeLayoutName, 0, 0)
+        )
+    }
+    val rowIdx = selRow.coerceIn(0, layout.rows.size - 1)
+    val row = layout.rows[rowIdx]
+    val btnIdx = if (row.buttons.isEmpty()) 0 else selButton.coerceIn(0, row.buttons.size - 1) + 1
+    val newButtons = row.buttons.toMutableList()
+    newButtons.add(btnIdx, btn)
+    val newRows = layout.rows.mapIndexed { idx, r -> if (idx == rowIdx) r.copy(buttons = newButtons) else r }
+    return withLayout(activeLayoutName, Layout(newRows)).copy(
+        selection = EditorSelection.ButtonSelection(activeLayoutName, rowIdx, btnIdx)
+    )
+}
+
 /**
  * Everything a paste needs, computed purely from the current state: where the
  * component lands, which selection follows the paste, and which selection the
