@@ -30,7 +30,12 @@ import dev.quando.client.connection.DEFAULT_SERVER_HOST
 import dev.quando.client.connection.DEFAULT_SERVER_PORT
 import dev.quando.client.connection.ServerAddress
 import dev.quando.client.control.ButtonBehaviorMachine
+import dev.quando.client.control.ControlId
 import dev.quando.client.control.WebSocketActionSink
+import dev.quando.client.editor.EditModeToolbar
+import dev.quando.client.editor.EditorSelection
+import dev.quando.client.editor.EditorState
+import dev.quando.client.editor.select
 import dev.quando.client.model.Config
 import dev.quando.client.seams.AddressPersistence
 import dev.quando.client.seams.GamepadListener
@@ -263,6 +268,8 @@ private fun ControlModeScreen(
         ButtonBehaviorMachine(WebSocketActionSink(controller::send))
     }
     val gamepadConnectedState = remember { mutableStateOf(false) }
+    val isEditMode = remember { mutableStateOf(false) }
+    val editorState = remember(config) { mutableStateOf(EditorState(config = config)) }
 
     DisposableEffect(machine) {
         val gamepadSource = GamepadSource(object : GamepadListener {
@@ -286,14 +293,42 @@ private fun ControlModeScreen(
         onDispose { gamepadSource.stop() }
     }
 
-    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-        val detectedOrientation = if (maxHeight >= maxWidth) "portrait" else "landscape"
-        ControlModeView(
-            config = config,
-            machine = machine,
-            detectedOrientation = detectedOrientation,
-            connectionStatus = connectionStatus,
-            gamepadConnected = gamepadConnectedState.value,
-        )
+    Column(modifier = Modifier.fillMaxSize()) {
+        if (isEditMode.value) {
+            EditModeToolbar(
+                state = editorState.value,
+                onStateChange = { editorState.value = it },
+                onSave = {},
+                onToggleMode = { isEditMode.value = false },
+            )
+        }
+        BoxWithConstraints(modifier = Modifier.weight(1f)) {
+            val detectedOrientation = if (maxHeight >= maxWidth) "portrait" else "landscape"
+            val activeConfig = if (isEditMode.value) editorState.value.config else config
+            val activeSelection = editorState.value.selection
+            val selectedControlId = if (isEditMode.value && activeSelection is EditorSelection.ButtonSelection) {
+                ControlId(activeSelection.layout, activeSelection.row, activeSelection.button)
+            } else null
+
+            ControlModeView(
+                config = activeConfig,
+                machine = machine,
+                detectedOrientation = detectedOrientation,
+                connectionStatus = connectionStatus,
+                gamepadConnected = gamepadConnectedState.value,
+                selectedId = selectedControlId,
+                onSelectControl = { controlId ->
+                    if (isEditMode.value) {
+                        editorState.value = editorState.value.select(
+                            EditorSelection.ButtonSelection(controlId.layout, controlId.row, controlId.button)
+                        )
+                    }
+                },
+                onToggleEditMode = {
+                    isEditMode.value = !isEditMode.value
+                },
+                isEditMode = isEditMode.value,
+            )
+        }
     }
 }

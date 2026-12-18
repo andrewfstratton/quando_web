@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
@@ -105,6 +106,8 @@ fun ControlModeView(
     gamepadConnected: Boolean = false,
     selectedId: ControlId? = null,
     onSelectControl: ((ControlId) -> Unit)? = null,
+    onToggleEditMode: (() -> Unit)? = null,
+    isEditMode: Boolean = false,
 ) {
     val (layoutName, layout) = resolveLayout(config, detectedOrientation, forceGamepad)
     val rows = layout.rows
@@ -177,6 +180,11 @@ fun ControlModeView(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            if (onToggleEditMode != null) {
+                Button(onClick = onToggleEditMode) {
+                    Text(if (isEditMode) "Done Editing" else "Edit Mode")
+                }
+            }
             IndicatorBadge(
                 label = if (connectionStatus == ConnectionStatus.CONNECTED) "Connected" else "Disconnected",
                 color = if (connectionStatus == ConnectionStatus.CONNECTED) Color(0xFF2ECC71) else Color(0xFFE74C3C)
