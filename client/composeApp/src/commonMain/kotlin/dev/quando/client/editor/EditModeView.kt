@@ -29,7 +29,8 @@ fun EditModeToolbar(
         Button(onClick = onToggleMode) {
             Text("Control Mode")
         }
-        if (state.selection != null) {
+        val sel = state.selection
+        if (sel != null) {
             Button(onClick = { onStateChange(state.deleteSelected()) }) {
                 Text("Delete")
             }
@@ -39,11 +40,29 @@ fun EditModeToolbar(
             Button(onClick = { onStateChange(state.cutSelected()) }) {
                 Text("Cut")
             }
+
+            val targetRow = when (sel) {
+                is EditorSelection.RowSelection -> sel.row
+                is EditorSelection.ButtonSelection -> sel.row
+            }
+            val currentLayout = state.activeLayout()
+            val currentRow = currentLayout.rows.getOrNull(targetRow)
+            val currentWeight = if (currentRow != null && currentRow.weight > 0) currentRow.weight else 100.0
+
+            Button(onClick = { onStateChange(state.setRowHeight(targetRow, (currentWeight + 20.0).coerceAtMost(500.0))) }) {
+                Text("+ Height")
+            }
+            Button(onClick = { onStateChange(state.setRowHeight(targetRow, (currentWeight - 20.0).coerceAtLeast(20.0))) }) {
+                Text("- Height")
+            }
         }
         if (state.clipboardButton != null) {
             Button(onClick = {
-                val sel = state.selection
-                val targetRow = if (sel is EditorSelection.ButtonSelection) sel.row else 0
+                val targetRow = when (sel) {
+                    is EditorSelection.ButtonSelection -> sel.row
+                    is EditorSelection.RowSelection -> sel.row
+                    null -> 0
+                }
                 onStateChange(state.pasteInto(targetRow))
             }) {
                 Text("Paste")

@@ -40,7 +40,7 @@
 - [x] 5.2a Implement editor state model and selection/clipboard structures
 - [x] 5.2b Implement pure state transforms (select, move, resize, delete, copy/cut/paste, row height) and unit tests
 - [x] 5.3a Implement edit-mode toggle and selection highlight UI in commonMain
-- [ ] 5.3b Implement edit-mode manipulation toolbar (delete, copy, cut, paste, row height)
+- [x] 5.3b Implement edit-mode manipulation toolbar (delete, copy, cut, paste, row height)
 - [ ] 5.4 Implement the save flow: targeted edits via PATCH `{revision, layout, row/button, position, insert, changes}` and full saves via PUT `{yaml, revision}` — verify a saved edit persists on the server (reflected by `GET /api/config`) and remains readable by the `/edit` text editor
 - [ ] 5.5 Implement stale-revision conflict handling: HTTP 409 triggers the legacy "copy your edits and reload" prompt — verify by saving after an external YAML change made through `/edit`
 - [ ] 5.6 Implement undo/redo with `{yaml, config, revision}` snapshots in shared code — verify unit tests cover push/undo/redo ordering, including snapshots taken after a server-driven reload
