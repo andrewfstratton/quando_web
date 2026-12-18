@@ -81,8 +81,10 @@ actual class OrientationSource actual constructor() {
 /**
  * GamepadSource implementation for wasmJs (placeholder - will be implemented in task 4.6).
  */
-actual class GamepadSource actual constructor() {
-    // Gamepad source actual placeholder for wasmJs
+actual class GamepadSource actual constructor(listener: GamepadListener) {
+    actual fun start() {}
+    actual fun stop() {}
+}
 }
 
 /**

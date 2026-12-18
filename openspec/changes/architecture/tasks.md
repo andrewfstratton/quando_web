@@ -29,7 +29,9 @@
 - [x] 4.3 Implement the shared button-behavior state machine (key, toggle, and type actions via pointer or gamepad input) — verify commonTest covers each action type and the exact `{action, keys, text}` sequences dispatched
 - [x] 4.4 Wire button activation through the connection state machine to `/ws` dispatch — verify activating a control on the desktop app delivers the expected input to a running server
 - [x] 4.5 Implement the standard 17-button gamepad mapping and `gamepad_input` name resolution in commonMain — verify unit tests resolve every name to its standard index per the legacy mapping
-- [ ] 4.6 Implement `GamepadSource` actuals — web: rAF polling of `navigator.getGamepads()` with connect/disconnect events and held-control release on `visibilitychange`; Android: GameController/InputManager; desktop: JInput polling with release on disconnect — verify gamepad presses activate mapped buttons on all three targets (manual hardware check) and held buttons release on disconnect
+- [x] 4.6a Implement `GamepadSource` expect/actual structure and desktop JInput polling actual — verify desktop gamepad polling compiles and polls
+- [ ] 4.6b Implement `GamepadSource` Android actual (GameController/InputManager)
+- [ ] 4.6c Implement `GamepadSource` web/wasmJs actual (rAF polling of navigator.getGamepads() with connect/disconnect and visibilitychange)
 - [ ] 4.7 Add the connection status indicator and gamepad connection indicator to the client UI — verify indicators update correctly on connect/disconnect and gamepad plug/unplug on each target
 
 ## 5. Edit mode port

@@ -35,8 +35,16 @@ expect class OrientationSource() {
     fun getCurrentOrientation(): String
 }
 
-expect class GamepadSource() {
-    // Gamepad source placeholder
+interface GamepadListener {
+    fun onButtonDown(gamepadIndex: Int, buttonIndex: Int)
+    fun onButtonUp(gamepadIndex: Int, buttonIndex: Int)
+    fun onConnected(gamepadIndex: Int)
+    fun onDisconnected(gamepadIndex: Int)
+}
+
+expect class GamepadSource(listener: GamepadListener) {
+    fun start()
+    fun stop()
 }
 
 expect class AddressPersistence() {

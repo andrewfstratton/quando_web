@@ -56,10 +56,6 @@ actual class OrientationSource actual constructor() {
     actual fun getCurrentOrientation(): String = "landscape"
 }
 
-actual class GamepadSource actual constructor() {
-    // Gamepad source actual placeholder for JVM
-}
-
 actual val supportsAddressConfiguration: Boolean = true
 
 actual fun currentSameOriginAddress(): ServerAddress = ServerAddress("127.0.0.1", 80)
