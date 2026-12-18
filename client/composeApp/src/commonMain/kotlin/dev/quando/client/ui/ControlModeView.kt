@@ -27,6 +27,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.quando.client.QuandoBackground
+import dev.quando.client.connection.ConnectionStatus
 import dev.quando.client.control.ButtonBehaviorMachine
 import dev.quando.client.control.ControlDescriptor
 import dev.quando.client.control.ControlId
@@ -99,6 +100,8 @@ fun ControlModeView(
     machine: ButtonBehaviorMachine,
     detectedOrientation: String = "landscape",
     forceGamepad: Boolean = false,
+    connectionStatus: ConnectionStatus = ConnectionStatus.CONNECTED,
+    gamepadConnected: Boolean = false,
 ) {
     val (layoutName, layout) = resolveLayout(config, detectedOrientation, forceGamepad)
     val rows = layout.rows
@@ -116,47 +119,90 @@ fun ControlModeView(
     // view bumps it, recomposing the pressed/toggle-on visuals.
     val activationVersion = remember { mutableStateOf(0) }
 
-    Column(
-        modifier = Modifier.fillMaxSize().padding(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        if (rows.isEmpty()) {
-            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text("No controls configured")
-            }
-        } else {
-            val totalRowWeight = rows.sumOf { if (it.weight > 0) it.weight else 100.0 }.toFloat()
-            rows.forEachIndexed { rowIndex, row ->
-                val rowWeight = (if (row.weight > 0) row.weight else 100.0).toFloat()
-                val rowModifier = Modifier
-                    .fillMaxWidth()
-                    .weight(rowWeight / totalRowWeight)
+    Box(modifier = Modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier.fillMaxSize().padding(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            if (rows.isEmpty()) {
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Text("No controls configured")
+                }
+            } else {
+                val totalRowWeight = rows.sumOf { if (it.weight > 0) it.weight else 100.0 }.toFloat()
+                rows.forEachIndexed { rowIndex, row ->
+                    val rowWeight = (if (row.weight > 0) row.weight else 100.0).toFloat()
+                    val rowModifier = Modifier
+                        .fillMaxWidth()
+                        .weight(rowWeight / totalRowWeight)
 
-                Row(
-                    modifier = rowModifier,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    val buttons = row.buttons
-                    if (buttons.isNotEmpty()) {
-                        val totalButtonWeight = buttons.sumOf { if (it.weight > 0) it.weight else 100.0 }.toFloat()
-                        buttons.forEachIndexed { buttonIndex, button ->
-                            val buttonWeight = (if (button.weight > 0) button.weight else 100.0).toFloat()
-                            val buttonModifier = Modifier
-                                .fillMaxHeight()
-                                .weight(buttonWeight / totalButtonWeight)
+                    Row(
+                        modifier = rowModifier,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        val buttons = row.buttons
+                        if (buttons.isNotEmpty()) {
+                            val totalButtonWeight = buttons.sumOf { if (it.weight > 0) it.weight else 100.0 }.toFloat()
+                            buttons.forEachIndexed { buttonIndex, button ->
+                                val buttonWeight = (if (button.weight > 0) button.weight else 100.0).toFloat()
+                                val buttonModifier = Modifier
+                                    .fillMaxHeight()
+                                    .weight(buttonWeight / totalButtonWeight)
 
-                            ControlComponent(
-                                button = button,
-                                modifier = buttonModifier,
-                                machine = machine,
-                                controlId = ControlId(layoutName, rowIndex, buttonIndex),
-                                activationVersion = activationVersion,
-                            )
+                                ControlComponent(
+                                    button = button,
+                                    modifier = buttonModifier,
+                                    machine = machine,
+                                    controlId = ControlId(layoutName, rowIndex, buttonIndex),
+                                    activationVersion = activationVersion,
+                                )
+                            }
                         }
                     }
                 }
             }
         }
+
+        // Status indicators overlay (top-right corner)
+        Row(
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .padding(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IndicatorBadge(
+                label = if (connectionStatus == ConnectionStatus.CONNECTED) "Connected" else "Disconnected",
+                color = if (connectionStatus == ConnectionStatus.CONNECTED) Color(0xFF2ECC71) else Color(0xFFE74C3C)
+            )
+            IndicatorBadge(
+                label = if (gamepadConnected) "Gamepad Connected" else "No Gamepad",
+                color = if (gamepadConnected) Color(0xFF3498DB) else Color(0xFF7F8C8D)
+            )
+        }
+    }
+}
+
+@Composable
+private fun IndicatorBadge(label: String, color: Color) {
+    Row(
+        modifier = Modifier
+            .background(Color(0xAA000000), RoundedCornerShape(12.dp))
+            .padding(horizontal = 8.dp, vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier
+                .background(color, RoundedCornerShape(50))
+                .padding(4.dp)
+        )
+        Text(
+            text = label,
+            color = Color.White,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Medium
+        )
     }
 }
 

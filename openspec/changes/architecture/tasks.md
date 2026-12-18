@@ -32,7 +32,7 @@
 - [x] 4.6a Implement `GamepadSource` expect/actual structure and desktop JInput polling actual — verify desktop gamepad polling compiles and polls
 - [x] 4.6b Implement `GamepadSource` Android actual (GameController/InputManager)
 - [x] 4.6c Implement `GamepadSource` web/wasmJs actual (rAF polling of navigator.getGamepads() with connect/disconnect and visibilitychange)
-- [ ] 4.7 Add the connection status indicator and gamepad connection indicator to the client UI — verify indicators update correctly on connect/disconnect and gamepad plug/unplug on each target
+- [x] 4.7 Add the connection status indicator and gamepad connection indicator to the client UI — verify indicators update correctly on connect/disconnect and gamepad plug/unplug on each target
 
 ## 5. Edit mode port
 

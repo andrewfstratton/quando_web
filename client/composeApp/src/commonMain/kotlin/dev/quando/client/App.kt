@@ -33,6 +33,8 @@ import dev.quando.client.control.ButtonBehaviorMachine
 import dev.quando.client.control.WebSocketActionSink
 import dev.quando.client.model.Config
 import dev.quando.client.seams.AddressPersistence
+import dev.quando.client.seams.GamepadListener
+import dev.quando.client.seams.GamepadSource
 import dev.quando.client.seams.currentSameOriginAddress
 import dev.quando.client.seams.supportsAddressConfiguration
 import dev.quando.client.ui.ControlModeView
@@ -132,7 +134,7 @@ private fun ServerAddressFlow() {
     } else {
         val config = configState.value
         if (statusState.value == ConnectionStatus.CONNECTED && config != null) {
-            ControlModeScreen(config, active)
+            ControlModeScreen(config, active, statusState.value)
         } else {
             ConnectionStatusScreen(
                 address = lastAddress,
@@ -219,7 +221,7 @@ private fun WasmSameOriginConnectionFlow() {
     val config = configState.value
     val active = controller
     if (statusState.value == ConnectionStatus.CONNECTED && config != null && active != null) {
-        ControlModeScreen(config, active)
+        ControlModeScreen(config, active, statusState.value)
     } else {
         Column(
             modifier = Modifier
@@ -249,19 +251,49 @@ private fun WasmSameOriginConnectionFlow() {
  * (`autoOrientation` in `web/js/grid.js`).
  */
 @Composable
-private fun ControlModeScreen(config: Config, controller: ConnectionController) {
+private fun ControlModeScreen(
+    config: Config,
+    controller: ConnectionController,
+    connectionStatus: ConnectionStatus,
+) {
     // One machine per connection: its sink dispatches resolved actions
     // through the live controller, which silently drops frames while no
     // session is open.
     val machine = remember(controller) {
         ButtonBehaviorMachine(WebSocketActionSink(controller::send))
     }
+    val gamepadConnectedState = remember { mutableStateOf(false) }
+
+    DisposableEffect(machine) {
+        val gamepadSource = GamepadSource(object : GamepadListener {
+            override fun onButtonDown(gamepadIndex: Int, buttonIndex: Int) {
+                machine.gamepadButtonDown(gamepadIndex, buttonIndex)
+            }
+
+            override fun onButtonUp(gamepadIndex: Int, buttonIndex: Int) {
+                machine.gamepadButtonUp(gamepadIndex, buttonIndex)
+            }
+
+            override fun onConnected(gamepadIndex: Int) {
+                gamepadConnectedState.value = true
+            }
+
+            override fun onDisconnected(gamepadIndex: Int) {
+                gamepadConnectedState.value = false
+            }
+        })
+        gamepadSource.start()
+        onDispose { gamepadSource.stop() }
+    }
+
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val detectedOrientation = if (maxHeight >= maxWidth) "portrait" else "landscape"
         ControlModeView(
             config = config,
             machine = machine,
             detectedOrientation = detectedOrientation,
+            connectionStatus = connectionStatus,
+            gamepadConnected = gamepadConnectedState.value,
         )
     }
 }
