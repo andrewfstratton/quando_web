@@ -2,9 +2,15 @@ package dev.quando.client.connection
 
 import dev.quando.client.model.Config
 import dev.quando.client.model.ConfigJson
+import dev.quando.client.editor.PutConfigPayload
+import dev.quando.client.model.EditorSnapshot
+import dev.quando.client.model.EditorSnapshotJson
 import dev.quando.client.seams.HttpJson
+import dev.quando.client.seams.HttpJsonResponse
 import dev.quando.client.seams.WebSocketClient
 import dev.quando.client.seams.WebSocketListener
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -33,6 +39,9 @@ class ConnectionController(
     onConfig: (Config) -> Unit = {},
 ) {
     private val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
+    private val httpBaseUrl = address.httpBaseUrl()
+    private val httpJson = http
+    private val json = Json { encodeDefaults = false }
 
     /** The most recently fetched config; null until the first successful fetch. */
     var currentConfig: Config? = null
@@ -71,6 +80,15 @@ class ConnectionController(
         machine.stop()
         scope.cancel()
     }
+
+    suspend fun loadEditorSnapshot(): EditorSnapshot =
+        EditorSnapshotJson.decode(httpJson.get("$httpBaseUrl/api/config/yaml?parsed=1"))
+
+    suspend fun saveEditorYaml(yaml: String, revision: String): HttpJsonResponse =
+        httpJson.put(
+            "$httpBaseUrl/api/config/yaml",
+            json.encodeToString(PutConfigPayload(yaml = yaml, revision = revision)),
+        )
 }
 
 /** Opens [WebSocketClient] connections and exposes them as [WebSocketSession]s. */

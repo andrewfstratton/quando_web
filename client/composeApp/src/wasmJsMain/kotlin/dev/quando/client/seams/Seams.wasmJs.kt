@@ -6,10 +6,26 @@ import dev.quando.client.connection.ServerAddress
 import kotlin.js.ExperimentalWasmJsInterop
 import kotlin.js.JsString
 import kotlin.js.unsafeCast
+import kotlin.js.JsAny
 import kotlinx.browser.window
 import kotlinx.coroutines.await
 import org.w3c.dom.WebSocket
 import org.w3c.fetch.Response
+import org.w3c.fetch.RequestInit
+
+private val emptySaveRequestInit: JsAny = js("{}")
+private val emptyJsonHeaders: JsonHeaders = js("{}").unsafeCast<JsonHeaders>()
+
+external interface JsonHeaders : JsAny {
+    @JsName("Content-Type")
+    var contentType: String
+}
+
+external interface SaveRequestInit : RequestInit {
+    override var method: String
+    override var headers: JsAny
+    override var body: JsString?
+}
 
 /**
  * HttpJson implementation for wasmJs using browser-native fetch API.
@@ -25,7 +41,26 @@ actual class HttpJson actual constructor() {
         }
         return response.text().await<JsString>().toString()
     }
-}
+
+    actual suspend fun put(url: String, body: String): HttpJsonResponse =
+        send(url, "PUT", body)
+
+    actual suspend fun patch(url: String, body: String): HttpJsonResponse =
+        send(url, "PATCH", body)
+
+    private suspend fun send(url: String, method: String, body: String): HttpJsonResponse {
+        val init = emptySaveRequestInit.unsafeCast<SaveRequestInit>()
+        init.method = method
+        val headers = emptyJsonHeaders
+        headers.contentType = "application/json"
+        init.headers = headers
+        init.body = JsString(body)
+        val response = window.fetch(url, init).await<Response>()
+        return HttpJsonResponse(
+            statusCode = response.status.toInt(),
+            body = response.text().await<JsString>().toString(),
+        )
+    }
 
 /**
  * WebSocketClient implementation for wasmJs using browser-native WebSocket API.
@@ -153,7 +188,6 @@ actual class GamepadSource actual constructor(private val listener: GamepadListe
             window.requestAnimationFrame { _ -> pollGamepads() }
         }
     }
-}
 }
 
 /**

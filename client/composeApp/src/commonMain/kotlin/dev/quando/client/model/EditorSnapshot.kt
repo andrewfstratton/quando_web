@@ -6,7 +6,7 @@ import kotlinx.serialization.json.Json
 @Serializable
 data class EditorSnapshot(
     val yaml: String = "",
-    val revision: Int = 0,
+    val revision: String = "",
     val file: String = "",
     val config: Config = Config()
 )

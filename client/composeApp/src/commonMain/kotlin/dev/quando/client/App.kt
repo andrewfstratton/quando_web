@@ -12,6 +12,7 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.AlertDialog
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -19,6 +20,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -36,6 +38,8 @@ import dev.quando.client.editor.EditModeToolbar
 import dev.quando.client.editor.EditorSelection
 import dev.quando.client.editor.EditorState
 import dev.quando.client.editor.select
+import dev.quando.client.editor.staleRevisionPrompt
+import dev.quando.client.model.EditorSnapshotJson
 import dev.quando.client.model.Config
 import dev.quando.client.seams.AddressPersistence
 import dev.quando.client.seams.GamepadListener
@@ -45,6 +49,7 @@ import dev.quando.client.seams.supportsAddressConfiguration
 import dev.quando.client.ui.ControlModeView
 import dev.quando.client.ui.TopNavBar
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /** Transient error-toast duration, matching the legacy web client. */
 private const val ERROR_TOAST_MILLIS = 3000L
@@ -271,6 +276,25 @@ private fun ControlModeScreen(
     val gamepadConnectedState = remember { mutableStateOf(false) }
     val isEditMode = remember { mutableStateOf(false) }
     val editorState = remember(config) { mutableStateOf(EditorState(config = config)) }
+    val conflictMessage = remember { mutableStateOf<String?>(null) }
+    val saveError = remember { mutableStateOf<String?>(null) }
+    val saveScope = rememberCoroutineScope()
+
+    LaunchedEffect(isEditMode.value) {
+        if (isEditMode.value) {
+            try {
+                val snapshot = controller.loadEditorSnapshot()
+                editorState.value = EditorState(
+                    config = snapshot.config,
+                    yaml = snapshot.yaml,
+                    revision = snapshot.revision,
+                    file = snapshot.file,
+                )
+            } catch (error: Throwable) {
+                saveError.value = error.message ?: "Could not load editor snapshot"
+            }
+        }
+    }
 
     DisposableEffect(machine) {
         val gamepadSource = GamepadSource(object : GamepadListener {
@@ -302,7 +326,66 @@ private fun ControlModeScreen(
             gamepadConnected = gamepadConnectedState.value,
             editorState = editorState.value,
             onEditorStateChange = { editorState.value = it },
+            onSave = {
+                saveScope.launch {
+                    try {
+                        val result = controller.saveEditorYaml(
+                            yaml = editorState.value.yaml,
+                            revision = editorState.value.revision,
+                        )
+                        val prompt = staleRevisionPrompt(result)
+                        if (prompt != null) {
+                            conflictMessage.value = prompt
+                        } else if (result.isSuccessful) {
+                            val saved = EditorSnapshotJson.decode(result.body)
+                            editorState.value = editorState.value.copy(
+                                revision = saved.revision,
+                                file = saved.file.ifEmpty { editorState.value.file },
+                            )
+                            saveError.value = null
+                        } else {
+                            saveError.value = result.body.ifBlank {
+                                "Save failed (${result.statusCode})"
+                            }
+                        }
+                    } catch (error: Throwable) {
+                        saveError.value = error.message ?: "Save failed"
+                    }
+                }
+            },
         )
+        conflictMessage.value?.let { message ->
+            AlertDialog(
+                onDismissRequest = { conflictMessage.value = null },
+                title = { Text("Configuration conflict") },
+                text = { Text(message) },
+                confirmButton = {
+                    Button(onClick = {
+                        conflictMessage.value = null
+                        saveScope.launch {
+                            try {
+                                val snapshot = controller.loadEditorSnapshot()
+                                editorState.value = EditorState(
+                                    config = snapshot.config,
+                                    yaml = snapshot.yaml,
+                                    revision = snapshot.revision,
+                                    file = snapshot.file,
+                                )
+                            } catch (error: Throwable) {
+                                saveError.value = error.message ?: "Could not reload configuration"
+                            }
+                        }
+                    }) {
+                        Text("Reload")
+                    }
+                },
+                dismissButton = {
+                    Button(onClick = { conflictMessage.value = null }) {
+                        Text("Keep editing")
+                    }
+                },
+            )
+        }
         BoxWithConstraints(modifier = Modifier.weight(1f)) {
             val detectedOrientation = if (maxHeight >= maxWidth) "portrait" else "landscape"
             val activeConfig = if (isEditMode.value) editorState.value.config else config

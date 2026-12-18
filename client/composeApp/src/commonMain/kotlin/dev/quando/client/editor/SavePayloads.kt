@@ -1,13 +1,20 @@
 package dev.quando.client.editor
 
 import dev.quando.client.model.Action
+import dev.quando.client.seams.HttpJsonResponse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+
+const val STALE_REVISION_PROMPT =
+    "Configuration changed on disk. Copy your edits and reload."
+
+fun staleRevisionPrompt(response: HttpJsonResponse): String? =
+    if (response.isConflict) STALE_REVISION_PROMPT else null
 
 @Serializable
 data class PutConfigPayload(
     val yaml: String,
-    val revision: Int
+    val revision: String
 )
 
 @Serializable
@@ -25,7 +32,7 @@ data class PatchConfigChanges(
 
 @Serializable
 data class PatchConfigPayload(
-    val revision: Int,
+    val revision: String,
     val layout: String? = null,
     val row: Int? = null,
     val button: Int? = null,

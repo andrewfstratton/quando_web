@@ -60,6 +60,7 @@ fun TopNavBar(
     onOpenMenu: (() -> Unit)? = null,
     onUndo: (() -> Unit)? = null,
     onRedo: (() -> Unit)? = null,
+    onSave: (() -> Unit)? = null,
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
 
@@ -200,6 +201,14 @@ fun TopNavBar(
                         onClick = {
                             menuExpanded = false
                             onOpenMenu?.invoke()
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Save") },
+                        enabled = onSave != null,
+                        onClick = {
+                            menuExpanded = false
+                            onSave?.invoke()
                         }
                     )
                 }

@@ -4,6 +4,16 @@ import dev.quando.client.connection.ServerAddress
 
 expect class HttpJson() {
     suspend fun get(url: String): String
+    suspend fun put(url: String, body: String): HttpJsonResponse
+    suspend fun patch(url: String, body: String): HttpJsonResponse
+}
+
+data class HttpJsonResponse(
+    val statusCode: Int,
+    val body: String,
+) {
+    val isSuccessful: Boolean get() = statusCode in 200..299
+    val isConflict: Boolean get() = statusCode == 409
 }
 
 /**

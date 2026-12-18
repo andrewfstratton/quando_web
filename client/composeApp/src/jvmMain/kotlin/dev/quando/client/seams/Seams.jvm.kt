@@ -3,6 +3,8 @@ package dev.quando.client.seams
 import dev.quando.client.connection.ServerAddress
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 import okhttp3.WebSocket
 
@@ -14,6 +16,26 @@ actual class HttpJson actual constructor() {
         client.newCall(request).execute().use { response ->
             if (!response.isSuccessful) throw java.io.IOException("Unexpected code $response")
             return response.body?.string() ?: ""
+        }
+    }
+
+    actual suspend fun put(url: String, body: String): HttpJsonResponse =
+        send(url, "PUT", body)
+
+    actual suspend fun patch(url: String, body: String): HttpJsonResponse =
+        send(url, "PATCH", body)
+
+    private fun send(url: String, method: String, body: String): HttpJsonResponse {
+        val requestBody = body.toRequestBody("application/json".toMediaType())
+        val request = Request.Builder()
+            .url(url)
+            .method(method, requestBody)
+            .build()
+        client.newCall(request).execute().use { response ->
+            return HttpJsonResponse(
+                statusCode = response.code,
+                body = response.body?.string() ?: "",
+            )
         }
     }
 }

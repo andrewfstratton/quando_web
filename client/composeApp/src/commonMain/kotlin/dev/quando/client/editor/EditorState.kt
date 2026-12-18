@@ -14,5 +14,8 @@ data class EditorState(
     val activeLayoutName: String = "landscape",
     val selection: EditorSelection? = null,
     val clipboardButton: Button? = null,
-    val clipboardRow: Row? = null
+    val clipboardRow: Row? = null,
+    val yaml: String = "",
+    val revision: String = "",
+    val file: String = ""
 )
