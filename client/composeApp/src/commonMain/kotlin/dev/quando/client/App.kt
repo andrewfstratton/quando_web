@@ -47,6 +47,7 @@ import dev.quando.client.editor.copySelected
 import dev.quando.client.editor.cutSelected
 import dev.quando.client.editor.deleteSelected
 import dev.quando.client.editor.pasteInto
+import dev.quando.client.editor.pushUndo
 import dev.quando.client.editor.selectedComponent
 import dev.quando.client.editor.staleRevisionPrompt
 import dev.quando.client.model.EditorSnapshotJson
@@ -381,6 +382,13 @@ private fun ControlModeScreen(
                             saveError.value = "Cannot save unsaved layout changes as YAML."
                             return@launch
                         }
+                        val preChange = EditorSnapshotForUndo(
+                            yaml = editorState.value.yaml,
+                            config = editorState.value.config,
+                            revision = editorState.value.revision,
+                            selection = editorState.value.selection,
+                            layout = editorState.value.activeLayoutName
+                        )
                         val result = controller.saveEditorYaml(
                             yaml = editorState.value.yaml,
                             revision = editorState.value.revision,
@@ -390,10 +398,12 @@ private fun ControlModeScreen(
                             conflictMessage.value = prompt
                         } else if (result.isSuccessful) {
                             val saved = EditorSnapshotJson.decode(result.body)
-                            editorState.value = editorState.value.copy(
-                                revision = saved.revision,
-                                file = saved.file.ifEmpty { editorState.value.file },
-                            )
+                            editorState.value = editorState.value
+                                .pushUndo(preChange)
+                                .copy(
+                                    revision = saved.revision,
+                                    file = saved.file.ifEmpty { editorState.value.file },
+                                )
                             saveError.value = null
                         } else {
                             saveError.value = result.body.ifBlank {
@@ -474,6 +484,13 @@ private fun ControlModeScreen(
                             button = selected.button,
                             changes = changes,
                         )
+                        val preChange = EditorSnapshotForUndo(
+                            yaml = editorState.value.yaml,
+                            config = editorState.value.config,
+                            revision = editorState.value.revision,
+                            selection = editorState.value.selection,
+                            layout = editorState.value.activeLayoutName
+                        )
                         saveScope.launch {
                             try {
                                 val response = controller.patchEditorComponent(payload)
@@ -483,11 +500,13 @@ private fun ControlModeScreen(
                                     componentError.value = response.body.ifBlank { "Save failed (${response.statusCode})" }
                                 } else {
                                     val saved = EditorSnapshotJson.decode(response.body)
-                                    editorState.value = editorState.value.copy(
-                                        config = saved.config,
-                                        revision = saved.revision,
-                                        yaml = "",
-                                    )
+                                    editorState.value = editorState.value
+                                        .pushUndo(preChange)
+                                        .copy(
+                                            config = saved.config,
+                                            revision = saved.revision,
+                                            yaml = "",
+                                        )
                                     loadedConfig.value = null
                                     editingComponent.value = null
                                     val snapshot = controller.loadEditorSnapshot()
