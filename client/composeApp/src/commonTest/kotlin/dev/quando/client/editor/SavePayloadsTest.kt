@@ -1,0 +1,33 @@
+package dev.quando.client.editor
+
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+import kotlin.test.Test
+import kotlin.test.assertTrue
+
+class SavePayloadsTest {
+    private val json = Json { encodeDefaults = false }
+
+    @Test
+    fun testPutPayloadSerialization() {
+        val put = PutConfigPayload(yaml = "orientation: landscape\n", revision = 5)
+        val encoded = json.encodeToString(put)
+        assertTrue(encoded.contains("\"revision\":5"))
+        assertTrue(encoded.contains("\"yaml\":\"orientation: landscape\\n\""))
+    }
+
+    @Test
+    fun testPatchPayloadSerialization() {
+        val patch = PatchConfigPayload(
+            revision = 5,
+            layout = "landscape",
+            row = 0,
+            button = 1,
+            changes = PatchConfigChanges(label = "New Label", weight = 150.0)
+        )
+        val encoded = json.encodeToString(patch)
+        assertTrue(encoded.contains("\"revision\":5"))
+        assertTrue(encoded.contains("\"layout\":\"landscape\""))
+        assertTrue(encoded.contains("\"label\":\"New Label\""))
+    }
+}
