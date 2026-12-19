@@ -98,3 +98,15 @@ compose.desktop {
         }
     }
 }
+
+// Stages the production browser bundle into the Go server's web root so the
+// server can serve it at /client. The destination is gitignored (see the
+// repository root .gitignore); run this task whenever the served bundle
+// should reflect the latest client sources.
+val copyWebClient by tasks.registering(Copy::class) {
+    group = "distribution"
+    description = "Copies the wasmJs browser distribution into ../web/client for the Go server"
+    dependsOn("wasmJsBrowserDistribution")
+    from(layout.buildDirectory.dir("dist/wasmJs/productionExecutable"))
+    into(rootProject.projectDir.resolve("../web/client"))
+}
