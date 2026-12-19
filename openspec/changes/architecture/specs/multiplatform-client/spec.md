@@ -33,15 +33,15 @@ The client MUST provide the same control-mode and edit-mode behavior on every su
 - **THEN** the same component operations are available: selection, move, resize, clipboard operations, undo/redo, and save
 
 ### Requirement: Component property editing
-In edit mode, clicking or tapping an already selected component, including by double clicking or double tapping it, MUST open its property editor. The first click or tap selects the component without sending its control action. Saved property changes MUST persist through the revision-based configuration API, while cancellation leaves the component unchanged.
+In edit mode, clicking or tapping a component MUST select it and open its property editor upon pointer release. Releasing a pointer after a drag gesture MUST reorder the component without opening the property editor. Saved property changes MUST persist through the revision-based configuration API, while cancellation leaves the component unchanged.
 
-#### Scenario: Edit a selected component
-- **WHEN** a user clicks or taps a selected button, game button, or label
-- **THEN** its current properties are available to edit and saving persists the changes
+#### Scenario: Edit a component on first click
+- **WHEN** a user clicks or taps a button, game button, or label in edit mode without dragging
+- **THEN** it is selected and its property editor opens upon pointer release
 
-#### Scenario: Double click or double tap
-- **WHEN** a user double clicks or double taps a component
-- **THEN** the component is selected and its property editor opens without activating the control
+#### Scenario: Drag reorders without opening editor
+- **WHEN** a user drags a component to a new position
+- **THEN** the component is reordered and selected without opening the property editor
 
 ### Requirement: Component drag reordering
 The client MUST let users drag a component to a new position within or across rows on every target. After a successful move, the selection MUST follow the moved component, and the pointer release ending the drag MUST NOT additionally select or open the component. A rejected move MUST leave the displayed layout unchanged.

@@ -50,6 +50,7 @@ import dev.quando.client.editor.cutSelected
 import dev.quando.client.editor.deleteSelected
 import dev.quando.client.editor.pasteInto
 import dev.quando.client.editor.pushUndo
+import dev.quando.client.editor.selectComponent
 import dev.quando.client.editor.selectedComponent
 import dev.quando.client.editor.staleRevisionPrompt
 import dev.quando.client.model.EditorSnapshotJson
@@ -699,11 +700,8 @@ private fun ControlModeScreen(
                 onSelectControl = { controlId ->
                     if (isEditMode.value) {
                         val selection = EditorSelection.ButtonSelection(controlId.layout, controlId.row, controlId.button)
-                        val (state, openEditor) = editorState.value.activateComponent(selection)
-                        editorState.value = state
-                        if (openEditor) {
-                            editingComponent.value = selection
-                        }
+                        editorState.value = editorState.value.selectComponent(selection)
+                        editingComponent.value = selection
                     }
                 },
                 onMoveComponent = { srcRow, srcBtn, tgtRow, tgtBtn, dropPos ->
