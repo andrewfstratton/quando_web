@@ -81,7 +81,8 @@ func run() error {
 			return nil
 		}
 		return ias
-	}, port, configMgr.ConfigJSON)
+	}, port)
+	webui.RegisterClientBundleHandlers(mux, "web")
 
 	registerConfigEditor(mux, configMgr.ActiveFilePath, "web")
 	registerConfigFileManager(mux, configMgr)

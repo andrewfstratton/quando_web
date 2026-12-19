@@ -11,26 +11,22 @@ import (
 	"quando_web/internal/server"
 )
 
-func TestPageHandlersServeDashboardAndClientWithoutRedirect(t *testing.T) {
+func TestPageHandlersServeDashboardWithoutRedirect(t *testing.T) {
 	webDir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(webDir, "server.html"), []byte("dashboard {{SERVER_URL}}"), 0600); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(webDir, "index.html"), []byte("client {{CONFIG_JSON}}"), 0600); err != nil {
 		t.Fatal(err)
 	}
 
 	mux := http.NewServeMux()
 	RegisterPageHandlers(mux, webDir, func(*http.Request) []server.InterfaceAddress {
 		return []server.InterfaceAddress{{Name: "Wired (Ethernet 5)", IP: "192.0.2.1"}}
-	}, "8080", func() []byte { return []byte(`{"buttons":[]}`) })
+	}, "8080")
 
 	tests := []struct {
 		path string
 		want string
 	}{
 		{path: "/", want: `dashboard http://192.0.2.1:8080`},
-		{path: "/client", want: `client <script>window.layoutConfig={"buttons":[]};</script>`},
 	}
 
 	for _, test := range tests {
@@ -69,7 +65,7 @@ func TestDashboardPageShowsNetworksAndQRWithoutController(t *testing.T) {
 			{Name: "Wired (Ethernet 5)", IP: "192.0.2.1"},
 			{Name: "Wi-Fi", IP: "172.18.208.117"},
 		}
-	}, "8080", func() []byte { return []byte(`{"buttons":[]}`) })
+	}, "8080")
 
 	recorder := httptest.NewRecorder()
 	mux.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "http://192.0.2.1:8080/", nil))
@@ -100,7 +96,7 @@ func TestAccessAPIEndpointReturnsNetworks(t *testing.T) {
 	webDir := filepath.Join("..", "..", "web")
 	RegisterPageHandlers(mux, webDir, func(*http.Request) []server.InterfaceAddress {
 		return []server.InterfaceAddress{{Name: "Wired (Ethernet 5)", IP: "192.0.2.1"}}
-	}, "8080", func() []byte { return nil })
+	}, "8080")
 
 	recorder := httptest.NewRecorder()
 	mux.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "/api/access", nil))
@@ -118,7 +114,7 @@ func TestHotspotAPIEndpoint(t *testing.T) {
 	webDir := filepath.Join("..", "..", "web")
 	RegisterPageHandlers(mux, webDir, func(*http.Request) []server.InterfaceAddress {
 		return []server.InterfaceAddress{{Name: "Wired (Ethernet 5)", IP: "192.0.2.1"}}
-	}, "8080", func() []byte { return nil })
+	}, "8080")
 
 	recorder := httptest.NewRecorder()
 	request := httptest.NewRequest(http.MethodPost, "/api/hotspot", strings.NewReader(`{"action":"stop"}`))
@@ -132,49 +128,30 @@ func TestHotspotAPIEndpoint(t *testing.T) {
 	}
 }
 
-func TestClientPageShowsControlsAndFeedbackWithoutServerDashboard(t *testing.T) {
+func TestClientRouteServesComposeBundleInsteadOfLegacyTemplate(t *testing.T) {
+	webDir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(webDir, "server.html"), []byte("dashboard"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	stageClientBundle(t, webDir)
+
 	mux := http.NewServeMux()
-	webDir := filepath.Join("..", "..", "web")
 	RegisterPageHandlers(mux, webDir, func(*http.Request) []server.InterfaceAddress {
 		return []server.InterfaceAddress{{Name: "Wired (Ethernet 5)", IP: "192.0.2.1"}}
-	}, "8080", func() []byte { return []byte(`{"orientation":"landscape"}`) })
+	}, "8080")
+	RegisterClientBundleHandlers(mux, webDir)
 
 	recorder := httptest.NewRecorder()
 	mux.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "/client", nil))
 
-	body := recorder.Body.String()
-	for _, want := range []string{
-		`<title>Quando Controller</title>`,
-		`id="status-bar"`,
-		`id="status-text">Server</span>`,
-		`id="gamepad-indicator"`,
-		`Gamepad</span>`,
-		`id="layout-container"`,
-		`id="error-toast"`,
-		`window.layoutConfig={"orientation":"landscape"};`,
-		`src="js/ws.js"`,
-		`id="menu-container"`,
-		`id="menu-button"`,
-		`id="mode-control-btn"`,
-		`id="mode-edit-btn"`,
-		`id="menu-open"`,
-		`id="menu-save-as"`,
-		`id="menu-delete"`,
-		`id="button-dialog"`,
-		`value="game_button"`,
-		`name="gamepad_input"`,
-		`value="Home"`,
-		`id="button-save" disabled`,
-		`Fill Colour`,
-		`name="color" type="color"`,
-	} {
-		if !strings.Contains(body, want) {
-			t.Errorf("client page does not contain %q", want)
-		}
+	if recorder.Code != http.StatusOK {
+		t.Fatalf("GET /client returned status %d, want %d", recorder.Code, http.StatusOK)
 	}
-	for _, unwanted := range []string{"network-select", "SERVER_URL", `src="/log"`, "Quando Server", `name="threshold"`, `>Mode:</span>`} {
-		if strings.Contains(body, unwanted) {
-			t.Errorf("client page unexpectedly contains %q", unwanted)
-		}
+	body := recorder.Body.String()
+	if !strings.Contains(body, "quando-client.js") {
+		t.Errorf("GET /client body does not reference the Compose bundle: %q", body)
+	}
+	if strings.Contains(body, "window.layoutConfig") {
+		t.Errorf("GET /client still injects the legacy layoutConfig template")
 	}
 }
