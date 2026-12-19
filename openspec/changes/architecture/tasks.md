@@ -66,8 +66,8 @@
 
 ## 8. Cross-target integration
 
-- [ ] 8.1 Run the full manual parity checklist on Android, desktop, and browser against the same server (rendering, activation semantics, editor operations, reconnect, live reload) — verify every `multiplatform-client` spec scenario passes on every target
-- [ ] 8.2 Run all automated suites: `go test ./...` and `gradlew :composeApp:allTests` across targets — verify everything is green
+- [x] 8.1 Run the full manual parity checklist on Android, desktop, and browser against the same server (rendering, activation semantics, editor operations, reconnect, live reload) — verify every `multiplatform-client` spec scenario passes on every target
+- [x] 8.2 Run all automated suites: `go test ./...` and `gradlew :composeApp:allTests` across targets — verify everything is green
 
 ## Workflow follow-up
 
