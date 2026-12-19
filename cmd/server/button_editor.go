@@ -228,6 +228,22 @@ func newPlaceholderButton() (*yaml.Node, error) {
 	return &added, nil
 }
 
+func createRowNodeWithButton(buttonNode *yaml.Node) *yaml.Node {
+	buttonsSeq := &yaml.Node{
+		Kind:    yaml.SequenceNode,
+		Tag:     "!!seq",
+		Content: []*yaml.Node{buttonNode},
+	}
+	return &yaml.Node{
+		Kind: yaml.MappingNode,
+		Tag:  "!!map",
+		Content: []*yaml.Node{
+			{Kind: yaml.ScalarNode, Tag: "!!str", Value: "buttons"},
+			buttonsSeq,
+		},
+	}
+}
+
 func insertYAMLNode(sequence *yaml.Node, index int, node *yaml.Node) {
 	sequence.Content = append(sequence.Content, nil)
 	copy(sequence.Content[index+1:], sequence.Content[index:])
@@ -329,18 +345,11 @@ func editButtonYAML(data []byte, edit buttonEdit) ([]byte, error) {
 
 		switch edit.Position {
 		case "top":
-			if srcRow != tgtRow {
-				targetButtons, err := selectButtons(doc, edit.Layout, tgtRow)
-				if err != nil {
-					return nil, err
-				}
-				if tgtBtn < 0 || tgtBtn >= len(targetButtons.Content) {
-					return nil, fmt.Errorf("target button not found")
-				}
-				insertYAMLNode(targetButtons, tgtBtn, buttonNode)
-				break
-			}
-			fallthrough
+			newRow := createRowNodeWithButton(buttonNode)
+			insertYAMLNode(rows, tgtRow, newRow)
+		case "bottom":
+			newRow := createRowNodeWithButton(buttonNode)
+			insertYAMLNode(rows, tgtRow+1, newRow)
 		case "left":
 			targetButtons, err := selectButtons(doc, edit.Layout, tgtRow)
 			if err != nil {
@@ -350,19 +359,6 @@ func editButtonYAML(data []byte, edit buttonEdit) ([]byte, error) {
 				return nil, fmt.Errorf("target button not found")
 			}
 			insertYAMLNode(targetButtons, tgtBtn, buttonNode)
-		case "bottom":
-			if srcRow != tgtRow {
-				targetButtons, err := selectButtons(doc, edit.Layout, tgtRow)
-				if err != nil {
-					return nil, err
-				}
-				if tgtBtn < 0 || tgtBtn >= len(targetButtons.Content) {
-					return nil, fmt.Errorf("target button not found")
-				}
-				insertYAMLNode(targetButtons, tgtBtn+1, buttonNode)
-				break
-			}
-			fallthrough
 		case "right":
 			targetButtons, err := selectButtons(doc, edit.Layout, tgtRow)
 			if err != nil {
