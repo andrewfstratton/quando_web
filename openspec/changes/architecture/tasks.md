@@ -53,8 +53,8 @@
 ## 6. Server delivery of the browser bundle
 
 - [x] 6.1 Add a Gradle task copying `wasmJsBrowserDistribution` output into `web/client/` — verify `web/client/index.html` exists after running the task
-- [ ] 6.2 Implement the bundle handler in `internal/webui`: serve `index.html` at `/client` and `/client/`, assets under `/client/*`, `Content-Type: application/wasm` for `.wasm` files, `Cache-Control: no-store` — verify Go tests assert file serving, content types, and headers against the built dist
-- [ ] 6.3 Implement the fallback page when `web/client/` is missing ("browser client not built" with build instructions) — verify a Go test covers the unbuilt case and the fallback is served
+- [x] 6.2 Implement the bundle handler in `internal/webui`: serve `index.html` at `/client` and `/client/`, assets under `/client/*`, `Content-Type: application/wasm` for `.wasm` files, `Cache-Control: no-store` — verify Go tests assert file serving, content types, and headers against the built dist
+- [x] 6.3 Implement the fallback page when `web/client/` is missing ("browser client not built" with build instructions) — verify a Go test covers the unbuilt case and the fallback is served
 - [ ] 6.4 Replace the `/client` template handler (drop `window.layoutConfig` injection) and adjust routing in `cmd/server/main.go` — verify `CGO_ENABLED=0 go build -tags=win ./cmd/server/` and `go test ./...` pass, and the served bundle renders controls fetched via `GET /api/config` in a browser
 - [ ] 6.5 Document the build/run order in the README (Gradle web build before `go build`, run commands) — verify the documented commands run as written from a clean checkout
 
