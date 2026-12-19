@@ -21,16 +21,25 @@ Quando Web is a lightweight remote input controller and web server for Windows t
 
 ## Build & Run
 
-### Server
-Requires Go on Windows (input simulation uses robotgo). Build the server from the repository root:
+### Build & Run Order (Server with Web Client)
 
-```powershell
-go build -tags=win ./cmd/server/
-```
+To build and run the Go server along with the web client bundle:
 
-The `win` build tag selects the Windows input-simulation backend (the same flags as `run.bat` / `.air.toml`).
+1. **Build and stage the browser client** (optional if you only run native apps, but required for `/client` in the browser):
+   ```powershell
+   cd client
+   $env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr"
+   .\gradlew :composeApp:copyWebClient
+   cd ..
+   ```
+   This compiles the Compose Kotlin/Wasm distribution and copies it into `web/client/`. If this step is skipped, navigating to `/client` will display a fallback page with instructions.
 
-Run the resulting `server.exe` from the repository root so it can locate `config.yaml` and the static assets in `web/`. The server then runs in the system tray; see [Runtime Behavior](#runtime-behavior) for details.
+2. **Build and run the server**:
+   ```powershell
+   go build -tags=win ./cmd/server/
+   .\server.exe
+   ```
+   Run `server.exe` from the repository root so it can locate `config.yaml` and the static assets in `web/`. The server then runs in the system tray; see [Runtime Behavior](#runtime-behavior) for details.
 
 ### Client (Compose Multiplatform)
 Requires:
@@ -38,12 +47,22 @@ Requires:
 - **Gradle**: Built-in wrapper (`./gradlew`) in the `client/` directory.
 - **Android SDK**: Required for Android builds (`minSdk 26`, `compileSdk 37`).
 
-Build and test from the `client/` directory:
+Build, run, and test from the `client/` directory:
 ```powershell
 cd client
 $env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr"
+
+# Run tests across targets
 .\gradlew :composeApp:allTests
-.\gradlew :composeApp:assembleAndroidMain :androidApp:assembleDebug :composeApp:run
+
+# Desktop app
+.\gradlew :composeApp:run
+
+# Android app
+.\gradlew :composeApp:assembleAndroidMain :androidApp:assembleDebug
+
+# Stage web client bundle for server
+.\gradlew :composeApp:copyWebClient
 ```
 
 ---
