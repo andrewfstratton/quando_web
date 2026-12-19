@@ -1,6 +1,4 @@
 schema: spec-driven
-rules:
-  - "Always run 'git add' on any newly created or modified code files immediately after writing them."
 githubCopilot:
   cloudAgent: true
 
@@ -38,6 +36,8 @@ githubCopilot:
 operations:
   apply:
     guidance:
+      - Always run 'git add' on any newly created or modified code files
+        immediately after writing them.
       - Implement exactly one commit's worth of task-list work per turn, then stop.
       - Commit that chunk with a short imperative message before ending the turn.
       - If the next task is larger than one commit, split it into smaller commits
