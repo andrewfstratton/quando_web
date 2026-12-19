@@ -1,4 +1,6 @@
 schema: spec-driven
+rules:
+  - "Always run 'git add' on any newly created or modified code files immediately after writing them."
 githubCopilot:
   cloudAgent: true
 

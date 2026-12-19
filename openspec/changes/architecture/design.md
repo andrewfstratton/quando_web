@@ -85,7 +85,7 @@ The standard 17-button mapping and `gamepad_input` name resolution live in `comm
 
 ### 10. Server address configuration
 
-Native targets get a settings dialog with a host/port field and a Connect action; the last address persists via Android SharedPreferences and desktop `java.util.prefs`. The browser build derives `ws://`/`wss://` from its serving origin with no configuration UI, per the spec.
+Native targets open the control panel immediately on launch — no address-entry gate. The client auto-connects to the last used server: the most recent entry of the persisted connection history, falling back to the saved address, then `127.0.0.1:80`. A pending or failed connection keeps the panel visible with the server status light red; the connection dialog (server light or hamburger menu) offers a host/port field and a list of previous connections with last-attempt and last-success dates. Every connect records an attempt and every successful open records the last-success date. The history persists as one line per address (`host<TAB>port<TAB>lastAttemptedAtMillis[<TAB>lastSuccessAtMillis]`, most recent first, deduped by host:port) via Android SharedPreferences and desktop `java.util.prefs`; the shared format/parse/record logic lives in `commonMain` with `commonTest` coverage, and the platform seams only store/read the raw string. The browser build derives `ws://`/`wss://` from its serving origin with no configuration UI, per the spec.
 
 ### 11. Toolchain
 

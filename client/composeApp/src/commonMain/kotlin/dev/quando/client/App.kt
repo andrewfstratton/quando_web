@@ -31,6 +31,11 @@ import dev.quando.client.connection.ConnectionStatus
 import dev.quando.client.connection.DEFAULT_SERVER_HOST
 import dev.quando.client.connection.DEFAULT_SERVER_PORT
 import dev.quando.client.connection.ServerAddress
+import dev.quando.client.connection.formatConnectionHistory
+import dev.quando.client.connection.parseConnectionHistory
+import dev.quando.client.connection.recordAttemptedConnection
+import dev.quando.client.connection.recordSuccessfulConnection
+import dev.quando.client.connection.systemClock
 import dev.quando.client.control.ButtonBehaviorMachine
 import dev.quando.client.control.ControlId
 import dev.quando.client.control.WebSocketActionSink
@@ -60,6 +65,7 @@ import dev.quando.client.seams.GamepadListener
 import dev.quando.client.seams.GamepadSource
 import dev.quando.client.seams.currentSameOriginAddress
 import dev.quando.client.seams.supportsAddressConfiguration
+import dev.quando.client.ui.ConnectionDialog
 import dev.quando.client.ui.ControlModeView
 import dev.quando.client.ui.TopNavBar
 import kotlinx.coroutines.delay
@@ -91,23 +97,29 @@ fun QuandoApp() {
 }
 
 /**
- * Native connection flow: the settings screen comes first (pre-filled with
- * the saved or default address), then a status screen once the user
- * connects. Server errors surface as a transient toast, matching the legacy
- * web client.
+ * Native connection flow: the control panel opens immediately on launch and
+ * connects to the last used server — the most recent entry of the persisted
+ * connection history, falling back to the saved address, then the default
+ * `127.0.0.1:80`. No address-entry gate blocks startup; a pending or failed
+ * connection keeps the panel visible with the server light red. The
+ * connection dialog (server light or hamburger menu) changes the address or
+ * picks a previous connection. Every connect records an attempt and every
+ * successful open records the last-success date in the persisted history.
  */
 @Composable
 private fun ServerAddressFlow() {
     val persistence = remember { AddressPersistence() }
-    val saved = remember { persistence.getSavedAddress(DEFAULT_SERVER_HOST, DEFAULT_SERVER_PORT) }
+    val clock = remember { systemClock() }
 
     val statusState = remember { mutableStateOf(ConnectionStatus.DISCONNECTED) }
     val errorState = remember { mutableStateOf<String?>(null) }
     val configState = remember { mutableStateOf<Config?>(null) }
+    val historyState = remember {
+        mutableStateOf(parseConnectionHistory(persistence.loadConnectionHistory()))
+    }
     var controller by remember { mutableStateOf<ConnectionController?>(null) }
-    var lastAddress by remember { mutableStateOf<ServerAddress?>(null) }
-    var hostText by remember { mutableStateOf(saved.first) }
-    var portText by remember { mutableStateOf(saved.second.toString()) }
+    var currentAddress by remember { mutableStateOf<ServerAddress?>(null) }
+    var connectionDialogOpen by remember { mutableStateOf(false) }
 
     val listener = remember {
         object : ConnectionStateListener {
@@ -121,9 +133,69 @@ private fun ServerAddressFlow() {
         }
     }
 
+    fun persistHistory() {
+        persistence.saveConnectionHistory(formatConnectionHistory(historyState.value))
+    }
+
+    /**
+     * Connects to [address]: stops any previous controller, records the
+     * attempt in the history, saves the address, and opens the connection.
+     */
+    fun connectTo(address: ServerAddress) {
+        val port = address.port ?: DEFAULT_SERVER_PORT
+        controller?.stop()
+        currentAddress = address
+        statusState.value = ConnectionStatus.DISCONNECTED
+        errorState.value = null
+        configState.value = null
+        persistence.saveAddress(address.host, port)
+        historyState.value = recordAttemptedConnection(
+            historyState.value, address.host, port, clock.nowMillis(),
+        )
+        persistHistory()
+        val next = ConnectionController(
+            address,
+            listener,
+            onConfig = { configState.value = it },
+        )
+        controller = next
+        next.connect()
+    }
+
     // Stop the connection when the flow leaves the composition.
     DisposableEffect(Unit) {
         onDispose { controller?.stop() }
+    }
+
+    // Auto-connect on launch: the most recent history entry is the last
+    // used server; without history fall back to the saved address (which
+    // itself defaults to 127.0.0.1:80).
+    LaunchedEffect(Unit) {
+        val initial = historyState.value.firstOrNull()
+            ?.let { ServerAddress(it.host, it.port) }
+            ?: run {
+                val (host, port) = persistence.getSavedAddress(
+                    DEFAULT_SERVER_HOST, DEFAULT_SERVER_PORT,
+                )
+                ServerAddress(host, port)
+            }
+        connectTo(initial)
+    }
+
+    // Record the last-success date whenever the connection opens.
+    LaunchedEffect(statusState.value) {
+        if (statusState.value == ConnectionStatus.CONNECTED) {
+            val address = currentAddress
+            if (address != null) {
+                historyState.value = recordSuccessfulConnection(
+                    historyState.value,
+                    address.host,
+                    address.port ?: DEFAULT_SERVER_PORT,
+                    clock.nowMillis(),
+                )
+                persistHistory()
+            }
+        }
     }
 
     // Transient error toast: clears 3 s after the message arrives.
@@ -135,68 +207,80 @@ private fun ServerAddressFlow() {
     }
 
     val active = controller
-    if (active == null) {
-        ServerAddressScreen(
-            initialHost = hostText,
-            initialPortText = portText,
-            onConnect = { address ->
-                val port = address.port ?: DEFAULT_SERVER_PORT
-                persistence.saveAddress(address.host, port)
-                hostText = address.host
-                portText = port.toString()
-                lastAddress = address
-                statusState.value = ConnectionStatus.DISCONNECTED
-                configState.value = null
-                val next = ConnectionController(
-                    address,
-                    listener,
-                    onConfig = { configState.value = it },
-                )
-                controller = next
-                next.connect()
-            },
+    val config = configState.value
+    if (statusState.value == ConnectionStatus.CONNECTED && config != null && active != null) {
+        ControlModeScreen(
+            config,
+            active,
+            statusState.value,
+            onOpenConnectionDialog = { connectionDialogOpen = true },
         )
     } else {
-        val config = configState.value
-        if (statusState.value == ConnectionStatus.CONNECTED && config != null) {
-            ControlModeScreen(config, active, statusState.value)
-        } else {
-            ConnectionStatusScreen(
-                address = lastAddress,
-                status = statusState.value,
-                onChangeAddress = {
-                    active.stop()
-                    controller = null
-                    statusState.value = ConnectionStatus.DISCONNECTED
-                    configState.value = null
-                },
-            )
-        }
+        ServerOfflinePanel(
+            address = currentAddress,
+            status = statusState.value,
+            error = errorState.value,
+            onOpenConnectionDialog = { connectionDialogOpen = true },
+        )
+    }
+
+    if (connectionDialogOpen) {
+        ConnectionDialog(
+            currentAddress = currentAddress,
+            history = historyState.value,
+            onDismiss = { connectionDialogOpen = false },
+            onConnect = { address ->
+                connectionDialogOpen = false
+                connectTo(address)
+            },
+        )
     }
 }
 
-/** Status screen shown after connecting: live status plus address change. */
+/**
+ * Panel shown while the connection is pending, failed, or the configuration
+ * has not arrived yet: the full app chrome (top bar with the server light —
+ * red unless connected — and the connection-dialog triggers) around a
+ * status message. Keeps the control panel visible on launch and on failed
+ * connects instead of gating on address entry.
+ */
 @Composable
-private fun ConnectionStatusScreen(
+private fun ServerOfflinePanel(
     address: ServerAddress?,
     status: ConnectionStatus,
-    onChangeAddress: () -> Unit,
+    error: String?,
+    onOpenConnectionDialog: () -> Unit,
 ) {
-    val url = address?.webSocketUrl() ?: ""
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-    ) {
-        when (status) {
-            ConnectionStatus.CONNECTED -> Text("Connected to $url")
-            ConnectionStatus.DISCONNECTED -> Text("Connecting to $url…")
-        }
-        Spacer(Modifier.height(16.dp))
-        Button(onClick = onChangeAddress) {
-            Text("Change server address")
+    Column(modifier = Modifier.fillMaxSize()) {
+        TopNavBar(
+            isEditMode = false,
+            onToggleEditMode = { },
+            connectionStatus = status,
+            gamepadConnected = false,
+            editorState = null,
+            onServerStatusClick = onOpenConnectionDialog,
+        )
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            val url = address?.webSocketUrl() ?: DEFAULT_SERVER_HOST
+            when (status) {
+                ConnectionStatus.CONNECTED -> Text("Connected to $url — loading configuration…")
+                ConnectionStatus.DISCONNECTED -> Text("Connecting to $url…")
+            }
+            val message = error
+            if (message != null) {
+                Spacer(Modifier.height(8.dp))
+                Text(text = message, color = MaterialTheme.colorScheme.error)
+            }
+            Spacer(Modifier.height(16.dp))
+            Button(onClick = onOpenConnectionDialog) {
+                Text("Change server address")
+            }
         }
     }
 }
@@ -280,6 +364,8 @@ private fun ControlModeScreen(
     config: Config,
     controller: ConnectionController,
     connectionStatus: ConnectionStatus,
+    /** Opens the connection dialog; null keeps the server light inert (browser build). */
+    onOpenConnectionDialog: (() -> Unit)? = null,
 ) {
     // One machine per connection: its sink dispatches resolved actions
     // through the live controller, which silently drops frames while no
@@ -371,6 +457,7 @@ private fun ControlModeScreen(
             connectionStatus = connectionStatus,
             gamepadConnected = gamepadConnectedState.value,
             editorState = editorState.value,
+            onServerStatusClick = onOpenConnectionDialog,
             onUndo = {
                 val current = EditorSnapshotForUndo(
                     yaml = editorState.value.yaml,

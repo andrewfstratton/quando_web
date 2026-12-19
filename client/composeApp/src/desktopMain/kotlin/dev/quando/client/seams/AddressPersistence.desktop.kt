@@ -23,4 +23,15 @@ actual class AddressPersistence actual constructor() {
         prefs.putInt("port", port)
         prefs.flush()
     }
+
+    actual fun loadConnectionHistory(): String = prefs.get(KEY_HISTORY, "")
+
+    actual fun saveConnectionHistory(text: String) {
+        prefs.put(KEY_HISTORY, text)
+        prefs.flush()
+    }
+
+    private companion object {
+        const val KEY_HISTORY = "history"
+    }
 }

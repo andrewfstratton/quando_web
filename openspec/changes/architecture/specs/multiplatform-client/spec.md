@@ -119,6 +119,36 @@ The Android and desktop clients MUST allow the user to specify the address of th
 - **WHEN** the browser build loads
 - **THEN** it connects to the WebSocket endpoint of the server that served it, with no user configuration required
 
+### Requirement: Immediate connection at startup
+The native clients MUST open the control panel immediately on launch and MUST attempt to connect to the last used server address without requiring user input, falling back to port 80 on the default host when no address has been used before. A pending or failed connection MUST NOT block the control panel: the client keeps the panel visible and indicates the failure with the server status light.
+
+#### Scenario: Startup connects to the last used server
+- **WHEN** a user launches the Android or desktop client
+- **THEN** the control panel opens immediately and the client attempts to connect to the last used server address
+
+#### Scenario: First launch uses the default address
+- **WHEN** the client launches without a previously used server address
+- **THEN** it attempts to connect to the default server address
+
+#### Scenario: Failed connection keeps the control panel visible
+- **WHEN** the startup connection fails
+- **THEN** the control panel stays open and the server status light shows the connection as failed
+
+### Requirement: Persisted connection history
+The native clients MUST persist the details of every attempted server connection client-side, including the date of the last successful connection to each address, and MUST let the user pick from previous connections instead of retyping an address.
+
+#### Scenario: Attempts are recorded
+- **WHEN** the client attempts to connect to a server address, including the automatic startup connect
+- **THEN** the address is recorded in the persisted connection history
+
+#### Scenario: Last success date is recorded
+- **WHEN** a connection to a server address opens successfully
+- **THEN** the history records the last successful connection date for that address
+
+#### Scenario: User picks a previous connection
+- **WHEN** the user opens the connection dialog on the Android or desktop client
+- **THEN** previous connections are listed with their last attempt date and, when the address ever connected successfully, its last success date, and selecting one connects to it
+
 ### Requirement: Connection status indication
 The client MUST display the current server connection status and update it when the connection state changes.
 

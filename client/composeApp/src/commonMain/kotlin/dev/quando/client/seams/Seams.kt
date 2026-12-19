@@ -62,13 +62,24 @@ expect class GamepadSource(listener: GamepadListener) {
 expect class AddressPersistence() {
     fun getSavedAddress(defaultHost: String, defaultPort: Int): Pair<String, Int>
     fun saveAddress(host: String, port: Int)
+
+    /**
+     * Raw text of the persisted connection history, or empty when nothing
+     * was recorded yet. Parsing lives in common code
+     * ([parseConnectionHistory](dev.quando.client.connection.parseConnectionHistory))
+     * so the platform seams only store and read strings.
+     */
+    fun loadConnectionHistory(): String
+
+    /** Persists [text] as the connection history, replacing any previous record. */
+    fun saveConnectionHistory(text: String)
 }
 
 /**
- * True on native targets (Android/desktop), where the user configures the
- * server address on a settings screen; false on the browser build, which
- * connects to the server that serves it with no configuration UI (per the
- * `multiplatform-client` spec).
+ * True on native targets (Android/desktop), where the user can change the
+ * server address or pick a previous connection in the connection dialog;
+ * false on the browser build, which connects to the server that serves it
+ * with no configuration UI (per the `multiplatform-client` spec).
  */
 expect val supportsAddressConfiguration: Boolean
 

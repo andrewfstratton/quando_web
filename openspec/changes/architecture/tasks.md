@@ -18,9 +18,11 @@
 
 ## 3. Server address configuration for native targets
 
-- [x] 3.1 Implement a server-address settings screen (host/port field + Connect action) in commonMain — verify the desktop app launches, accepts an address, and connects to a running server
+- [x] 3.1 Open the control panel immediately on launch with no address-entry gate: auto-connect to the last used server (most recent persisted connection history entry, falling back to the saved address, then `127.0.0.1:80`), keeping the panel visible with a red server light while connecting or on failure — verify the desktop app launches without an address-entry step and connects to a running server
 - [x] 3.2 Wire address persistence per platform: Android SharedPreferences actual, desktop `java.util.prefs` actual — verify the configured address survives an app restart on both targets
 - [x] 3.3 Implement same-origin address derivation in wasmJs with no configuration UI — verify the browser dist connects to the server that serves it with zero user configuration
+- [x] 3.4 Implement the connection dialog (host/port entry plus previous-connections list) opened from the server status light or the hamburger menu — verify the user can connect to a new address or pick a previous connection
+- [x] 3.5 Persist the connection history client-side (one line per address: host, port, last attempt, last success date; most recent first, deduped by host:port) with shared format/parse/record logic in `commonMain` — verify `commonTest` covers the format, malformed-line skipping, attempt/success recording, and UTC date rendering, and the history survives an app restart
 
 ## 4. Control mode port
 

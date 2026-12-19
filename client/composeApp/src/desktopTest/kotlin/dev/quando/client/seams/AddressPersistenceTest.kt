@@ -49,10 +49,46 @@ class AddressPersistenceTest {
         }
     }
 
+    @Test
+    fun connectionHistoryRoundTripsThroughFreshInstance() {
+        val prefs = node()
+        val originalHistory = prefs.get("history", null)
+
+        try {
+            val text = "127.0.0.1\t80\t1000\t2000\nexample.com\t8080\t3000"
+            AddressPersistence().saveConnectionHistory(text)
+
+            assertEquals(text, AddressPersistence().loadConnectionHistory())
+        } finally {
+            restoreHistory(originalHistory)
+        }
+    }
+
+    @Test
+    fun connectionHistoryDefaultsToEmptyWhenNothingSaved() {
+        val prefs = node()
+        val originalHistory = prefs.get("history", null)
+
+        try {
+            prefs.remove("history")
+            prefs.flush()
+
+            assertEquals("", AddressPersistence().loadConnectionHistory())
+        } finally {
+            restoreHistory(originalHistory)
+        }
+    }
+
     private fun restore(host: String?, port: Int) {
         val prefs = node()
         if (host != null) prefs.put("host", host) else prefs.remove("host")
         if (port != ABSENT) prefs.putInt("port", port) else prefs.remove("port")
+        prefs.flush()
+    }
+
+    private fun restoreHistory(original: String?) {
+        val prefs = node()
+        if (original != null) prefs.put("history", original) else prefs.remove("history")
         prefs.flush()
     }
 

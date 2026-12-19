@@ -193,10 +193,10 @@ actual class GamepadSource actual constructor(private val listener: GamepadListe
 }
 
 /**
- * AddressPersistence implementation for wasmJs.
- * For browser targets, address persistence is handled via localStorage or session,
- * but same-origin derivation means no configuration UI is needed (per spec).
- * This is a no-op implementation since browser derives address from serving origin.
+ * AddressPersistence implementation for wasmJs, backed by localStorage.
+ * The browser build derives its address from the serving origin (no
+ * configuration UI, per spec), but the seam still stores the address and
+ * the connection history so the shared contract holds on every target.
  */
 actual class AddressPersistence actual constructor() {
     actual fun getSavedAddress(defaultHost: String, defaultPort: Int): Pair<String, Int> {
@@ -210,6 +210,17 @@ actual class AddressPersistence actual constructor() {
     actual fun saveAddress(host: String, port: Int) {
         window.localStorage.setItem("quando_host", host)
         window.localStorage.setItem("quando_port", port.toString())
+    }
+
+    actual fun loadConnectionHistory(): String =
+        window.localStorage.getItem(KEY_HISTORY) ?: ""
+
+    actual fun saveConnectionHistory(text: String) {
+        window.localStorage.setItem(KEY_HISTORY, text)
+    }
+
+    private companion object {
+        const val KEY_HISTORY = "quando_history"
     }
 }
 

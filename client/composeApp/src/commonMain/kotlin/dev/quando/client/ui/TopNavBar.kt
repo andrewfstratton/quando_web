@@ -53,6 +53,8 @@ fun TopNavBar(
     gamepadConnected: Boolean,
     editorState: EditorState?,
     editorBusy: Boolean = false,
+    /** Opens the connection dialog (change address / pick a previous one). */
+    onServerStatusClick: (() -> Unit)? = null,
     onOpenMenu: (() -> Unit)? = null,
     onUndo: (() -> Unit)? = null,
     onRedo: (() -> Unit)? = null,
@@ -142,7 +144,8 @@ fun TopNavBar(
         ) {
             StatusIndicator(
                 label = "Server",
-                isConnected = connectionStatus == ConnectionStatus.CONNECTED
+                isConnected = connectionStatus == ConnectionStatus.CONNECTED,
+                onClick = onServerStatusClick,
             )
             StatusIndicator(
                 label = "Gamepad",
@@ -205,7 +208,7 @@ fun TopNavBar(
                         text = { Text("Settings / Server Address") },
                         onClick = {
                             menuExpanded = false
-                            onOpenMenu?.invoke()
+                            (onServerStatusClick ?: onOpenMenu)?.invoke()
                         }
                     )
                     DropdownMenuItem(
@@ -222,11 +225,28 @@ fun TopNavBar(
     }
 }
 
+/**
+ * Center status light. When [onClick] is provided (the Server light on
+ * native targets) the indicator opens the connection dialog instead of
+ * being purely informational.
+ */
 @Composable
-private fun StatusIndicator(label: String, isConnected: Boolean) {
+private fun StatusIndicator(
+    label: String,
+    isConnected: Boolean,
+    onClick: (() -> Unit)? = null,
+) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp)
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = if (onClick != null) {
+            Modifier
+                .clip(RoundedCornerShape(6.dp))
+                .clickable(onClick = onClick)
+                .padding(horizontal = 4.dp, vertical = 2.dp)
+        } else {
+            Modifier
+        },
     ) {
         Box(
             modifier = Modifier
