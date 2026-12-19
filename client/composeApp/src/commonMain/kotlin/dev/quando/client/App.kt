@@ -35,6 +35,7 @@ import dev.quando.client.control.ButtonBehaviorMachine
 import dev.quando.client.control.ControlId
 import dev.quando.client.control.WebSocketActionSink
 import dev.quando.client.editor.ComponentEditor
+import dev.quando.client.editor.DropPosition
 import dev.quando.client.editor.EditorSelection
 import dev.quando.client.editor.EditorSnapshotForUndo
 import dev.quando.client.editor.EditorState
@@ -688,6 +689,49 @@ private fun ControlModeScreen(
                         if (openEditor) {
                             editingComponent.value = selection
                         }
+                    }
+                },
+                onMoveComponent = { srcRow, srcBtn, tgtRow, tgtBtn, dropPos ->
+                    val sel = editorState.value.selection as? EditorSelection.ButtonSelection
+                    val layoutName = sel?.layout ?: editorState.value.activeLayoutName
+                    val preChange = EditorSnapshotForUndo(
+                        yaml = editorState.value.yaml,
+                        config = editorState.value.config,
+                        revision = editorState.value.revision,
+                        selection = editorState.value.selection,
+                        layout = editorState.value.activeLayoutName
+                    )
+                    val positionStr = when (dropPos) {
+                        DropPosition.Top -> "top"
+                        DropPosition.Bottom -> "bottom"
+                        DropPosition.Left -> "left"
+                        DropPosition.Right -> "right"
+                    }
+                    val payload = PatchConfigPayload(
+                        revision = editorState.value.revision,
+                        layout = layoutName,
+                        row = srcRow,
+                        button = srcBtn,
+                        targetRow = tgtRow,
+                        targetButton = tgtBtn,
+                        position = positionStr
+                    )
+                    saveScope.launch {
+                        try {
+                            val response = controller.patchEditorComponent(payload)
+                            if (response.isSuccessful) {
+                                val saved = EditorSnapshotJson.decode(response.body)
+                                editorState.value = editorState.value
+                                    .pushUndo(preChange)
+                                    .copy(config = saved.config, revision = saved.revision)
+                                val snapshot = controller.loadEditorSnapshot()
+                                editorState.value = editorState.value.copy(
+                                    config = snapshot.config,
+                                    revision = snapshot.revision,
+                                    yaml = snapshot.yaml
+                                )
+                            }
+                        } catch (_: Throwable) {}
                     }
                 },
                 onToggleEditMode = {

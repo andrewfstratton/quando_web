@@ -2,8 +2,8 @@ package dev.quando.client.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,18 +13,27 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.changedToDownIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -35,6 +44,8 @@ import dev.quando.client.connection.ConnectionStatus
 import dev.quando.client.control.ButtonBehaviorMachine
 import dev.quando.client.control.ControlDescriptor
 import dev.quando.client.control.ControlId
+import dev.quando.client.editor.DropPosition
+import dev.quando.client.editor.computeDropPosition
 import dev.quando.client.model.Button
 import dev.quando.client.model.Config
 import dev.quando.client.model.Layout
@@ -108,11 +119,13 @@ fun ControlModeView(
     gamepadConnected: Boolean = false,
     selectedId: ControlId? = null,
     onSelectControl: ((ControlId) -> Unit)? = null,
+    onMoveComponent: ((sourceRow: Int, sourceButton: Int, targetRow: Int, targetButton: Int, dropPosition: DropPosition) -> Unit)? = null,
     onToggleEditMode: (() -> Unit)? = null,
     isEditMode: Boolean = false,
 ) {
     val (layoutName, layout) = resolveLayout(config, detectedOrientation, forceGamepad)
     val rows = layout.rows
+    val componentBounds = remember { mutableStateMapOf<ControlId, Rect>() }
 
     // Build the registry and register it with the machine — releasing every
     // held and toggled control first, like the legacy `renderLayouts` —
@@ -165,6 +178,8 @@ fun ControlModeView(
                                     controlId = controlId,
                                     isSelected = (selectedId == controlId),
                                     onSelectControl = onSelectControl,
+                                    onMoveComponent = onMoveComponent,
+                                    componentBounds = componentBounds,
                                     isEditMode = isEditMode,
                                     activationVersion = activationVersion,
                                 )
@@ -189,6 +204,8 @@ private fun ControlComponent(
     controlId: ControlId,
     isSelected: Boolean = false,
     onSelectControl: ((ControlId) -> Unit)? = null,
+    onMoveComponent: ((sourceRow: Int, sourceButton: Int, targetRow: Int, targetButton: Int, dropPosition: DropPosition) -> Unit)? = null,
+    componentBounds: MutableMap<ControlId, Rect> = remember { mutableStateMapOf() },
     isEditMode: Boolean,
     activationVersion: MutableState<Int>,
 ) {
@@ -239,9 +256,17 @@ private fun ControlComponent(
         return
     }
 
+    if (isEditMode) {
+        DisposableEffect(controlId) {
+            onDispose { componentBounds.remove(controlId) }
+        }
+    }
+
+    var coordinates: LayoutCoordinates? by remember { mutableStateOf(null) }
+
     // Pointer activation, porting the legacy container wiring in
     // `web/js/grid.js`: down starts the press, a move outside the bounds
-    // finishes it without activation, and up activates only when the
+        // finishes it without activation, and up activates only when the
     // pointer is still inside. Compose hit-tests a pressed pointer only on
     // down, so this node keeps receiving the pointer's events (with
     // positions outside its bounds) until release, and no sibling sees the
@@ -255,9 +280,56 @@ private fun ControlComponent(
         modifier
     }
     val inputModifier = if (isEditMode) {
-        Modifier.pointerInput(controlId, onSelectControl) {
-            detectTapGestures(onTap = { onSelectControl?.invoke(controlId) })
-        }
+        Modifier
+            .onGloballyPositioned {
+                coordinates = it
+                componentBounds[controlId] = it.boundsInRoot()
+            }
+            .pointerInput(controlId) {
+                var currentPosition = Offset.Zero
+                var totalDrag = 0f
+                detectDragGestures(
+                    onDragStart = { offset ->
+                        onSelectControl?.invoke(controlId)
+                        totalDrag = 0f
+                        currentPosition = offset
+                    },
+                    onDrag = { change, dragAmount ->
+                        change.consume()
+                        totalDrag += dragAmount.getDistance()
+                        currentPosition = change.position
+                    },
+                    onDragEnd = {
+                        if (totalDrag < 5f) {
+                            onSelectControl?.invoke(controlId)
+                        } else {
+                            val coords = coordinates ?: return@detectDragGestures
+                            val releaseRoot = coords.positionInRoot() + currentPosition
+                            var matchedTarget: ControlId? = null
+                            var matchedRelX = 0.5f
+                            var matchedRelY = 0.5f
+                            for ((targetId, rect) in componentBounds) {
+                                if (rect.contains(releaseRoot) && targetId != controlId) {
+                                    matchedTarget = targetId
+                                    matchedRelX = (releaseRoot.x - rect.left) / rect.width
+                                    matchedRelY = (releaseRoot.y - rect.top) / rect.height
+                                    break
+                                }
+                            }
+                            if (matchedTarget != null) {
+                                val dropPos = computeDropPosition(matchedRelX.coerceIn(0f, 1f), matchedRelY.coerceIn(0f, 1f))
+                                onMoveComponent?.invoke(
+                                    controlId.row,
+                                    controlId.button,
+                                    matchedTarget.row,
+                                    matchedTarget.button,
+                                    dropPos
+                                )
+                            }
+                        }
+                    }
+                )
+            }
     } else {
         Modifier
             .pointerInput(controlId) {
