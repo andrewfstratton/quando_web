@@ -11,7 +11,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -50,6 +52,12 @@ import dev.quando.client.model.Button
 import dev.quando.client.model.Config
 import dev.quando.client.model.Layout
 import dev.quando.client.model.resolveLayout
+
+/** Active visual drop target indicator. */
+data class ActiveDropIndicator(
+    val targetControlId: ControlId,
+    val position: DropPosition
+)
 
 /**
  * Parses hex color strings (e.g., "#3498db" or "#f00") into Compose [Color].
@@ -126,6 +134,7 @@ fun ControlModeView(
     val (layoutName, layout) = resolveLayout(config, detectedOrientation, forceGamepad)
     val rows = layout.rows
     val componentBounds = remember { mutableStateMapOf<ControlId, Rect>() }
+    val activeDropIndicator = remember { mutableStateOf<ActiveDropIndicator?>(null) }
 
     // Build the registry and register it with the machine — releasing every
     // held and toggled control first, like the legacy `renderLayouts` —
@@ -180,6 +189,7 @@ fun ControlModeView(
                                     onSelectControl = onSelectControl,
                                     onMoveComponent = onMoveComponent,
                                     componentBounds = componentBounds,
+                                    activeDropIndicator = activeDropIndicator,
                                     isEditMode = isEditMode,
                                     activationVersion = activationVersion,
                                 )
@@ -206,6 +216,7 @@ private fun ControlComponent(
     onSelectControl: ((ControlId) -> Unit)? = null,
     onMoveComponent: ((sourceRow: Int, sourceButton: Int, targetRow: Int, targetButton: Int, dropPosition: DropPosition) -> Unit)? = null,
     componentBounds: MutableMap<ControlId, Rect> = remember { mutableStateMapOf() },
+    activeDropIndicator: MutableState<ActiveDropIndicator?>,
     isEditMode: Boolean,
     activationVersion: MutableState<Int>,
 ) {
@@ -224,11 +235,6 @@ private fun ControlComponent(
     )
     val active = held || toggleOn
     val displayColor = if (active) brightenedForActiveState(baseColor) else baseColor
-    // Legacy composites the item's background through its ancestors before
-    // checking contrast; the only transparent case is an unset label color,
-    // which shows the dark page background behind it. Dark text follows the
-    // legacy classes: `needs-dark-text` on the base background,
-    // `needs-dark-text-active` on the brightened one while held or toggled.
     val contrastBase = if (baseColor.alpha == 0f) QuandoBackground else baseColor
     val darkText = if (active) {
         needsDarkTextActive(contrastBase)
@@ -237,15 +243,12 @@ private fun ControlComponent(
     }
     val textColor = if (darkText) Color.Black else Color.White
 
-    // renderGrid: game buttons display their gamepad input, every other
-    // control its label.
     val displayText = if (button.kind == "game_button") {
         gamepadInputLabel(button.gamepadInput)
     } else {
         button.label
     }
 
-    // Legacy `.grid-label`: unrounded, shadowless, and inert in control mode.
     if (isLabel && !isEditMode) {
         Box(
             modifier = modifier.background(displayColor),
@@ -264,21 +267,13 @@ private fun ControlComponent(
 
     var coordinates: LayoutCoordinates? by remember { mutableStateOf(null) }
 
-    // Pointer activation, porting the legacy container wiring in
-    // `web/js/grid.js`: down starts the press, a move outside the bounds
-        // finishes it without activation, and up activates only when the
-    // pointer is still inside. Compose hit-tests a pressed pointer only on
-    // down, so this node keeps receiving the pointer's events (with
-    // positions outside its bounds) until release, and no sibling sees the
-    // pointer. The machine dedups pointer ids globally — exactly the
-    // legacy `activePointers` map — so a pointer already finished by a
-    // drag-off is ignored on later events.
     val shape = RoundedCornerShape(if (isLabel) 0.dp else 8.dp)
     val baseModifier = if (isSelected) {
         modifier.border(2.dp, Color(0xFFF1C40F), shape)
     } else {
         modifier
     }
+
     val inputModifier = if (isEditMode) {
         Modifier
             .onGloballyPositioned {
@@ -298,11 +293,8 @@ private fun ControlComponent(
                         change.consume()
                         totalDrag += dragAmount.getDistance()
                         currentPosition = change.position
-                    },
-                    onDragEnd = {
-                        if (totalDrag < 5f) {
-                            onSelectControl?.invoke(controlId)
-                        } else {
+
+                        if (totalDrag >= 5f) {
                             val coords = coordinates ?: return@detectDragGestures
                             val releaseRoot = coords.positionInRoot() + currentPosition
                             var matchedTarget: ControlId? = null
@@ -318,15 +310,29 @@ private fun ControlComponent(
                             }
                             if (matchedTarget != null) {
                                 val dropPos = computeDropPosition(matchedRelX.coerceIn(0f, 1f), matchedRelY.coerceIn(0f, 1f))
-                                onMoveComponent?.invoke(
-                                    controlId.row,
-                                    controlId.button,
-                                    matchedTarget.row,
-                                    matchedTarget.button,
-                                    dropPos
-                                )
+                                activeDropIndicator.value = ActiveDropIndicator(matchedTarget, dropPos)
+                            } else {
+                                activeDropIndicator.value = null
                             }
                         }
+                    },
+                    onDragEnd = {
+                        val indicator = activeDropIndicator.value
+                        activeDropIndicator.value = null
+                        if (totalDrag < 5f) {
+                            onSelectControl?.invoke(controlId)
+                        } else if (indicator != null) {
+                            onMoveComponent?.invoke(
+                                controlId.row,
+                                controlId.button,
+                                indicator.targetControlId.row,
+                                indicator.targetControlId.button,
+                                indicator.position
+                            )
+                        }
+                    },
+                    onDragCancel = {
+                        activeDropIndicator.value = null
                     }
                 )
             }
@@ -347,10 +353,6 @@ private fun ControlComponent(
                                     change.position.y >= 0f &&
                                     change.position.y <= size.height
                                 if (!change.pressed || !inBounds) {
-                                    // A synthesized cancel arrives as a
-                                    // consumed up-change; it never activates,
-                                    // matching the legacy pointercancel and
-                                    // lostpointercapture handlers.
                                     val activated =
                                         !change.pressed && inBounds && !change.isConsumed
                                     machine.pointerUp(pointerId, activated)
@@ -362,6 +364,10 @@ private fun ControlComponent(
                 }
             }
     }
+
+    val isDropTarget = activeDropIndicator.value?.targetControlId == controlId
+    val dropPos = if (isDropTarget) activeDropIndicator.value?.position else null
+
     Box(
         modifier = baseModifier
             .then(inputModifier)
@@ -370,6 +376,44 @@ private fun ControlComponent(
         contentAlignment = Alignment.Center,
     ) {
         ControlLabel(displayText, textColor)
+
+        // Visual insertion point indicators
+        if (dropPos == DropPosition.Left) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.CenterStart)
+                    .fillMaxHeight()
+                    .width(4.dp)
+                    .background(Color(0xFFF1C40F), RoundedCornerShape(2.dp))
+            )
+        }
+        if (dropPos == DropPosition.Right) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.CenterEnd)
+                    .fillMaxHeight()
+                    .width(4.dp)
+                    .background(Color(0xFFF1C40F), RoundedCornerShape(2.dp))
+            )
+        }
+        if (dropPos == DropPosition.Top) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .fillMaxWidth()
+                    .height(4.dp)
+                    .background(Color(0xFFF1C40F), RoundedCornerShape(2.dp))
+            )
+        }
+        if (dropPos == DropPosition.Bottom) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .height(4.dp)
+                    .background(Color(0xFFF1C40F), RoundedCornerShape(2.dp))
+            )
+        }
     }
 }
 
