@@ -119,7 +119,7 @@ func buildAccessData(ias []server.InterfaceAddress, port string, hotspotRunning 
 			continue
 		}
 		url := addressURL(trimmedIP, port)
-		clientURL := url + "/client"
+		clientURL := url + "/client/"
 		qr, err := qrDataURL(clientURL)
 		if err != nil {
 			logger.Error("generate QR code for " + trimmedIP + ": " + err.Error())

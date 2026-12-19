@@ -49,7 +49,6 @@ func TestClientBundleServesIndexAndAssets(t *testing.T) {
 		wantBody string
 		wantType string
 	}{
-		{path: "/client", wantBody: indexHTML, wantType: "text/html; charset=utf-8"},
 		{path: "/client/", wantBody: indexHTML, wantType: "text/html; charset=utf-8"},
 		{path: "/client/index.html", wantBody: indexHTML, wantType: "text/html; charset=utf-8"},
 		{path: "/client/quando-client.js", wantBody: "// bundle stub", wantType: "text/javascript; charset=utf-8"},
@@ -74,6 +73,32 @@ func TestClientBundleServesIndexAndAssets(t *testing.T) {
 			}
 			if got := recorder.Header().Get("Cache-Control"); got != "no-store" {
 				t.Fatalf("GET %s returned cache policy %q, want %q", test.path, got, "no-store")
+			}
+		})
+	}
+}
+
+func TestClientBarePathRedirectsToTrailingSlash(t *testing.T) {
+	webDir := t.TempDir()
+	stageClientBundle(t, webDir)
+	mux := newClientBundleMux(t, webDir)
+
+	tests := []struct {
+		path       string
+		wantTarget string
+	}{
+		{path: "/client", wantTarget: "/client/"},
+		{path: "/client?server=abc", wantTarget: "/client/?server=abc"},
+	}
+	for _, test := range tests {
+		t.Run(test.path, func(t *testing.T) {
+			recorder := httptest.NewRecorder()
+			mux.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "http://example.com"+test.path, nil))
+			if recorder.Code != http.StatusMovedPermanently {
+				t.Fatalf("GET %s returned status %d, want %d", test.path, recorder.Code, http.StatusMovedPermanently)
+			}
+			if got := recorder.Header().Get("Location"); got != test.wantTarget {
+				t.Fatalf("GET %s Location = %q, want %q", test.path, got, test.wantTarget)
 			}
 		})
 	}
@@ -119,7 +144,7 @@ func TestClientBundleFallbackWhenNotBuilt(t *testing.T) {
 	webDir := t.TempDir() // no client directory staged
 	mux := newClientBundleMux(t, webDir)
 
-	for _, path := range []string{"/client", "/client/", "/client/quando-client.js"} {
+	for _, path := range []string{"/client/", "/client/quando-client.js"} {
 		t.Run(path, func(t *testing.T) {
 			recorder := httptest.NewRecorder()
 			mux.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "http://example.com"+path, nil))
@@ -141,6 +166,14 @@ func TestClientBundleFallbackWhenNotBuilt(t *testing.T) {
 			}
 		})
 	}
+
+	t.Run("/client redirects before fallback", func(t *testing.T) {
+		recorder := httptest.NewRecorder()
+		mux.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "/client", nil))
+		if recorder.Code != http.StatusMovedPermanently {
+			t.Fatalf("GET /client returned status %d, want %d", recorder.Code, http.StatusMovedPermanently)
+		}
+	})
 }
 
 func TestClientBundleServesBuiltDist(t *testing.T) {
@@ -154,20 +187,20 @@ func TestClientBundleServesBuiltDist(t *testing.T) {
 	}
 	mux := newClientBundleMux(t, webDir)
 
-	t.Run("index at /client", func(t *testing.T) {
+	t.Run("index at /client/", func(t *testing.T) {
 		recorder := httptest.NewRecorder()
-		mux.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "/client", nil))
+		mux.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "/client/", nil))
 		if recorder.Code != http.StatusOK {
-			t.Fatalf("GET /client returned status %d", recorder.Code)
+			t.Fatalf("GET /client/ returned status %d", recorder.Code)
 		}
 		if got := recorder.Header().Get("Content-Type"); got != "text/html; charset=utf-8" {
-			t.Fatalf("GET /client returned content type %q", got)
+			t.Fatalf("GET /client/ returned content type %q", got)
 		}
 		if got := recorder.Header().Get("Cache-Control"); got != "no-store" {
-			t.Fatalf("GET /client returned cache policy %q, want %q", got, "no-store")
+			t.Fatalf("GET /client/ returned cache policy %q, want %q", got, "no-store")
 		}
 		if !strings.Contains(recorder.Body.String(), "quando-client.js") {
-			t.Errorf("GET /client body does not reference quando-client.js")
+			t.Errorf("GET /client/ body does not reference quando-client.js")
 		}
 	})
 

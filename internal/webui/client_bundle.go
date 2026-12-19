@@ -12,7 +12,8 @@ import (
 
 // RegisterClientBundleHandlers serves the Compose Multiplatform browser
 // bundle staged in <webDir>/client under the /client prefix: index.html at
-// both /client and /client/, and assets under /client/*. Responses use
+// /client/, with the bare /client path redirected there so the bundle's
+// relative asset URLs resolve, and assets under /client/*. Responses use
 // no-store caching and explicit content types — notably application/wasm,
 // which the standard mime table does not guarantee. When the bundle has not
 // been built, every /client request is answered with a fallback page that
@@ -23,7 +24,17 @@ func RegisterClientBundleHandlers(mux *http.ServeMux, webDir string) {
 	serveIndex := func(w http.ResponseWriter, r *http.Request) {
 		serveClientFile(w, r, dir, "index.html")
 	}
-	mux.HandleFunc("/client", serveIndex)
+	// The bundle's index.html loads its assets with relative URLs, so the
+	// bare /client path must redirect to /client/: serving the index at
+	// /client directly makes the browser resolve "quando-client.js"
+	// against the root and request /quando-client.js, which is unrouted.
+	mux.HandleFunc("/client", func(w http.ResponseWriter, r *http.Request) {
+		target := "/client/"
+		if r.URL.RawQuery != "" {
+			target += "?" + r.URL.RawQuery
+		}
+		http.Redirect(w, r, target, http.StatusMovedPermanently)
+	})
 	mux.HandleFunc("/client/", func(w http.ResponseWriter, r *http.Request) {
 		name := strings.TrimPrefix(r.URL.Path, "/client/")
 		if name == "" {

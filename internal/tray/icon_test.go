@@ -9,7 +9,7 @@ func TestWebPageURLUsesPortAndRequestedRoute(t *testing.T) {
 		want string
 	}{
 		{name: "server dashboard", path: "/", want: "http://localhost:8080/"},
-		{name: "client controller", path: "/client", want: "http://localhost:8080/client"},
+		{name: "client controller", path: "/client/", want: "http://localhost:8080/client/"},
 	}
 
 	for _, test := range tests {

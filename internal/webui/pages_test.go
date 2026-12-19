@@ -80,7 +80,7 @@ func TestDashboardPageShowsNetworksAndQRWithoutController(t *testing.T) {
 		`"172.18.208.117"`,
 		`<iframe id="log-viewer" src="/log"`,
 		`href="/edit"`,
-		`href="/client"`,
+		`href="/client/"`,
 		`network-select`,
 		`network-qrcode`,
 		`hotspot-toggle`,
@@ -144,14 +144,24 @@ func TestClientRouteServesComposeBundleInsteadOfLegacyTemplate(t *testing.T) {
 	recorder := httptest.NewRecorder()
 	mux.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "/client", nil))
 
+	if recorder.Code != http.StatusMovedPermanently {
+		t.Fatalf("GET /client returned status %d, want %d", recorder.Code, http.StatusMovedPermanently)
+	}
+	if got := recorder.Header().Get("Location"); got != "/client/" {
+		t.Fatalf("GET /client Location = %q, want %q", got, "/client/")
+	}
+
+	recorder = httptest.NewRecorder()
+	mux.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "/client/", nil))
+
 	if recorder.Code != http.StatusOK {
-		t.Fatalf("GET /client returned status %d, want %d", recorder.Code, http.StatusOK)
+		t.Fatalf("GET /client/ returned status %d, want %d", recorder.Code, http.StatusOK)
 	}
 	body := recorder.Body.String()
 	if !strings.Contains(body, "quando-client.js") {
-		t.Errorf("GET /client body does not reference the Compose bundle: %q", body)
+		t.Errorf("GET /client/ body does not reference the Compose bundle: %q", body)
 	}
 	if strings.Contains(body, "window.layoutConfig") {
-		t.Errorf("GET /client still injects the legacy layoutConfig template")
+		t.Errorf("GET /client/ still injects the legacy layoutConfig template")
 	}
 }
