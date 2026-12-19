@@ -326,6 +326,21 @@ private fun ControlModeScreen(
         }
     }
 
+    LaunchedEffect(config) {
+        if (isEditMode.value) {
+            try {
+                val snapshot = controller.loadEditorSnapshot()
+                editorState.value = editorState.value.copy(
+                    config = snapshot.config,
+                    revision = snapshot.revision,
+                    yaml = snapshot.yaml,
+                    file = snapshot.file,
+                )
+                loadedConfig.value = snapshot.config
+            } catch (_: Exception) {}
+        }
+    }
+
     DisposableEffect(machine) {
         val gamepadSource = GamepadSource(object : GamepadListener {
             override fun onButtonDown(gamepadIndex: Int, buttonIndex: Int) {

@@ -45,8 +45,8 @@
 - [x] 5.4 Implement the save flow: targeted edits via PATCH `{revision, layout, row/button, position, insert, changes}` and full saves via PUT `{yaml, revision}` — verify a saved edit persists on the server (reflected by `GET /api/config`) and remains readable by the `/edit` text editor
 - [x] 5.5 Implement stale-revision conflict handling: HTTP 409 triggers the legacy "copy your edits and reload" prompt — verify by saving after an external YAML change made through `/edit`
 - [x] 5.6 Implement undo/redo with `{yaml, config, revision}` snapshots in shared code — verify unit tests cover push/undo/redo ordering, including snapshots taken after a server-driven reload
-- [ ] 5.7 Implement configuration file management: list via `/api/configs`, switch via `/api/config/select`, save-as via `/api/config/saveas`, and delete with confirmation via `DELETE /api/config` — verify each operation against a running server per the spec scenarios
-- [ ] 5.8 Apply `config_changed` live reload in edit mode per the live-reload requirement — verify an external edit reloads the displayed layout without user action
+- [x] 5.7 Implement configuration file management: list via `/api/configs`, switch via `/api/config/select`, save-as via `/api/config/saveas`, and delete with confirmation via `DELETE /api/config` — verify each operation against a running server per the spec scenarios
+- [x] 5.8 Apply `config_changed` live reload in edit mode per the live-reload requirement — verify an external edit reloads the displayed layout without user action
 
 ## 6. Server delivery of the browser bundle
 
