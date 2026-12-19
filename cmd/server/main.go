@@ -8,7 +8,6 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
-	"path/filepath"
 	"strings"
 	"sync"
 	"syscall"
@@ -90,7 +89,6 @@ func run() error {
 	stopped := make(chan struct{})
 	go monitorConfig(configMgr, stopped)
 
-	registerStaticFiles(mux, "web")
 	registerLogHandlers(mux, "web")
 
 	mux.HandleFunc("/ws", hub.ServeWS)
@@ -177,18 +175,6 @@ func monitorConfig(mgr *ConfigFileManager, stopped <-chan struct{}) {
 			}
 		}
 	}
-}
-
-func registerStaticFiles(mux *http.ServeMux, webDir string) {
-	mux.Handle("/style.css", noStore(http.StripPrefix("/", http.FileServer(http.Dir(webDir)))))
-	mux.Handle("/js/", noStore(http.StripPrefix("/js/", http.FileServer(http.Dir(filepath.Join(webDir, "js"))))))
-}
-
-func noStore(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Cache-Control", "no-store")
-		next.ServeHTTP(w, r)
-	})
 }
 
 func controllerURL(r *http.Request, port string) string {

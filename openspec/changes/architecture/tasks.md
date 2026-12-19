@@ -60,9 +60,9 @@
 
 ## 7. Legacy client removal
 
-- [ ] 7.1 Delete `web/index.html`, `web/js/grid.js`, `web/js/ws.js`, and `web/js/grid_gamepad_test.js` — verify no source references remain (grep) and `go build` passes
-- [ ] 7.2 Remove the `/style.css` and `/js/` static routes from `cmd/server/main.go` — verify those paths 404 while the dashboard (`/`), `/edit`, log, and server pages still serve
-- [ ] 7.3 Verify the legacy client is no longer served: requests for the old page and its JS assets fail while the new bundle serves at `/client` — verify against a running server per the spec's "Legacy client is no longer served" scenario
+- [x] 7.1 Delete `web/index.html`, `web/js/grid.js`, `web/js/ws.js`, and `web/js/grid_gamepad_test.js` — verify no source references remain (grep) and `go build` passes
+- [x] 7.2 Remove the `/style.css` and `/js/` static routes from `cmd/server/main.go` — verify those paths 404 while the dashboard (`/`), `/edit`, log, and server pages still serve
+- [x] 7.3 Verify the legacy client is no longer served: requests for the old page and its JS assets fail while the new bundle serves at `/client` — verify against a running server per the spec's "Legacy client is no longer served" scenario
 
 ## 8. Cross-target integration
 

@@ -7,8 +7,10 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
+
+	"quando_web/internal/server"
+	"quando_web/internal/webui"
 )
 
 func TestControllerURLUsesReachableAddress(t *testing.T) {
@@ -32,34 +34,38 @@ func TestControllerURLUsesReachableAddress(t *testing.T) {
 	}
 }
 
-func TestJavaScriptAssetsAreServed(t *testing.T) {
-	webDir := filepath.Join("..", "..", "web")
+func TestLegacyStaticAssetRoutesAreGoneWhilePagesStillServe(t *testing.T) {
+	webDir := t.TempDir()
+	for name, content := range map[string]string{
+		"server.html": "dashboard",
+		"editor.html": "editor page",
+		"log.html":    "log viewer",
+	} {
+		if err := os.WriteFile(filepath.Join(webDir, name), []byte(content), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+
 	mux := http.NewServeMux()
-	registerStaticFiles(mux, webDir)
+	webui.RegisterPageHandlers(mux, webDir, func(*http.Request) []server.InterfaceAddress {
+		return []server.InterfaceAddress{{Name: "Wired (Ethernet 5)", IP: "192.0.2.1"}}
+	}, "8080")
+	registerConfigEditor(mux, func() string { return filepath.Join(webDir, "config.yaml") }, webDir)
+	registerLogHandlers(mux, webDir)
 
-	for _, name := range []string{"ws.js", "grid.js"} {
-		t.Run(name, func(t *testing.T) {
-			recorder := httptest.NewRecorder()
-			request := httptest.NewRequest(http.MethodGet, "/js/"+name, nil)
-			mux.ServeHTTP(recorder, request)
+	for _, path := range []string{"/style.css", "/js/grid.js", "/js/ws.js"} {
+		recorder := httptest.NewRecorder()
+		mux.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, path, nil))
+		if recorder.Code != http.StatusNotFound {
+			t.Errorf("GET %s returned status %d, want %d", path, recorder.Code, http.StatusNotFound)
+		}
+	}
 
-			if recorder.Code != http.StatusOK {
-				t.Fatalf("GET /js/%s returned status %d", name, recorder.Code)
-			}
-			if !strings.Contains(recorder.Header().Get("Content-Type"), "javascript") {
-				t.Fatalf("GET /js/%s returned content type %q", name, recorder.Header().Get("Content-Type"))
-			}
-			if recorder.Header().Get("Cache-Control") != "no-store" {
-				t.Fatalf("GET /js/%s returned cache policy %q", name, recorder.Header().Get("Cache-Control"))
-			}
-
-			want, err := os.ReadFile(filepath.Join(webDir, "js", name))
-			if err != nil {
-				t.Fatal(err)
-			}
-			if recorder.Body.String() != string(want) {
-				t.Fatalf("GET /js/%s returned different file content", name)
-			}
-		})
+	for _, path := range []string{"/", "/edit", "/log"} {
+		recorder := httptest.NewRecorder()
+		mux.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, path, nil))
+		if recorder.Code != http.StatusOK {
+			t.Errorf("GET %s returned status %d, want %d", path, recorder.Code, http.StatusOK)
+		}
 	}
 }
