@@ -33,11 +33,15 @@ The client MUST provide the same control-mode and edit-mode behavior on every su
 - **THEN** the same component operations are available: selection, move, resize, clipboard operations, undo/redo, and save
 
 ### Requirement: Component property editing
-In edit mode, clicking or tapping a component MUST select it and open its property editor upon pointer release. Releasing a pointer after a drag gesture MUST reorder the component without opening the property editor. Saved property changes MUST persist through the revision-based configuration API, while cancellation leaves the component unchanged.
+In edit mode, clicking or tapping a component MUST select it. Holding or long-pressing a component MUST open its property editor. Releasing a pointer after a drag gesture MUST reorder the component without opening the property editor. Saved property changes MUST persist through the revision-based configuration API, while cancellation leaves the component unchanged.
 
-#### Scenario: Edit a component on first click
-- **WHEN** a user clicks or taps a button, game button, or label in edit mode without dragging
-- **THEN** it is selected and its property editor opens upon pointer release
+#### Scenario: Select a component on click
+- **WHEN** a user clicks or taps a button, game button, or label in edit mode
+- **THEN** it is selected without opening the property editor
+
+#### Scenario: Hold or long-press to edit component
+- **WHEN** a user holds or long-presses a component in edit mode
+- **THEN** its property editor opens
 
 #### Scenario: Drag reorders without opening editor
 - **WHEN** a user drags a component to a new position

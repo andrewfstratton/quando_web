@@ -701,6 +701,12 @@ private fun ControlModeScreen(
                     if (isEditMode.value) {
                         val selection = EditorSelection.ButtonSelection(controlId.layout, controlId.row, controlId.button)
                         editorState.value = editorState.value.selectComponent(selection)
+                    }
+                },
+                onEditControl = { controlId ->
+                    if (isEditMode.value) {
+                        val selection = EditorSelection.ButtonSelection(controlId.layout, controlId.row, controlId.button)
+                        editorState.value = editorState.value.selectComponent(selection)
                         editingComponent.value = selection
                     }
                 },

@@ -127,6 +127,7 @@ fun ControlModeView(
     gamepadConnected: Boolean = false,
     selectedId: ControlId? = null,
     onSelectControl: ((ControlId) -> Unit)? = null,
+    onEditControl: ((ControlId) -> Unit)? = null,
     onMoveComponent: ((sourceRow: Int, sourceButton: Int, targetRow: Int, targetButton: Int, dropPosition: DropPosition) -> Unit)? = null,
     onToggleEditMode: (() -> Unit)? = null,
     isEditMode: Boolean = false,
@@ -192,6 +193,7 @@ fun ControlModeView(
                                         controlId = controlId,
                                         isSelected = (selectedId == controlId),
                                         onSelectControl = onSelectControl,
+                                        onEditControl = onEditControl,
                                         onMoveComponent = onMoveComponent,
                                         componentBounds = componentBounds,
                                         activeDropIndicator = activeDropIndicator,
@@ -230,7 +232,7 @@ fun ControlModeView(
 
 /**
  * Renders one component. Labels are inert in control mode; in edit mode
- * every component can be selected without dispatching a control action.
+ * every component can be selected on click, and edited on hold/long-press.
  */
 @Composable
 private fun ControlComponent(
@@ -240,6 +242,7 @@ private fun ControlComponent(
     controlId: ControlId,
     isSelected: Boolean = false,
     onSelectControl: ((ControlId) -> Unit)? = null,
+    onEditControl: ((ControlId) -> Unit)? = null,
     onMoveComponent: ((sourceRow: Int, sourceButton: Int, targetRow: Int, targetButton: Int, dropPosition: DropPosition) -> Unit)? = null,
     componentBounds: MutableMap<ControlId, Rect> = remember { mutableStateMapOf() },
     activeDropIndicator: MutableState<ActiveDropIndicator?>,
@@ -303,6 +306,15 @@ private fun ControlComponent(
                 componentBounds[controlId] = it.boundsInRoot()
             }
             .pointerInput(controlId) {
+                detectTapGestures(
+                    onTap = { onSelectControl?.invoke(controlId) },
+                    onLongPress = {
+                        onSelectControl?.invoke(controlId)
+                        onEditControl?.invoke(controlId)
+                    }
+                )
+            }
+            .pointerInput(controlId, "drag") {
                 var currentPosition = Offset.Zero
                 var totalDrag = 0f
                 detectDragGestures(
@@ -341,9 +353,7 @@ private fun ControlComponent(
                     onDragEnd = {
                         val indicator = activeDropIndicator.value
                         activeDropIndicator.value = null
-                        if (totalDrag < 5f) {
-                            onSelectControl?.invoke(controlId)
-                        } else if (indicator != null) {
+                        if (totalDrag >= 5f && indicator != null) {
                             onMoveComponent?.invoke(
                                 controlId.row,
                                 controlId.button,
