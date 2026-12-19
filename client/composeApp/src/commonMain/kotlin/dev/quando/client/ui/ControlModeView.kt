@@ -166,34 +166,60 @@ fun ControlModeView(
                         .fillMaxWidth()
                         .weight(rowWeight / totalRowWeight)
 
-                    Row(
-                        modifier = rowModifier,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        val buttons = row.buttons
-                        if (buttons.isNotEmpty()) {
-                            val totalButtonWeight = buttons.sumOf { if (it.weight > 0) it.weight else 100.0 }.toFloat()
-                            buttons.forEachIndexed { buttonIndex, button ->
-                                val buttonWeight = (if (button.weight > 0) button.weight else 100.0).toFloat()
-                                val buttonModifier = Modifier
-                                    .fillMaxHeight()
-                                    .weight(buttonWeight / totalButtonWeight)
+                    val indicator = activeDropIndicator.value
+                    val isRowTarget = indicator != null && indicator.targetControlId.row == rowIndex
+                    val rowDropPos = if (isRowTarget) indicator.position else null
 
-                                val controlId = ControlId(layoutName, rowIndex, buttonIndex)
-                                ControlComponent(
-                                    button = button,
-                                    modifier = buttonModifier,
-                                    machine = machine,
-                                    controlId = controlId,
-                                    isSelected = (selectedId == controlId),
-                                    onSelectControl = onSelectControl,
-                                    onMoveComponent = onMoveComponent,
-                                    componentBounds = componentBounds,
-                                    activeDropIndicator = activeDropIndicator,
-                                    isEditMode = isEditMode,
-                                    activationVersion = activationVersion,
-                                )
+                    Box(modifier = rowModifier) {
+                        Row(
+                            modifier = Modifier.fillMaxSize(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            val buttons = row.buttons
+                            if (buttons.isNotEmpty()) {
+                                val totalButtonWeight = buttons.sumOf { if (it.weight > 0) it.weight else 100.0 }.toFloat()
+                                buttons.forEachIndexed { buttonIndex, button ->
+                                    val buttonWeight = (if (button.weight > 0) button.weight else 100.0).toFloat()
+                                    val buttonModifier = Modifier
+                                        .fillMaxHeight()
+                                        .weight(buttonWeight / totalButtonWeight)
+
+                                    val controlId = ControlId(layoutName, rowIndex, buttonIndex)
+                                    ControlComponent(
+                                        button = button,
+                                        modifier = buttonModifier,
+                                        machine = machine,
+                                        controlId = controlId,
+                                        isSelected = (selectedId == controlId),
+                                        onSelectControl = onSelectControl,
+                                        onMoveComponent = onMoveComponent,
+                                        componentBounds = componentBounds,
+                                        activeDropIndicator = activeDropIndicator,
+                                        isEditMode = isEditMode,
+                                        activationVersion = activationVersion,
+                                    )
+                                }
                             }
+                        }
+
+                        // Full-width horizontal row insertion point indicators
+                        if (rowDropPos == DropPosition.Top) {
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.TopCenter)
+                                    .fillMaxWidth()
+                                    .height(4.dp)
+                                    .background(Color(0xFFF1C40F), RoundedCornerShape(2.dp))
+                            )
+                        }
+                        if (rowDropPos == DropPosition.Bottom) {
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.BottomCenter)
+                                    .fillMaxWidth()
+                                    .height(4.dp)
+                                    .background(Color(0xFFF1C40F), RoundedCornerShape(2.dp))
+                            )
                         }
                     }
                 }
@@ -225,10 +251,6 @@ private fun ControlComponent(
     val held = machine.isHeld(controlId)
     val toggleOn = machine.isToggledOn(controlId)
 
-    // Legacy renderGrid: an unset label color is transparent; an unset
-    // button color is the default blue. The pressed/toggle-on state
-    // brightens the element's own background (the `.pressed` / `.toggle-on`
-    // brightness filter in `web/style.css`).
     val baseColor = parseColor(
         button.color,
         if (isLabel) Color.Transparent else DEFAULT_BUTTON_COLOR,
@@ -377,7 +399,7 @@ private fun ControlComponent(
     ) {
         ControlLabel(displayText, textColor)
 
-        // Visual insertion point indicators
+        // Visual insertion point indicators (vertical left/right within button)
         if (dropPos == DropPosition.Left) {
             Box(
                 modifier = Modifier
@@ -393,24 +415,6 @@ private fun ControlComponent(
                     .align(Alignment.CenterEnd)
                     .fillMaxHeight()
                     .width(4.dp)
-                    .background(Color(0xFFF1C40F), RoundedCornerShape(2.dp))
-            )
-        }
-        if (dropPos == DropPosition.Top) {
-            Box(
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .fillMaxWidth()
-                    .height(4.dp)
-                    .background(Color(0xFFF1C40F), RoundedCornerShape(2.dp))
-            )
-        }
-        if (dropPos == DropPosition.Bottom) {
-            Box(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .height(4.dp)
                     .background(Color(0xFFF1C40F), RoundedCornerShape(2.dp))
             )
         }
