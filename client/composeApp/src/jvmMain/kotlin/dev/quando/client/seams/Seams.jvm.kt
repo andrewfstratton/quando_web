@@ -27,6 +27,20 @@ actual class HttpJson actual constructor() {
     actual suspend fun patch(url: String, body: String): HttpJsonResponse =
         send(url, "PATCH", body)
 
+    actual suspend fun post(url: String, body: String): HttpJsonResponse =
+        send(url, "POST", body)
+
+    actual suspend fun delete(url: String): HttpJsonResponse =
+        withContext(Dispatchers.IO) {
+            val request = Request.Builder().url(url).delete().build()
+            client.newCall(request).execute().use { response ->
+                HttpJsonResponse(
+                    statusCode = response.code,
+                    body = response.body?.string() ?: "",
+                )
+            }
+        }
+
     private suspend fun send(url: String, method: String, body: String): HttpJsonResponse = withContext(Dispatchers.IO) {
         val requestBody = body.toRequestBody("application/json".toMediaType())
         val request = Request.Builder()

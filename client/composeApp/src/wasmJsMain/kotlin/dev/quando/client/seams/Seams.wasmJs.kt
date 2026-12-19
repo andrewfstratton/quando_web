@@ -15,6 +15,9 @@ import org.w3c.fetch.RequestInit
 @JsFun("(method, body) => ({method, headers: {'Content-Type': 'application/json'}, body})")
 private external fun saveRequestInit(method: String, body: String): RequestInit
 
+@JsFun("(method) => ({method, headers: {'Content-Type': 'application/json'}})")
+private external fun emptyRequestInit(method: String): RequestInit
+
 @JsFun("() => document.hidden")
 private external fun documentHidden(): Boolean
 
@@ -50,6 +53,17 @@ actual class HttpJson actual constructor() {
 
     actual suspend fun patch(url: String, body: String): HttpJsonResponse =
         send(url, "PATCH", body)
+
+    actual suspend fun post(url: String, body: String): HttpJsonResponse =
+        send(url, "POST", body)
+
+    actual suspend fun delete(url: String): HttpJsonResponse {
+        val response = window.fetch(url, emptyRequestInit("DELETE")).await<Response>()
+        return HttpJsonResponse(
+            statusCode = response.status.toInt(),
+            body = response.text().await<JsString>().toString(),
+        )
+    }
 
     private suspend fun send(url: String, method: String, body: String): HttpJsonResponse {
         val response = window.fetch(url, saveRequestInit(method, body)).await<Response>()

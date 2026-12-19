@@ -4,6 +4,9 @@ import dev.quando.client.model.Config
 import dev.quando.client.model.ConfigJson
 import dev.quando.client.editor.PutConfigPayload
 import dev.quando.client.editor.PatchConfigPayload
+import dev.quando.client.editor.SelectConfigPayload
+import dev.quando.client.editor.SaveAsConfigPayload
+import dev.quando.client.editor.ConfigsListResponse
 import dev.quando.client.model.EditorSnapshot
 import dev.quando.client.model.EditorSnapshotJson
 import dev.quando.client.seams.HttpJson
@@ -93,6 +96,24 @@ class ConnectionController(
 
     suspend fun patchEditorComponent(payload: PatchConfigPayload): HttpJsonResponse =
         httpJson.patch("$httpBaseUrl/api/config/yaml", json.encodeToString(payload))
+
+    suspend fun listConfigs(): ConfigsListResponse =
+        json.decodeFromString(httpJson.get("$httpBaseUrl/api/configs"))
+
+    suspend fun selectConfig(filename: String): HttpJsonResponse =
+        httpJson.post(
+            "$httpBaseUrl/api/config/select",
+            json.encodeToString(SelectConfigPayload(filename)),
+        )
+
+    suspend fun saveAsConfig(filename: String, yaml: String? = null): HttpJsonResponse =
+        httpJson.post(
+            "$httpBaseUrl/api/config/saveas",
+            json.encodeToString(SaveAsConfigPayload(filename = filename, yaml = yaml)),
+        )
+
+    suspend fun deleteActiveConfig(): HttpJsonResponse =
+        httpJson.delete("$httpBaseUrl/api/config")
 }
 
 /** Opens [WebSocketClient] connections and exposes them as [WebSocketSession]s. */

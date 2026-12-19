@@ -6,6 +6,8 @@ expect class HttpJson() {
     suspend fun get(url: String): String
     suspend fun put(url: String, body: String): HttpJsonResponse
     suspend fun patch(url: String, body: String): HttpJsonResponse
+    suspend fun post(url: String, body: String): HttpJsonResponse
+    suspend fun delete(url: String): HttpJsonResponse
 }
 
 data class HttpJsonResponse(
