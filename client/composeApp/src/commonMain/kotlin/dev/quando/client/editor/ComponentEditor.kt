@@ -6,6 +6,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,9 +20,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -33,6 +38,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.quando.client.gamepad.GAMEPAD_BUTTON_IDS
@@ -90,6 +96,7 @@ internal data class ComponentDraft(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ComponentEditor(
     button: Button,
@@ -102,149 +109,318 @@ internal fun ComponentEditor(
     val original = remember { ComponentDraft.from(button, row) }
     var draft by remember { mutableStateOf(original) }
     var validationError by remember { mutableStateOf<String?>(null) }
+    var selectedTab by remember { mutableStateOf("Component") }
+    var newKeyInput by remember { mutableStateOf("") }
+
+    val tabs = if (draft.kind == "label") listOf("Component", "Style") else listOf("Component", "Style", "Action")
+    if (selectedTab !in tabs) selectedTab = "Component"
+
     AlertDialog(
         onDismissRequest = { if (!saving) onDismiss() },
-        title = { Text("Edit component") },
-        text = {
-            Column(
-                modifier = Modifier
-                    .heightIn(max = 500.dp)
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Text("Component type")
-                Row {
-                    listOf("button" to "Button", "game_button" to "Game button", "label" to "Label").forEach { (value, label) ->
-                        TextButton(onClick = { draft = draft.copy(kind = value) }, enabled = !saving && draft.kind != value) {
-                            Text(label)
-                        }
+        title = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                // Requirement 1: Component type dropdown choice at top on right of Component label
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("Edit component", style = MaterialTheme.typography.titleLarge)
+                    var kindDropdownExpanded by remember { mutableStateOf(false) }
+                    val kindDisplay = when (draft.kind) {
+                        "game_button" -> "Game button"
+                        "label" -> "Label"
+                        else -> "Button"
                     }
-                }
-                if (draft.kind != "game_button") {
-                    OutlinedTextField(draft.label, { draft = draft.copy(label = it) }, label = { Text("Label") }, modifier = Modifier.fillMaxWidth(), enabled = !saving)
-                } else {
-                    var gamepadDropdownExpanded by remember { mutableStateOf(false) }
-                    Box(modifier = Modifier.fillMaxWidth()) {
-                        OutlinedTextField(
-                            value = draft.gamepadInput,
-                            onValueChange = {},
-                            readOnly = true,
-                            label = { Text("Gamepad input") },
-                            modifier = Modifier.fillMaxWidth(),
-                            enabled = !saving
-                        )
-                        Box(
-                            modifier = Modifier
-                                .matchParentSize()
-                                .clickable(enabled = !saving) { gamepadDropdownExpanded = true }
-                        )
+                    Box {
+                        OutlinedButton(onClick = { kindDropdownExpanded = true }, enabled = !saving) {
+                            Text(kindDisplay)
+                        }
                         DropdownMenu(
-                            expanded = gamepadDropdownExpanded,
-                            onDismissRequest = { gamepadDropdownExpanded = false }
+                            expanded = kindDropdownExpanded,
+                            onDismissRequest = { kindDropdownExpanded = false }
                         ) {
-                            GAMEPAD_BUTTON_IDS.forEach { id ->
+                            listOf("button" to "Button", "game_button" to "Game button", "label" to "Label").forEach { (value, label) ->
                                 DropdownMenuItem(
-                                    text = { Text(id) },
+                                    text = { Text(label) },
                                     onClick = {
-                                        draft = draft.copy(gamepadInput = id)
-                                        gamepadDropdownExpanded = false
+                                        draft = draft.copy(kind = value)
+                                        kindDropdownExpanded = false
                                     }
                                 )
                             }
                         }
                     }
                 }
-                if (draft.kind != "label") {
-                    Text("Action")
-                    Row {
-                        listOf("key" to "Key", "toggle" to "Toggle", "type" to "Type").forEach { (value, label) ->
-                            TextButton(onClick = { draft = draft.copy(actionType = value) }, enabled = !saving && draft.actionType != value) {
-                                Text(label)
-                            }
+
+                // Requirement 2: Tabs for 'Component', 'Style', 'Action'
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    tabs.forEach { tab ->
+                        val isSelected = (selectedTab == tab)
+                        TextButton(
+                            onClick = { selectedTab = tab },
+                            modifier = Modifier.weight(1f),
+                            colors = ButtonDefaults.textButtonColors(
+                                containerColor = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+                                contentColor = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
+                            ),
+                            enabled = !saving
+                        ) {
+                            Text(tab, fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal)
                         }
-                    }
-                    if (draft.actionType == "type") {
-                        OutlinedTextField(draft.text, { draft = draft.copy(text = it) }, label = { Text("Text") }, modifier = Modifier.fillMaxWidth(), enabled = !saving)
-                    } else {
-                        OutlinedTextField(draft.keys, { draft = draft.copy(keys = it) }, label = { Text("Keys (space-separated)") }, modifier = Modifier.fillMaxWidth(), enabled = !saving)
                     }
                 }
-
-                // Fill Colour Section with Live Color Preview and Palette Swatches
-                val currentColor = parseColor(
-                    draft.color,
-                    if (draft.kind == "label") Color.Transparent else DEFAULT_BUTTON_COLOR
-                )
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("Fill colour", style = MaterialTheme.typography.labelMedium)
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        // Live Color Preview Box
-                        Box(
-                            modifier = Modifier
-                                .size(42.dp)
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(if (currentColor.alpha == 0f) Color.Gray.copy(alpha = 0.3f) else currentColor)
-                                .border(2.dp, Color.White.copy(alpha = 0.6f), RoundedCornerShape(8.dp)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            if (currentColor.alpha == 0f) {
-                                Text("∅", color = Color.White, fontSize = 14.sp)
+            }
+        },
+        text = {
+            Column(
+                modifier = Modifier
+                    .heightIn(max = 450.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                when (selectedTab) {
+                    "Component" -> {
+                        // Requirement 3: Component tab shows component settings (label or gamepad button id)
+                        Text("Component Settings", style = MaterialTheme.typography.labelMedium)
+                        if (draft.kind != "game_button") {
+                            OutlinedTextField(
+                                value = draft.label,
+                                onValueChange = { draft = draft.copy(label = it) },
+                                label = { Text("Label") },
+                                modifier = Modifier.fillMaxWidth(),
+                                enabled = !saving
+                            )
+                        } else {
+                            var gamepadDropdownExpanded by remember { mutableStateOf(false) }
+                            Box(modifier = Modifier.fillMaxWidth()) {
+                                OutlinedTextField(
+                                    value = draft.gamepadInput,
+                                    onValueChange = {},
+                                    readOnly = true,
+                                    label = { Text("Gamepad input") },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    enabled = !saving
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .matchParentSize()
+                                        .clickable(enabled = !saving) { gamepadDropdownExpanded = true }
+                                )
+                                DropdownMenu(
+                                    expanded = gamepadDropdownExpanded,
+                                    onDismissRequest = { gamepadDropdownExpanded = false }
+                                ) {
+                                    GAMEPAD_BUTTON_IDS.forEach { id ->
+                                        DropdownMenuItem(
+                                            text = { Text(id) },
+                                            onClick = {
+                                                draft = draft.copy(gamepadInput = id)
+                                                gamepadDropdownExpanded = false
+                                            }
+                                        )
+                                    }
+                                }
                             }
                         }
-                        // Hex Text Field
+                    }
+                    "Style" -> {
+                        // Requirement 4: Style tab shows, in order, colour choice, width and height
+                        Text("Style Settings", style = MaterialTheme.typography.labelMedium)
+
+                        val currentColor = parseColor(
+                            draft.color,
+                            if (draft.kind == "label") Color.Transparent else DEFAULT_BUTTON_COLOR
+                        )
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text("Fill colour", style = MaterialTheme.typography.labelSmall)
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(42.dp)
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(if (currentColor.alpha == 0f) Color.Gray.copy(alpha = 0.3f) else currentColor)
+                                        .border(2.dp, Color.White.copy(alpha = 0.6f), RoundedCornerShape(8.dp)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    if (currentColor.alpha == 0f) {
+                                        Text("∅", color = Color.White, fontSize = 14.sp)
+                                    }
+                                }
+                                OutlinedTextField(
+                                    value = draft.color,
+                                    onValueChange = { draft = draft.copy(color = it) },
+                                    label = { Text("Hex code (e.g. #3498db)") },
+                                    modifier = Modifier.weight(1f),
+                                    enabled = !saving
+                                )
+                            }
+
+                            // Palette Swatches
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                val paletteColors = listOf(
+                                    "#3498db", "#2ecc71", "#e74c3c", "#f39c12",
+                                    "#9b59b6", "#1abc9c", "#e67e22", "#34495e", ""
+                                )
+                                paletteColors.forEach { hex ->
+                                    val swatchColor = if (hex.isEmpty()) Color.Transparent else parseColor(hex, Color.Gray)
+                                    val isSelected = draft.color.equals(hex, ignoreCase = true) || (hex.isEmpty() && draft.color.isEmpty())
+                                    Box(
+                                        modifier = Modifier
+                                            .size(28.dp)
+                                            .clip(CircleShape)
+                                            .background(if (hex.isEmpty()) Color.Gray.copy(alpha = 0.2f) else swatchColor)
+                                            .border(
+                                                width = if (isSelected) 3.dp else 1.dp,
+                                                color = if (isSelected) Color(0xFFF1C40F) else Color.White.copy(alpha = 0.4f),
+                                                shape = CircleShape
+                                            )
+                                            .clickable(enabled = !saving) {
+                                                draft = draft.copy(color = hex)
+                                            },
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        if (hex.isEmpty()) {
+                                            Text("∅", color = Color.White, fontSize = 11.sp)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
                         OutlinedTextField(
-                            value = draft.color,
-                            onValueChange = { draft = draft.copy(color = it) },
-                            label = { Text("Hex code (e.g. #3498db)") },
-                            modifier = Modifier.weight(1f),
+                            value = draft.weight,
+                            onValueChange = { draft = draft.copy(weight = it) },
+                            label = { Text("Width %") },
+                            modifier = Modifier.fillMaxWidth(),
+                            enabled = !saving
+                        )
+                        OutlinedTextField(
+                            value = draft.rowWeight,
+                            onValueChange = { draft = draft.copy(rowWeight = it) },
+                            label = { Text("Height %") },
+                            modifier = Modifier.fillMaxWidth(),
                             enabled = !saving
                         )
                     }
+                    "Action" -> {
+                        // Requirement 5 & 6: Action tab (Key, Toggle, Type) + Key chips & Quick-add chips
+                        Text("Action Settings", style = MaterialTheme.typography.labelMedium)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            listOf("key" to "Key", "toggle" to "Toggle", "type" to "Type").forEach { (value, label) ->
+                                TextButton(
+                                    onClick = { draft = draft.copy(actionType = value) },
+                                    enabled = !saving && draft.actionType != value,
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Text(label)
+                                }
+                            }
+                        }
 
-                    // Palette Swatches
-                    Text("Palette", style = MaterialTheme.typography.labelSmall)
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        val paletteColors = listOf(
-                            "#3498db", "#2ecc71", "#e74c3c", "#f39c12",
-                            "#9b59b6", "#1abc9c", "#e67e22", "#34495e", ""
-                        )
-                        paletteColors.forEach { hex ->
-                            val swatchColor = if (hex.isEmpty()) Color.Transparent else parseColor(hex, Color.Gray)
-                            val isSelected = draft.color.equals(hex, ignoreCase = true) || (hex.isEmpty() && draft.color.isEmpty())
-                            Box(
-                                modifier = Modifier
-                                    .size(28.dp)
-                                    .clip(CircleShape)
-                                    .background(if (hex.isEmpty()) Color.Gray.copy(alpha = 0.2f) else swatchColor)
-                                    .border(
-                                        width = if (isSelected) 3.dp else 1.dp,
-                                        color = if (isSelected) Color(0xFFF1C40F) else Color.White.copy(alpha = 0.4f),
-                                        shape = CircleShape
-                                    )
-                                    .clickable(enabled = !saving) {
-                                        draft = draft.copy(color = hex)
-                                    },
-                                contentAlignment = Alignment.Center
+                        if (draft.actionType == "type") {
+                            OutlinedTextField(
+                                value = draft.text,
+                                onValueChange = { draft = draft.copy(text = it) },
+                                label = { Text("Text") },
+                                modifier = Modifier.fillMaxWidth(),
+                                enabled = !saving
+                            )
+                        } else {
+                            val currentKeys = draft.keys.split(Regex("\\s+")).filter { it.isNotEmpty() }
+                            Text("Selected Keys", style = MaterialTheme.typography.labelSmall)
+                            FlowRow(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
-                                if (hex.isEmpty()) {
-                                    Text("∅", color = Color.White, fontSize = 11.sp)
+                                if (currentKeys.isEmpty()) {
+                                    Text("No keys assigned", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+                                } else {
+                                    currentKeys.forEach { key ->
+                                        KeyChip(
+                                            label = key,
+                                            onRemove = if (!saving) {
+                                                {
+                                                    val updated = currentKeys.filter { it != key }
+                                                    draft = draft.copy(keys = updated.joinToString(" "))
+                                                }
+                                            } else null
+                                        )
+                                    }
+                                }
+                            }
+
+                            Spacer(Modifier.height(4.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                OutlinedTextField(
+                                    value = newKeyInput,
+                                    onValueChange = { newKeyInput = it },
+                                    label = { Text("Type key to add") },
+                                    modifier = Modifier.weight(1f),
+                                    enabled = !saving
+                                )
+                                Button(
+                                    onClick = {
+                                        val trimmed = newKeyInput.trim()
+                                        if (trimmed.isNotEmpty() && trimmed !in currentKeys) {
+                                            draft = draft.copy(keys = (currentKeys + trimmed).joinToString(" "))
+                                            newKeyInput = ""
+                                        }
+                                    },
+                                    enabled = !saving && newKeyInput.isNotBlank()
+                                ) {
+                                    Text("Add")
+                                }
+                            }
+
+                            Spacer(Modifier.height(4.dp))
+                            Text("Quick-Add Keys", style = MaterialTheme.typography.labelSmall)
+                            val quickKeys = listOf(
+                                "Shift", "Ctrl", "Alt", "Space", "Enter", "Tab", "Escape",
+                                "BackSpace", "Insert", "Delete", "Up", "Down", "Left", "Right",
+                                "F1", "F5", "F11", "Ctrl+C", "Ctrl+V"
+                            )
+                            FlowRow(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                quickKeys.forEach { qk ->
+                                    val alreadyAdded = qk in currentKeys
+                                    KeyChip(
+                                        label = if (alreadyAdded) "✓ $qk" else "+ $qk",
+                                        onClick = if (!saving && !alreadyAdded) {
+                                            {
+                                                draft = draft.copy(keys = (currentKeys + qk).joinToString(" "))
+                                            }
+                                        } else null
+                                    )
                                 }
                             }
                         }
                     }
                 }
 
-                OutlinedTextField(draft.weight, { draft = draft.copy(weight = it) }, label = { Text("Width %") }, modifier = Modifier.fillMaxWidth(), enabled = !saving)
-                OutlinedTextField(draft.rowWeight, { draft = draft.copy(rowWeight = it) }, label = { Text("Height %") }, modifier = Modifier.fillMaxWidth(), enabled = !saving)
-                (validationError ?: error)?.let { Text(it) }
+                (validationError ?: error)?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }
         },
         confirmButton = {
@@ -260,4 +436,37 @@ internal fun ComponentEditor(
         },
         dismissButton = { TextButton(enabled = !saving, onClick = onDismiss) { Text("Cancel") } },
     )
+}
+
+@Composable
+private fun KeyChip(
+    label: String,
+    onRemove: (() -> Unit)? = null,
+    onClick: (() -> Unit)? = null,
+) {
+    Row(
+        modifier = Modifier
+            .clip(RoundedCornerShape(16.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f), RoundedCornerShape(16.dp))
+            .then(
+                if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier
+            )
+            .padding(horizontal = 10.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Text(label, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Medium)
+        if (onRemove != null) {
+            Text(
+                "×",
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier
+                    .clickable(onClick = onRemove)
+                    .padding(start = 2.dp)
+            )
+        }
+    }
 }
