@@ -7,6 +7,8 @@ import (
 	"io"
 	"strings"
 
+	"quando_web/internal/controller"
+
 	"gopkg.in/yaml.v3"
 )
 
@@ -482,6 +484,9 @@ func editButtonYAML(data []byte, edit buttonEdit) ([]byte, error) {
 				return nil, err
 			}
 		case "game_button":
+			if changes.GamepadInput != nil && (*changes.GamepadInput == "" || !controller.IsValidGamepadButtonID(*changes.GamepadInput)) {
+				return nil, fmt.Errorf("invalid gamepad_input %q: must be one of %s", *changes.GamepadInput, strings.Join(controller.ValidGamepadButtonIDs, ", "))
+			}
 			if err := setYAMLValue(button, "kind", "game_button"); err != nil {
 				return nil, err
 			}
@@ -499,20 +504,26 @@ func editButtonYAML(data []byte, edit buttonEdit) ([]byte, error) {
 	if (kind == nil || kind.Value == "" || kind.Value == "button") && changes.GamepadInput != nil && *changes.GamepadInput != "" {
 		return nil, fmt.Errorf("gamepad_input is only valid for game_button")
 	}
-	if kind != nil && kind.Value == "game_button" && (edit.Changes.Label == nil || *edit.Changes.Label == "") {
-		if err := removeYAMLField(button, "label"); err != nil {
-			return nil, err
+	if kind != nil && kind.Value == "game_button" {
+		if edit.Changes.Label == nil || *edit.Changes.Label == "" {
+			if err := removeYAMLField(button, "label"); err != nil {
+				return nil, err
+			}
+		}
+		if changes.GamepadInput != nil {
+			if *changes.GamepadInput == "" || !controller.IsValidGamepadButtonID(*changes.GamepadInput) {
+				return nil, fmt.Errorf("invalid gamepad_input %q: must be one of %s", *changes.GamepadInput, strings.Join(controller.ValidGamepadButtonIDs, ", "))
+			}
+		} else {
+			gInput, _ := mappingValue(button, "gamepad_input")
+			if gInput == nil || gInput.Value == "" || !controller.IsValidGamepadButtonID(gInput.Value) {
+				return nil, fmt.Errorf("game_button requires a valid gamepad_input")
+			}
 		}
 	}
 	if changes.GamepadInput != nil {
-		if *changes.GamepadInput == "" {
-			if err := removeYAMLField(button, "gamepad_input"); err != nil {
-				return nil, err
-			}
-		} else {
-			if err := setYAMLValue(button, "gamepad_input", *changes.GamepadInput); err != nil {
-				return nil, err
-			}
+		if err := setYAMLValue(button, "gamepad_input", *changes.GamepadInput); err != nil {
+			return nil, err
 		}
 	}
 	for _, field := range []struct {

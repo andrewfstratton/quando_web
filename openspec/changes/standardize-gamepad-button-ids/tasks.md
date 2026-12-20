@@ -2,10 +2,10 @@
 
 ## 1. Backend Canonical IDs & Config Validation (`internal/`)
 
-- [ ] 1.1 Define package-level `ValidGamepadButtonIDs` containing the exact 17 canonical IDs in standard order (`"A"`, `"B"`, `"X"`, `"Y"`, `"L1"`, `"R1"`, `"L2"`, `"R2"`, `"Select"`, `"Start"`, `"L3"`, `"R3"`, `"Up"`, `"Down"`, `"Left"`, `"Right"`, `"Home"`) in `internal/controller/config.go`.
-- [ ] 1.2 Update `config.yaml` parsing and validation (startup, 500 ms hot-reload, and `/edit` saves) so items with `kind: game_button` require a non-empty, exact case-sensitive match in `ValidGamepadButtonIDs`, returning a descriptive validation error and retaining the last valid configuration on failure.
-- [ ] 1.3 Expose or align the canonical ID list with the frontend (via config/metadata endpoint or shared constant) to prevent drift.
-- [ ] 1.4 Migrate any existing `game_button` entries in `config.yaml`, `__GAMEPAD__.yaml`, and `test.yaml` that use legacy `gamepad_input` names to the 17 canonical IDs.
+- [x] 1.1 Define package-level `ValidGamepadButtonIDs` containing the exact 17 canonical IDs in standard order (`"A"`, `"B"`, `"X"`, `"Y"`, `"L1"`, `"R1"`, `"L2"`, `"R2"`, `"Select"`, `"Start"`, `"L3"`, `"R3"`, `"Up"`, `"Down"`, `"Left"`, `"Right"`, `"Home"`) in `internal/controller/config.go`.
+- [x] 1.2 Update `config.yaml` parsing and validation (startup, 500 ms hot-reload, and `/edit` saves) so items with `kind: game_button` require a non-empty, exact case-sensitive match in `ValidGamepadButtonIDs`, returning a descriptive validation error and retaining the last valid configuration on failure.
+- [x] 1.3 Expose or align the canonical ID list with the frontend (via config/metadata endpoint or shared constant) to prevent drift.
+- [x] 1.4 Migrate any existing `game_button` entries in `config.yaml`, `__GAMEPAD__.yaml`, and `test.yaml` that use legacy `gamepad_input` names to the 17 canonical IDs.
 
 ## 2. Visual Grid Editor Dropdown (`web/`)
 

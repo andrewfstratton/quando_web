@@ -936,20 +936,21 @@ func TestButtonEditorGameButton(t *testing.T) {
 		t.Fatalf("updated gamepad_input = %q, want R2", got)
 	}
 
-	// Clear gamepad_input
+	// Reject invalid or empty gamepad_input on game_button
 	response = editorRequest(t, handler, http.MethodPatch, map[string]any{
 		"revision": result.Revision, "layout": "landscape", "row": 0, "button": 0,
 		"changes": map[string]any{"gamepad_input": ""},
 	})
-	if response.Code != http.StatusOK {
-		t.Fatalf("clear gamepad_input = %d %q", response.Code, response.Body.String())
+	if response.Code != http.StatusBadRequest {
+		t.Fatalf("clear gamepad_input code = %d, want 400", response.Code)
 	}
-	result = editableConfig{}
-	if err := json.Unmarshal(response.Body.Bytes(), &result); err != nil {
-		t.Fatal(err)
-	}
-	if got := result.Config.Landscape.Rows[0].Buttons[0].GamepadInput; got != "" {
-		t.Fatalf("cleared gamepad_input = %q, want empty", got)
+
+	response = editorRequest(t, handler, http.MethodPatch, map[string]any{
+		"revision": result.Revision, "layout": "landscape", "row": 0, "button": 0,
+		"changes": map[string]any{"gamepad_input": "LB"},
+	})
+	if response.Code != http.StatusBadRequest {
+		t.Fatalf("invalid gamepad_input LB code = %d, want 400", response.Code)
 	}
 
 	// Set gamepad_input again then convert to button (removes kind and gamepad_input)

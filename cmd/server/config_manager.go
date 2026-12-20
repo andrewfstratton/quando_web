@@ -248,6 +248,12 @@ func (m *ConfigFileManager) DeleteActiveFile() error {
 }
 
 func registerConfigFileManager(mux *http.ServeMux, mgr *ConfigFileManager) {
+	mux.HandleFunc("/api/config/gamepad_buttons", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Cache-Control", "no-cache")
+		_ = json.NewEncoder(w).Encode(controller.ValidGamepadButtonIDs)
+	})
+
 	mux.HandleFunc("/api/config", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-cache")
 		switch r.Method {

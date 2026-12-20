@@ -334,6 +334,7 @@ func TestGameButtonConfiguration(t *testing.T) {
             keys: Ctrl
         - kind: game_button
           label: Unassigned
+          gamepad_input: X
           action:
             type: key
             keys: x
@@ -351,7 +352,7 @@ func TestGameButtonConfiguration(t *testing.T) {
 	if btns[1].Kind != "game_button" || btns[1].GamepadInput != "B" || btns[1].Action.Type != "toggle" {
 		t.Fatalf("unexpected game button 1: %+v", btns[1])
 	}
-	if btns[2].Kind != "game_button" || btns[2].GamepadInput != "" {
+	if btns[2].Kind != "game_button" || btns[2].GamepadInput != "X" {
 		t.Fatalf("unexpected game button 2: %+v", btns[2])
 	}
 
@@ -367,6 +368,9 @@ func TestGameButtonConfiguration(t *testing.T) {
 		{Kind: "label", GamepadInput: "A"},
 		{Kind: "button", GamepadInput: "A", Action: Action{Type: "key", Keys: KeyList{"a"}}},
 		{GamepadInput: "A", Action: Action{Type: "key", Keys: KeyList{"a"}}},
+		{Kind: "game_button", GamepadInput: "", Action: Action{Type: "key", Keys: KeyList{"a"}}},
+		{Kind: "game_button", GamepadInput: "LB", Action: Action{Type: "key", Keys: KeyList{"a"}}},
+		{Kind: "game_button", GamepadInput: "invalid", Action: Action{Type: "key", Keys: KeyList{"a"}}},
 	} {
 		cfg.Landscape.Rows[0].Buttons = []Button{invalid}
 		if err := cfg.Validate(); err == nil {

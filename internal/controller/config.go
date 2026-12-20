@@ -12,6 +12,25 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
+// ValidGamepadButtonIDs is the canonical list of 17 supported gamepad button IDs in standard W3C order.
+var ValidGamepadButtonIDs = []string{
+	"A", "B", "X", "Y",
+	"L1", "R1", "L2", "R2",
+	"Select", "Start", "L3", "R3",
+	"Up", "Down", "Left", "Right",
+	"Home",
+}
+
+// IsValidGamepadButtonID checks if the given button ID is one of the 17 canonical gamepad button IDs.
+func IsValidGamepadButtonID(id string) bool {
+	for _, valid := range ValidGamepadButtonIDs {
+		if valid == id {
+			return true
+		}
+	}
+	return false
+}
+
 // Config is the top-level structure parsed from config.yaml.
 type Config struct {
 	Orientation string `yaml:"orientation" json:"orientation"` // portrait | landscape | auto
@@ -162,32 +181,32 @@ func Parse(data []byte) (*Config, error) {
 			Rows: []Row{
 				{
 					Buttons: []Button{
-						{Label: "L1", Color: "#3498db", Action: Action{Type: "key", Keys: KeyList{"L1"}}},
-						{Label: "L2", Color: "#3498db", Action: Action{Type: "key", Keys: KeyList{"L2"}}},
-						{Label: "R1", Color: "#3498db", Action: Action{Type: "key", Keys: KeyList{"R1"}}},
-						{Label: "R2", Color: "#3498db", Action: Action{Type: "key", Keys: KeyList{"R2"}}},
+						{Kind: "game_button", GamepadInput: "L1", Label: "L1", Color: "#3498db", Action: Action{Type: "key", Keys: KeyList{"L1"}}},
+						{Kind: "game_button", GamepadInput: "L2", Label: "L2", Color: "#3498db", Action: Action{Type: "key", Keys: KeyList{"L2"}}},
+						{Kind: "game_button", GamepadInput: "R1", Label: "R1", Color: "#3498db", Action: Action{Type: "key", Keys: KeyList{"R1"}}},
+						{Kind: "game_button", GamepadInput: "R2", Label: "R2", Color: "#3498db", Action: Action{Type: "key", Keys: KeyList{"R2"}}},
 					},
 				},
 				{
 					Buttons: []Button{
-						{Label: "Up", Color: "#2ecc71", Action: Action{Type: "key", Keys: KeyList{"Up"}}},
-						{Label: "Down", Color: "#2ecc71", Action: Action{Type: "key", Keys: KeyList{"Down"}}},
-						{Label: "Left", Color: "#2ecc71", Action: Action{Type: "key", Keys: KeyList{"Left"}}},
-						{Label: "Right", Color: "#2ecc71", Action: Action{Type: "key", Keys: KeyList{"Right"}}},
+						{Kind: "game_button", GamepadInput: "Up", Label: "Up", Color: "#2ecc71", Action: Action{Type: "key", Keys: KeyList{"Up"}}},
+						{Kind: "game_button", GamepadInput: "Down", Label: "Down", Color: "#2ecc71", Action: Action{Type: "key", Keys: KeyList{"Down"}}},
+						{Kind: "game_button", GamepadInput: "Left", Label: "Left", Color: "#2ecc71", Action: Action{Type: "key", Keys: KeyList{"Left"}}},
+						{Kind: "game_button", GamepadInput: "Right", Label: "Right", Color: "#2ecc71", Action: Action{Type: "key", Keys: KeyList{"Right"}}},
 					},
 				},
 				{
 					Buttons: []Button{
-						{Label: "X", Color: "#e74c3c", Action: Action{Type: "key", Keys: KeyList{"X"}}},
-						{Label: "Y", Color: "#e74c3c", Action: Action{Type: "key", Keys: KeyList{"Y"}}},
-						{Label: "A", Color: "#e74c3c", Action: Action{Type: "key", Keys: KeyList{"A"}}},
-						{Label: "B", Color: "#e74c3c", Action: Action{Type: "key", Keys: KeyList{"B"}}},
+						{Kind: "game_button", GamepadInput: "X", Label: "X", Color: "#e74c3c", Action: Action{Type: "key", Keys: KeyList{"X"}}},
+						{Kind: "game_button", GamepadInput: "Y", Label: "Y", Color: "#e74c3c", Action: Action{Type: "key", Keys: KeyList{"Y"}}},
+						{Kind: "game_button", GamepadInput: "A", Label: "A", Color: "#e74c3c", Action: Action{Type: "key", Keys: KeyList{"A"}}},
+						{Kind: "game_button", GamepadInput: "B", Label: "B", Color: "#e74c3c", Action: Action{Type: "key", Keys: KeyList{"B"}}},
 					},
 				},
 				{
 					Buttons: []Button{
-						{Label: "Select", Color: "#95a5a6", Action: Action{Type: "key", Keys: KeyList{"Select"}}},
-						{Label: "Start", Color: "#95a5a6", Action: Action{Type: "key", Keys: KeyList{"Start"}}},
+						{Kind: "game_button", GamepadInput: "Select", Label: "Select", Color: "#95a5a6", Action: Action{Type: "key", Keys: KeyList{"Select"}}},
+						{Kind: "game_button", GamepadInput: "Start", Label: "Start", Color: "#95a5a6", Action: Action{Type: "key", Keys: KeyList{"Start"}}},
 					},
 				},
 			},
@@ -240,6 +259,11 @@ func (c *Config) Validate() error {
 			}
 			if b.Kind != "game_button" && b.GamepadInput != "" {
 				return fmt.Errorf("%s item %d (%q): gamepad_input is only valid for game_button", context, i+1, b.Label)
+			}
+			if b.Kind == "game_button" {
+				if b.GamepadInput == "" || !IsValidGamepadButtonID(b.GamepadInput) {
+					return fmt.Errorf("%s item %d (%q): invalid gamepad_input %q: must be one of %s", context, i+1, b.Label, b.GamepadInput, strings.Join(ValidGamepadButtonIDs, ", "))
+				}
 			}
 			if b.Action.Type == "key" || b.Action.Type == "toggle" {
 				if err := validateKeys(b.Action.Keys); err != nil {
