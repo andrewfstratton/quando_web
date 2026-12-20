@@ -65,6 +65,10 @@ The client runtime SHALL normalize gamepad input events from browser, desktop, a
 ### Requirement: Gamepad button component input naming
 A `game_button` item in `config.yaml` SHALL require `gamepad_input` to be one of the 17 canonical button IDs rather than an arbitrary input string, and SHALL continue to support `label`, `color`, `weight`, and `action`.
 
+#### Scenario: Configuring a Game Button
+- **WHEN** an operator or client configures a Game Button component
+- **THEN** the component utilizes the designated Gamepad Input name for interaction mapping
+
 #### Scenario: Matching multiple game buttons to the same canonical ID
 - **GIVEN** two visible `game_button` items in the active layout both configured with `gamepad_input: "X"`
 - **WHEN** the runtime matches an incoming gamepad event to canonical ID `"X"`
