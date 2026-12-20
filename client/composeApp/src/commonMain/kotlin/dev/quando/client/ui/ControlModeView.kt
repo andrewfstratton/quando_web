@@ -308,6 +308,10 @@ private fun ControlComponent(
             .pointerInput(controlId) {
                 detectTapGestures(
                     onTap = { onSelectControl?.invoke(controlId) },
+                    onDoubleTap = {
+                        onSelectControl?.invoke(controlId)
+                        onEditControl?.invoke(controlId)
+                    },
                     onLongPress = {
                         onSelectControl?.invoke(controlId)
                         onEditControl?.invoke(controlId)
