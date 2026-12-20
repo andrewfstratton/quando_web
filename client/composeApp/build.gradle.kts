@@ -71,7 +71,6 @@ kotlin {
                 implementation("org.jetbrains.compose.foundation:foundation:1.13.0")
                 implementation("org.jetbrains.compose.material:material:1.13.0")
                 implementation("org.jetbrains.compose.runtime:runtime:1.13.0")
-                implementation("net.java.games.input:jinput:2.0.9")
             }
         }
         val wasmJsMain = getByName("wasmJsMain") {
