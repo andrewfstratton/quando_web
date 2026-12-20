@@ -124,16 +124,19 @@ internal fun ComponentEditor(
                     OutlinedTextField(draft.label, { draft = draft.copy(label = it) }, label = { Text("Label") }, modifier = Modifier.fillMaxWidth(), enabled = !saving)
                 } else {
                     var gamepadDropdownExpanded by remember { mutableStateOf(false) }
-                    Column(modifier = Modifier.fillMaxWidth()) {
+                    Box(modifier = Modifier.fillMaxWidth()) {
                         OutlinedTextField(
                             value = draft.gamepadInput,
                             onValueChange = {},
                             readOnly = true,
                             label = { Text("Gamepad input") },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable(enabled = !saving) { gamepadDropdownExpanded = true },
+                            modifier = Modifier.fillMaxWidth(),
                             enabled = !saving
+                        )
+                        Box(
+                            modifier = Modifier
+                                .matchParentSize()
+                                .clickable(enabled = !saving) { gamepadDropdownExpanded = true }
                         )
                         DropdownMenu(
                             expanded = gamepadDropdownExpanded,
