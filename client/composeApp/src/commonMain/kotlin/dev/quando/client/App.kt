@@ -66,6 +66,8 @@ import dev.quando.client.seams.GamepadSource
 import dev.quando.client.seams.currentSameOriginAddress
 import dev.quando.client.seams.supportsAddressConfiguration
 import dev.quando.client.ui.ConnectionDialog
+import dev.quando.client.ui.ConfigListDialog
+import dev.quando.client.ui.SaveAsDialog
 import dev.quando.client.ui.ControlModeView
 import dev.quando.client.ui.TopNavBar
 import kotlinx.coroutines.delay
@@ -383,6 +385,10 @@ private fun ControlModeScreen(
     val conflictMessage = remember { mutableStateOf<String?>(null) }
     val saveError = remember { mutableStateOf<String?>(null) }
     val saveScope = rememberCoroutineScope()
+    var configListDialogVisible by remember { mutableStateOf(false) }
+    var saveAsDialogVisible by remember { mutableStateOf(false) }
+    var availableConfigs by remember { mutableStateOf<List<String>>(emptyList()) }
+    var activeConfigFile by remember { mutableStateOf("") }
 
     LaunchedEffect(isEditMode.value) {
         if (isEditMode.value) {
@@ -458,6 +464,19 @@ private fun ControlModeScreen(
             gamepadConnected = gamepadConnectedState.value,
             editorState = editorState.value,
             onServerStatusClick = onOpenConnectionDialog,
+            onOpenConfig = {
+                saveScope.launch {
+                    try {
+                        val res = controller.listConfigs()
+                        availableConfigs = res.files
+                        activeConfigFile = res.active
+                        configListDialogVisible = true
+                    } catch (_: Throwable) {}
+                }
+            },
+            onSaveAs = {
+                saveAsDialogVisible = true
+            },
             onUndo = {
                 val current = EditorSnapshotForUndo(
                     yaml = editorState.value.yaml,
@@ -846,5 +865,56 @@ private fun ControlModeScreen(
                 isEditMode = isEditMode.value,
             )
         }
+    }
+
+    if (configListDialogVisible) {
+        ConfigListDialog(
+            files = availableConfigs,
+            activeFile = activeConfigFile,
+            onDismiss = { configListDialogVisible = false },
+            onSelect = { file ->
+                configListDialogVisible = false
+                saveScope.launch {
+                    try {
+                        val res = controller.selectConfig(file)
+                        if (res.isSuccessful) {
+                            val snapshot = controller.loadEditorSnapshot()
+                            editorState.value = EditorState(
+                                config = snapshot.config,
+                                revision = snapshot.revision,
+                                yaml = snapshot.yaml,
+                                file = snapshot.file,
+                            )
+                            loadedConfig.value = snapshot.config
+                        }
+                    } catch (_: Throwable) {}
+                }
+            }
+        )
+    }
+
+    if (saveAsDialogVisible) {
+        SaveAsDialog(
+            currentFile = editorState.value.file,
+            onDismiss = { saveAsDialogVisible = false },
+            onSaveAs = { filename ->
+                saveAsDialogVisible = false
+                saveScope.launch {
+                    try {
+                        val res = controller.saveAsConfig(filename, editorState.value.yaml)
+                        if (res.isSuccessful) {
+                            val snapshot = controller.loadEditorSnapshot()
+                            editorState.value = EditorState(
+                                config = snapshot.config,
+                                revision = snapshot.revision,
+                                yaml = snapshot.yaml,
+                                file = snapshot.file,
+                            )
+                            loadedConfig.value = snapshot.config
+                        }
+                    } catch (_: Throwable) {}
+                }
+            }
+        )
     }
 }

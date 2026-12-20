@@ -59,6 +59,8 @@ fun TopNavBar(
     onUndo: (() -> Unit)? = null,
     onRedo: (() -> Unit)? = null,
     onSave: (() -> Unit)? = null,
+    onOpenConfig: (() -> Unit)? = null,
+    onSaveAs: (() -> Unit)? = null,
     onCopy: (() -> Unit)? = null,
     onCut: (() -> Unit)? = null,
     onPaste: (() -> Unit)? = null,
@@ -217,6 +219,22 @@ fun TopNavBar(
                         onClick = {
                             menuExpanded = false
                             onSave?.invoke()
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Open Config") },
+                        enabled = onOpenConfig != null,
+                        onClick = {
+                            menuExpanded = false
+                            onOpenConfig?.invoke()
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Save As…") },
+                        enabled = onSaveAs != null,
+                        onClick = {
+                            menuExpanded = false
+                            onSaveAs?.invoke()
                         }
                     )
                 }

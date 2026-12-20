@@ -187,7 +187,15 @@ The client SHALL load the active controller layout from the server through the e
 - **THEN** the client reloads the displayed layout without requiring a manual refresh
 
 ### Requirement: Configuration file management
-The client MUST allow the operator to list available configurations, switch the active configuration, save the current layout under a new name, and delete the active configuration, using the server's existing configuration-management APIs.
+The client MUST allow the operator to list available configurations, switch the active configuration, save the current layout under a new name, and delete the active configuration, using the server's existing configuration-management APIs, with direct access provided via options in the client hamburger menu.
+
+#### Scenario: Opening configuration list from menu
+- **WHEN** the operator opens the client hamburger menu and selects "Open Config"
+- **THEN** the client presents the list of available configurations, and selecting another configuration switches the server's active configuration and loads it
+
+#### Scenario: Saving under a new name from menu
+- **WHEN** the operator opens the client hamburger menu and selects "Save As"
+- **THEN** the client prompts for a new filename, creates a new configuration file on the server, and makes it active
 
 #### Scenario: Listing and switching configurations
 - **WHEN** the operator opens the configuration list and selects another configuration
