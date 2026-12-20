@@ -9,6 +9,11 @@ val STANDARD_GAMEPAD_BUTTONS = listOf(
 )
 
 /**
+ * Frozen array of the 17 canonical gamepad button IDs in standard order.
+ */
+val GAMEPAD_BUTTON_IDS = STANDARD_GAMEPAD_BUTTONS
+
+/**
  * Resolves a gamepad input button name to its standard index (0..16), or -1 if not found.
  */
 fun resolveGamepadButtonIndex(name: String): Int {

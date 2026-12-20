@@ -18,6 +18,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -33,6 +35,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dev.quando.client.gamepad.GAMEPAD_BUTTON_IDS
 import dev.quando.client.model.Button
 import dev.quando.client.model.Row as ConfigRow
 import dev.quando.client.ui.DEFAULT_BUTTON_COLOR
@@ -54,7 +57,7 @@ internal data class ComponentDraft(
             kind = button.kind.ifEmpty { "button" },
             label = button.label,
             color = button.color,
-            gamepadInput = button.gamepadInput.orEmpty(),
+            gamepadInput = button.gamepadInput.takeIf { it in GAMEPAD_BUTTON_IDS } ?: "A",
             actionType = button.action.type,
             keys = button.action.keys.joinToString(" "),
             text = button.action.text,
@@ -120,7 +123,33 @@ internal fun ComponentEditor(
                 if (draft.kind != "game_button") {
                     OutlinedTextField(draft.label, { draft = draft.copy(label = it) }, label = { Text("Label") }, modifier = Modifier.fillMaxWidth(), enabled = !saving)
                 } else {
-                    OutlinedTextField(draft.gamepadInput, { draft = draft.copy(gamepadInput = it) }, label = { Text("Gamepad input") }, modifier = Modifier.fillMaxWidth(), enabled = !saving)
+                    var gamepadDropdownExpanded by remember { mutableStateOf(false) }
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        OutlinedTextField(
+                            value = draft.gamepadInput,
+                            onValueChange = {},
+                            readOnly = true,
+                            label = { Text("Gamepad input") },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable(enabled = !saving) { gamepadDropdownExpanded = true },
+                            enabled = !saving
+                        )
+                        DropdownMenu(
+                            expanded = gamepadDropdownExpanded,
+                            onDismissRequest = { gamepadDropdownExpanded = false }
+                        ) {
+                            GAMEPAD_BUTTON_IDS.forEach { id ->
+                                DropdownMenuItem(
+                                    text = { Text(id) },
+                                    onClick = {
+                                        draft = draft.copy(gamepadInput = id)
+                                        gamepadDropdownExpanded = false
+                                    }
+                                )
+                            }
+                        }
+                    }
                 }
                 if (draft.kind != "label") {
                     Text("Action")

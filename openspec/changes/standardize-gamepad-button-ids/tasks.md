@@ -9,11 +9,11 @@
 
 ## 2. Visual Grid Editor Dropdown (`web/`)
 
-- [ ] 2.1 Export `GAMEPAD_BUTTON_IDS` as a frozen array in the exact canonical order (`"A"` through `"Home"`) in `web/`.
-- [ ] 2.2 Replace the free-text `gamepad_input` field in the `game_button` editor form/inspector with a `<select>` dropdown populated exclusively from `GAMEPAD_BUTTON_IDS`.
-- [ ] 2.3 Default newly created `game_button` items to `"A"` (or the first unused canonical ID in the current layout, falling back to `"A"`).
-- [ ] 2.4 Handle any pre-existing unrecognized `gamepad_input` value gracefully in Edit Mode and require selecting a valid canonical ID before saving.
-- [ ] 2.5 Verify round-trip persistence: saving updates `config.yaml` with the selected canonical `gamepad_input` and reloading Edit Mode pre-selects that option in the dropdown.
+- [x] 2.1 Export `GAMEPAD_BUTTON_IDS` as a frozen array in the exact canonical order (`"A"` through `"Home"`) in `web/`.
+- [x] 2.2 Replace the free-text `gamepad_input` field in the `game_button` editor form/inspector with a `<select>` dropdown populated exclusively from `GAMEPAD_BUTTON_IDS`.
+- [x] 2.3 Default newly created `game_button` items to `"A"` (or the first unused canonical ID in the current layout, falling back to `"A"`).
+- [x] 2.4 Handle any pre-existing unrecognized `gamepad_input` value gracefully in Edit Mode and require selecting a valid canonical ID before saving.
+- [x] 2.5 Verify round-trip persistence: saving updates `config.yaml` with the selected canonical `gamepad_input` and reloading Edit Mode pre-selects that option in the dropdown.
 
 ## 3. Cross-Platform Gamepad Event Normalization & Dispatch (`web/`)
 
