@@ -66,6 +66,7 @@ fun TopNavBar(
     onSave: (() -> Unit)? = null,
     onOpenConfig: (() -> Unit)? = null,
     onSaveAs: (() -> Unit)? = null,
+    onCopyLayout: (() -> Unit)? = null,
     onCopy: (() -> Unit)? = null,
     onCut: (() -> Unit)? = null,
     onPaste: (() -> Unit)? = null,
@@ -277,6 +278,16 @@ fun TopNavBar(
                             onSaveAs?.invoke()
                         }
                     )
+                    if (isEditMode) {
+                        DropdownMenuItem(
+                            text = { Text("Copy Layout from…") },
+                            enabled = onCopyLayout != null,
+                            onClick = {
+                                menuExpanded = false
+                                onCopyLayout?.invoke()
+                            }
+                        )
+                    }
                 }
             }
         }

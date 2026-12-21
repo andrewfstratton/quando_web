@@ -25,3 +25,11 @@ data class SaveAsConfigResponse(
     val revision: String = "",
     val yaml: String? = null
 )
+
+@Serializable
+data class CopyLayoutPayload(
+    val file: String,
+    val view: String,
+    val orientation: String,
+    val revision: String
+)

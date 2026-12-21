@@ -77,6 +77,7 @@ import dev.quando.client.seams.supportsAddressConfiguration
 import dev.quando.client.ui.ConnectionDialog
 import dev.quando.client.ui.ConfigListDialog
 import dev.quando.client.ui.SaveAsDialog
+import dev.quando.client.ui.CopyLayoutDialog
 import dev.quando.client.ui.ControlModeView
 import dev.quando.client.ui.TopNavBar
 import kotlinx.coroutines.delay
@@ -397,6 +398,7 @@ private fun ControlModeScreen(
     val saveScope = rememberCoroutineScope()
     var configListDialogVisible by remember { mutableStateOf(false) }
     var saveAsDialogVisible by remember { mutableStateOf(false) }
+    var copyLayoutDialogVisible by remember { mutableStateOf(false) }
     var availableConfigs by remember { mutableStateOf<List<String>>(emptyList()) }
     var activeConfigFile by remember { mutableStateOf("") }
     val gamepadVersion = remember { mutableStateOf(0) }
@@ -689,6 +691,16 @@ private fun ControlModeScreen(
             },
             onSaveAs = {
                 saveAsDialogVisible = true
+            },
+            onCopyLayout = {
+                saveScope.launch {
+                    try {
+                        val res = controller.listConfigs()
+                        availableConfigs = res.files
+                        activeConfigFile = res.active
+                        copyLayoutDialogVisible = true
+                    } catch (_: Throwable) {}
+                }
             },
             undoPressed = undoFlash.value,
             redoPressed = redoFlash.value,
@@ -1140,6 +1152,44 @@ private fun ControlModeScreen(
                                 yaml = snapshot.yaml,
                                 file = snapshot.file,
                             )
+                            loadedConfig.value = snapshot.config
+                        }
+                    } catch (_: Throwable) {}
+                }
+            }
+        )
+    }
+
+    if (copyLayoutDialogVisible) {
+        CopyLayoutDialog(
+            files = availableConfigs,
+            activeFile = activeConfigFile,
+            onDismiss = { copyLayoutDialogVisible = false },
+            onSelect = { sourceFile ->
+                copyLayoutDialogVisible = false
+                saveScope.launch {
+                    val (view, orientation) = parseLayoutName(editorState.value.activeLayoutName)
+                    val preCopySnapshot = EditorSnapshotForUndo(
+                        yaml = editorState.value.yaml,
+                        config = editorState.value.config,
+                        revision = editorState.value.revision,
+                        selection = editorState.value.selection,
+                        layout = editorState.value.activeLayoutName
+                    )
+                    try {
+                        val res = controller.copyLayout(sourceFile, view, orientation, editorState.value.revision)
+                        if (res.isSuccessful) {
+                            val saved = EditorSnapshotJson.decode(res.body)
+                            val snapshot = controller.loadEditorSnapshot()
+                            val newState = EditorState(
+                                config = snapshot.config,
+                                revision = saved.revision,
+                                yaml = snapshot.yaml,
+                                file = snapshot.file,
+                                activeLayoutName = editorState.value.activeLayoutName,
+                                selection = editorState.value.selection,
+                            ).pushUndo(preCopySnapshot)
+                            editorState.value = newState
                             loadedConfig.value = snapshot.config
                         }
                     } catch (_: Throwable) {}

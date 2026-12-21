@@ -7,6 +7,7 @@ import dev.quando.client.editor.PatchConfigPayload
 import dev.quando.client.editor.SelectConfigPayload
 import dev.quando.client.editor.SaveAsConfigPayload
 import dev.quando.client.editor.ConfigsListResponse
+import dev.quando.client.editor.CopyLayoutPayload
 import dev.quando.client.model.EditorSnapshot
 import dev.quando.client.model.EditorSnapshotJson
 import dev.quando.client.seams.HttpJson
@@ -110,6 +111,12 @@ class ConnectionController(
         httpJson.post(
             "$httpBaseUrl/api/config/saveas",
             json.encodeToString(SaveAsConfigPayload(filename = filename, yaml = yaml)),
+        )
+
+    suspend fun copyLayout(file: String, view: String, orientation: String, revision: String): HttpJsonResponse =
+        httpJson.post(
+            "$httpBaseUrl/api/config/copy_layout",
+            json.encodeToString(CopyLayoutPayload(file = file, view = view, orientation = orientation, revision = revision)),
         )
 
     suspend fun deleteActiveConfig(): HttpJsonResponse =

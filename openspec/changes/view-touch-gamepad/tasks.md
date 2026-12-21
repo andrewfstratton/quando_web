@@ -21,15 +21,15 @@
 
 - [x] 4.1 Add pointing-hand and game-controller vector icons to `ui/ToolbarIcons.kt`
 - [x] 4.2 Render the segmented Touch | Gamepad pill in `ui/TopNavBar.kt` for Control and Edit mode and wire switching to re-render the selected view in `ui/ControlModeView.kt` and the edit view
-- [ ] 4.3 Rebuild the web client bundle (`:composeApp:copyWebClient`) and verify the toggle on the browser build
+- [x] 4.3 Rebuild the web client bundle (`:composeApp:copyWebClient`) and verify the toggle on the browser build
 
 ## 5. Client: copy layout menu option
 
-- [ ] 5.1 Add the layout-copy call to `connection/ConnectionController.kt`
-- [ ] 5.2 Add "Copy Layout from…" to the edit-mode menu (config list minus the active file); on success refresh editor state and push the pre-copy undo snapshot
-- [ ] 5.3 Verify undo/redo after a copy restores the pre-copy layout
+- [x] 5.1 Add the layout-copy call to `connection/ConnectionController.kt`
+- [x] 5.2 Add "Copy Layout from…" to the edit-mode menu (config list minus the active file); on success refresh editor state and push the pre-copy undo snapshot
+- [x] 5.3 Verify undo/redo after a copy restores the pre-copy layout
 
 ## 6. Final checks
 
-- [ ] 6.1 Run `go vet -tags=win ./...` and the full Go test suite
-- [ ] 6.2 Run the client test/build tasks from `client/` and commit
+- [x] 6.1 Run `go vet -tags=win ./...` and the full Go test suite
+- [x] 6.2 Run the client test/build tasks from `client/` and commit

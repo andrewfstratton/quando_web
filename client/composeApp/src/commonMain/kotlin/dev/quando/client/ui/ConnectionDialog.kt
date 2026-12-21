@@ -251,3 +251,49 @@ fun SaveAsDialog(
         }
     )
 }
+
+@Composable
+fun CopyLayoutDialog(
+    files: List<String>,
+    activeFile: String,
+    onDismiss: () -> Unit,
+    onSelect: (String) -> Unit,
+) {
+    val targetFiles = files.filter { it != activeFile }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Copy Layout from…") },
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+            ) {
+                if (targetFiles.isEmpty()) {
+                    Text("No other configuration files found")
+                } else {
+                    targetFiles.forEach { file ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { onSelect(file) }
+                                .padding(vertical = 8.dp, horizontal = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = file,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = {
+            Button(onClick = onDismiss) {
+                Text("Close")
+            }
+        }
+    )
+}
