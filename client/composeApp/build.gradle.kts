@@ -91,6 +91,7 @@ kotlin {
 compose.desktop {
     application {
         mainClass = "dev.quando.client.MainKt"
+        jvmArgs("--enable-native-access=ALL-UNNAMED")
 
         nativeDistributions {
             targetFormats(org.jetbrains.compose.desktop.application.dsl.TargetFormat.Msi)
