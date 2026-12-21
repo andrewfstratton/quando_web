@@ -44,3 +44,11 @@ val PasteVectorIcon: ImageVector by lazy {
 val TrashVectorIcon: ImageVector by lazy {
     createMaterialIcon("Trash", "M16 9v10H8V9h8m-1.5-6h-5l-1 1H5v2h14V4h-3.5l-1-1zM18 7H6v12c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7z")
 }
+
+val TouchVectorIcon: ImageVector by lazy {
+    createMaterialIcon("Touch", "M9 11.24V7.5C9 6.12 10.12 5 11.5 5S14 6.12 14 7.5v3.74c1.21-.81 2-2.18 2-3.74C16 5.01 13.99 3 11.5 3S7 5.01 7 7.5c0 1.56.79 2.93 2 3.74zM18.84 10.5c-.1-.01-.19-.02-.29-.02-1.51 0-2.91.54-4 1.48V7.5C14.54 4.46 12.04 2 9 2S3.46 4.46 3.46 7.5v9.38c0 3.23 2.5 5.86 5.73 5.99 3.27.13 5.95-2.45 6.01-5.72.04-2.17-1.12-4.06-2.86-5.06z")
+}
+
+val GamepadVectorIcon: ImageVector by lazy {
+    createMaterialIcon("Gamepad", "M21 6H3c-1.1 0-2 .9-2 2v8c0 1.1.9 2 2 2h18c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2zm-10 7H8v3H6v-3H3v-2h3V8h2v3h3v2zm4.5 2c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zm4-3c-.83 0-1.5-.67-1.5-1.5S18.17 9 19 9s1.5.67 1.5 1.5-.67 1.5-1.5 1.5z")
+}

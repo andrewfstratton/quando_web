@@ -5,6 +5,7 @@ import dev.quando.client.model.Button
 import dev.quando.client.model.Config
 import dev.quando.client.model.Layout
 import dev.quando.client.model.Row
+import dev.quando.client.model.View
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -16,15 +17,15 @@ import kotlinx.serialization.json.Json
 class ComponentEditorTest {
     @Test
     fun selectingAgainOpensTheEditorForButtonsAndLabels() {
-        val config = Config(portrait = Layout(listOf(Row(listOf(
+        val config = Config(touch = View(portrait = Layout(listOf(Row(listOf(
             Button(label = "Button"),
             Button(kind = "label", label = "Label"),
-        )))))
-        val button = EditorSelection.ButtonSelection("portrait", 0, 0)
-        val label = EditorSelection.ButtonSelection("portrait", 0, 1)
+        ))))))
+        val button = EditorSelection.ButtonSelection("touch.portrait", 0, 0)
+        val label = EditorSelection.ButtonSelection("touch.portrait", 0, 1)
         val (selected, firstOpens) = EditorState(config = config).activateComponent(button)
         assertFalse(firstOpens)
-        assertEquals("portrait", selected.activeLayoutName)
+        assertEquals("touch.portrait", selected.activeLayoutName)
         assertEquals("Button", selected.selectedComponent()?.second?.label)
         assertTrue(selected.activateComponent(button).second)
         val (selectedLabel, labelOpens) = selected.activateComponent(label)
@@ -38,7 +39,7 @@ class ComponentEditorTest {
         val button = Button(label = "Old", color = "#123456", action = Action(type = "toggle", keys = listOf("Ctrl", "A")))
         val original = ComponentDraft.from(button, Row(weight = 100.0))
         val changes = original.copy(label = "New", actionType = "key", keys = "Shift B", weight = "125").changes(original)
-        val payload = PatchConfigPayload("revision", "portrait", 1, 2, changes = changes)
+        val payload = PatchConfigPayload("revision", "touch.portrait", 1, 2, changes = changes)
         val json = Json.encodeToString(payload)
         assertTrue(json.contains("\"label\":\"New\""))
         assertTrue(json.contains("\"type\":\"key\""))

@@ -122,7 +122,7 @@ fun ControlModeView(
     config: Config,
     machine: ButtonBehaviorMachine,
     detectedOrientation: String = "landscape",
-    forceGamepad: Boolean = false,
+    view: String = "touch",
     connectionStatus: ConnectionStatus = ConnectionStatus.CONNECTED,
     gamepadConnected: Boolean = false,
     selectedId: ControlId? = null,
@@ -132,7 +132,7 @@ fun ControlModeView(
     onToggleEditMode: (() -> Unit)? = null,
     isEditMode: Boolean = false,
 ) {
-    val (layoutName, layout) = resolveLayout(config, detectedOrientation, forceGamepad)
+    val (layoutName, layout) = resolveLayout(config, view, detectedOrientation)
     val rows = layout.rows
     val componentBounds = remember { mutableStateMapOf<ControlId, Rect>() }
     val activeDropIndicator = remember { mutableStateOf<ActiveDropIndicator?>(null) }

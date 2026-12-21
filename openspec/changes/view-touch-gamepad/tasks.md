@@ -13,14 +13,14 @@
 
 ## 3. Client: config model and view state
 
-- [ ] 3.1 Update `model/Config.kt` and `model/ConfigJson.kt` to the view-section shape and rewrite `model/LayoutResolution.kt` to resolve view + orientation, dropping `forceGamepad`
-- [ ] 3.2 Add view state (default Touch) and view-qualified `activeLayoutName`/selection to `App.kt` and `editor/EditorState.kt`, updating PATCH payloads
-- [ ] 3.3 Add or adjust common tests for layout resolution and editor transforms
+- [x] 3.1 Update `model/Config.kt` and `model/ConfigJson.kt` to the view-section shape and rewrite `model/LayoutResolution.kt` to resolve view + orientation, dropping `forceGamepad`
+- [x] 3.2 Add view state (default Touch) and view-qualified `activeLayoutName`/selection to `App.kt` and `editor/EditorState.kt`, updating PATCH payloads
+- [x] 3.3 Add or adjust common tests for layout resolution and editor transforms
 
 ## 4. Client: top-bar view toggle
 
-- [ ] 4.1 Add pointing-hand and game-controller vector icons to `ui/ToolbarIcons.kt`
-- [ ] 4.2 Render the segmented Touch | Gamepad pill in `ui/TopNavBar.kt` for Control and Edit mode and wire switching to re-render the selected view in `ui/ControlModeView.kt` and the edit view
+- [x] 4.1 Add pointing-hand and game-controller vector icons to `ui/ToolbarIcons.kt`
+- [x] 4.2 Render the segmented Touch | Gamepad pill in `ui/TopNavBar.kt` for Control and Edit mode and wire switching to re-render the selected view in `ui/ControlModeView.kt` and the edit view
 - [ ] 4.3 Rebuild the web client bundle (`:composeApp:copyWebClient`) and verify the toggle on the browser build
 
 ## 5. Client: copy layout menu option

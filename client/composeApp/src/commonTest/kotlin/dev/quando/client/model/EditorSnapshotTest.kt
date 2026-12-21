@@ -8,22 +8,23 @@ class EditorSnapshotTest {
     fun testDecodeEditorSnapshot() {
         val jsonInput = """
             {
-                "yaml": "orientation: landscape\n",
+                "yaml": "touch:\n  landscape:\n    rows: []\n",
                 "revision": "abc123",
                 "file": "config.yaml",
                 "config": {
-                    "orientation": "landscape",
-                    "landscape": {
-                        "rows": []
+                    "touch": {
+                        "landscape": {
+                            "rows": []
+                        }
                     }
                 }
             }
         """.trimIndent()
 
         val snapshot = EditorSnapshotJson.decode(jsonInput)
-        assertEquals("orientation: landscape\n", snapshot.yaml)
+        assertEquals("touch:\n  landscape:\n    rows: []\n", snapshot.yaml)
         assertEquals("abc123", snapshot.revision)
         assertEquals("config.yaml", snapshot.file)
-        assertEquals("landscape", snapshot.config.orientation)
+        assertEquals(emptyList(), snapshot.config.touch.landscape.rows)
     }
 }

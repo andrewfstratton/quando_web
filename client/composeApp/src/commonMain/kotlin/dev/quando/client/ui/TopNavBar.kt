@@ -56,6 +56,8 @@ fun TopNavBar(
     gamepadConnected: Boolean,
     editorState: EditorState?,
     editorBusy: Boolean = false,
+    activeView: String = "touch",
+    onSelectView: ((String) -> Unit)? = null,
     /** Opens the connection dialog (change address / pick a previous one). */
     onServerStatusClick: (() -> Unit)? = null,
     onOpenMenu: (() -> Unit)? = null,
@@ -170,11 +172,34 @@ fun TopNavBar(
             )
         }
 
-        // Right side: Segmented Mode Toggle Pill [ Control | Edit ] + Hamburger Menu
+        // Right side: Segmented Mode Toggle Pill [ Control | Edit ] + View Pill [ Touch | Gamepad ] + Hamburger Menu
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
+            // Touch | Gamepad View Pill
+            Row(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(16.dp))
+                    .border(1.dp, BorderColor, RoundedCornerShape(16.dp))
+                    .background(Color(0xFF131D33))
+                    .padding(2.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                ViewSegmentItem(
+                    icon = TouchVectorIcon,
+                    label = "Touch",
+                    isActive = activeView == "touch",
+                    onClick = { onSelectView?.invoke("touch") }
+                )
+                ViewSegmentItem(
+                    icon = GamepadVectorIcon,
+                    label = "Gamepad",
+                    isActive = activeView == "gamepad",
+                    onClick = { onSelectView?.invoke("gamepad") }
+                )
+            }
+
             // Segmented Control Pill
             Row(
                 modifier = Modifier
@@ -312,6 +337,36 @@ private fun SegmentItem(label: String, isActive: Boolean, onClick: () -> Unit) {
             fontSize = 13.sp,
             fontWeight = if (isActive) FontWeight.Bold else FontWeight.Normal
         )
+    }
+}
+
+@Composable
+private fun ViewSegmentItem(icon: ImageVector, label: String, isActive: Boolean, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(14.dp))
+            .background(if (isActive) SegmentActiveColor else Color.Transparent)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 4.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = label,
+                tint = Color.White,
+                modifier = Modifier.size(16.dp)
+            )
+            Text(
+                text = label,
+                color = Color.White,
+                fontSize = 12.sp,
+                fontWeight = if (isActive) FontWeight.Bold else FontWeight.Normal
+            )
+        }
     }
 }
 

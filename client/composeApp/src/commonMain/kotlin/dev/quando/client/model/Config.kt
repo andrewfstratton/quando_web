@@ -5,10 +5,14 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 data class Config(
-    val orientation: String = "landscape",
-    val portrait: Layout = Layout(),
+    val touch: View = View(),
+    val gamepad: View = View()
+)
+
+@Serializable
+data class View(
     val landscape: Layout = Layout(),
-    val gamepad: Layout? = null
+    val portrait: Layout = Layout()
 )
 
 @Serializable

@@ -48,6 +48,8 @@ import dev.quando.client.control.ControlId
 import dev.quando.client.control.WebSocketActionSink
 import dev.quando.client.editor.ComponentEditor
 import dev.quando.client.editor.DropPosition
+import dev.quando.client.editor.parseLayoutName
+import dev.quando.client.editor.switchView
 import dev.quando.client.editor.EditorSelection
 import dev.quando.client.editor.EditorSnapshotForUndo
 import dev.quando.client.editor.EditorState
@@ -384,6 +386,7 @@ private fun ControlModeScreen(
     }
     val gamepadConnectedState = remember { mutableStateOf(false) }
     val isEditMode = remember { mutableStateOf(false) }
+    val activeView = remember { mutableStateOf("touch") }
     val editorState = remember(controller) { mutableStateOf(EditorState(config = config)) }
     val loadedConfig = remember(controller) { mutableStateOf<Config?>(null) }
     val editingComponent = remember { mutableStateOf<EditorSelection.ButtonSelection?>(null) }
@@ -423,7 +426,7 @@ private fun ControlModeScreen(
                     config = snapshot.config,
                     revision = snapshot.revision,
                     selection = null,
-                    layout = "landscape"
+                    layout = "touch.landscape"
                 )
                 editorState.value = EditorState(
                     config = snapshot.config,
@@ -665,6 +668,14 @@ private fun ControlModeScreen(
             connectionStatus = connectionStatus,
             gamepadConnected = gamepadConnectedState.value,
             editorState = editorState.value,
+            activeView = if (isEditMode.value) parseLayoutName(editorState.value.activeLayoutName).first else activeView.value,
+            onSelectView = { view ->
+                if (isEditMode.value) {
+                    editorState.value = editorState.value.switchView(view)
+                } else {
+                    activeView.value = view
+                }
+            },
             onServerStatusClick = onOpenConnectionDialog,
             onOpenConfig = {
                 saveScope.launch {
@@ -1012,10 +1023,13 @@ private fun ControlModeScreen(
                 ControlId(activeSelection.layout, activeSelection.row, activeSelection.button)
             } else null
 
+            val view = if (isEditMode.value) parseLayoutName(editorState.value.activeLayoutName).first else activeView.value
+
             ControlModeView(
                 config = activeConfig,
                 machine = machine,
                 detectedOrientation = detectedOrientation,
+                view = view,
                 connectionStatus = connectionStatus,
                 gamepadConnected = gamepadConnectedState.value,
                 selectedId = selectedControlId,

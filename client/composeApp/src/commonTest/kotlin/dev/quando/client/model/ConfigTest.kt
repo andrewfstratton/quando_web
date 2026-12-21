@@ -9,27 +9,28 @@ class ConfigTest {
     fun testConfigJsonRoundTrip() {
         val jsonString = """
             {
-              "orientation": "auto",
-              "landscape": {
-                "rows": [
-                  {
-                    "weight": 100.0,
-                    "buttons": [
-                      {
-                        "kind": "button",
-                        "label": "Test",
-                        "color": "#3498db",
-                        "gamepad_input": "A",
-                        "weight": 100.0,
-                        "action": {
-                          "type": "key",
-                          "keys": ["Ctrl", "a"],
-                          "text": ""
+              "touch": {
+                "landscape": {
+                  "rows": [
+                    {
+                      "weight": 100.0,
+                      "buttons": [
+                        {
+                          "kind": "button",
+                          "label": "Test",
+                          "color": "#3498db",
+                          "gamepad_input": "A",
+                          "weight": 100.0,
+                          "action": {
+                            "type": "key",
+                            "keys": ["Ctrl", "a"],
+                            "text": ""
+                          }
                         }
-                      }
-                    ]
-                  }
-                ]
+                      ]
+                    }
+                  ]
+                }
               }
             }
         """.trimIndent()
@@ -37,9 +38,8 @@ class ConfigTest {
         val json = Json { ignoreUnknownKeys = true }
         val config = json.decodeFromString<Config>(jsonString)
 
-        assertEquals("auto", config.orientation)
-        assertEquals(1, config.landscape.rows.size)
-        val button = config.landscape.rows[0].buttons[0]
+        assertEquals(1, config.touch.landscape.rows.size)
+        val button = config.touch.landscape.rows[0].buttons[0]
         assertEquals("Test", button.label)
         assertEquals("#3498db", button.color)
         assertEquals("A", button.gamepadInput)

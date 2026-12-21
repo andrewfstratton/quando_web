@@ -14,7 +14,7 @@ sealed interface EditorSelection {
  *
  * The PUT response only carries `{revision, file}`, so the snapshot must capture
  * config and selection locally in order to restore them on undo/redo. [layout] is
- * the active layout *name* (e.g. `"landscape"`), matching the legacy
+ * the active layout *name* (e.g. `"touch.landscape"`), matching the legacy
  * `selectedLayout`, so it can be assigned back to [EditorState.activeLayoutName].
  */
 data class EditorSnapshotForUndo(
@@ -27,7 +27,7 @@ data class EditorSnapshotForUndo(
 
 data class EditorState(
     val config: Config = Config(),
-    val activeLayoutName: String = "landscape",
+    val activeLayoutName: String = "touch.landscape",
     val selection: EditorSelection? = null,
     val clipboardButton: Button? = null,
     val yaml: String = "",

@@ -7,6 +7,16 @@ import dev.quando.client.model.Row
 
 // ── Selection helpers ────────────────────────────────────────────────────────
 
+fun parseLayoutName(layoutName: String): Pair<String, String> {
+    return when (layoutName) {
+        "touch.landscape", "landscape" -> "touch" to "landscape"
+        "touch.portrait", "portrait" -> "touch" to "portrait"
+        "gamepad.landscape", "gamepad" -> "gamepad" to "landscape"
+        "gamepad.portrait" -> "gamepad" to "portrait"
+        else -> "touch" to "landscape"
+    }
+}
+
 fun EditorState.select(selection: EditorSelection?): EditorState = copy(selection = selection)
 
 fun EditorState.selectComponent(selection: EditorSelection.ButtonSelection): EditorState =
@@ -23,12 +33,9 @@ fun EditorState.activateComponent(selection: EditorSelection.ButtonSelection): P
 
 fun EditorState.selectedComponent(): Pair<Row, Button>? {
     val selected = selection as? EditorSelection.ButtonSelection ?: return null
-    val layout = when (selected.layout) {
-        "portrait" -> config.portrait
-        "landscape" -> config.landscape
-        "gamepad" -> config.gamepad ?: return null
-        else -> return null
-    }
+    val (view, orientation) = parseLayoutName(selected.layout)
+    val viewObj = if (view == "gamepad") config.gamepad else config.touch
+    val layout = if (orientation == "portrait") viewObj.portrait else viewObj.landscape
     val row = layout.rows.getOrNull(selected.row) ?: return null
     return row to (row.buttons.getOrNull(selected.button) ?: return null)
 }
@@ -88,21 +95,24 @@ fun EditorState.pasteInto(targetRow: Int): EditorState {
 
 // ── Layout helpers ───────────────────────────────────────────────────────────
 
-fun EditorState.activeLayout(): Layout = when (activeLayoutName) {
-    "portrait" -> config.portrait
-    "landscape" -> config.landscape
-    "gamepad" -> config.gamepad ?: Layout()
-    else -> config.landscape
+fun EditorState.activeLayout(): Layout {
+    val (view, orientation) = parseLayoutName(activeLayoutName)
+    val viewObj = if (view == "gamepad") config.gamepad else config.touch
+    return if (orientation == "portrait") viewObj.portrait else viewObj.landscape
 }
 
 fun EditorState.withLayout(layoutName: String, newLayout: Layout): EditorState {
-    val newConfig = when (layoutName) {
-        "portrait" -> config.copy(portrait = newLayout)
-        "landscape" -> config.copy(landscape = newLayout)
-        "gamepad" -> config.copy(gamepad = newLayout)
-        else -> config.copy(landscape = newLayout)
-    }
+    val (view, orientation) = parseLayoutName(layoutName)
+    val viewObj = if (view == "gamepad") config.gamepad else config.touch
+    val newViewObj = if (orientation == "portrait") viewObj.copy(portrait = newLayout) else viewObj.copy(landscape = newLayout)
+    val newConfig = if (view == "gamepad") config.copy(gamepad = newViewObj) else config.copy(touch = newViewObj)
     return copy(config = newConfig, activeLayoutName = layoutName)
+}
+
+fun EditorState.switchView(targetView: String): EditorState {
+    val (_, orientation) = parseLayoutName(activeLayoutName)
+    val newLayoutName = "$targetView.$orientation"
+    return copy(activeLayoutName = newLayoutName)
 }
 
 // ── Move (drag-to-reorder) ───────────────────────────────────────────────────

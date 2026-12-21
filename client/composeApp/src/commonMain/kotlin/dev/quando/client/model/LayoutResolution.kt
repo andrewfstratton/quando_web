@@ -1,57 +1,24 @@
 package dev.quando.client.model
 
 /**
- * Resolves which orientation layout (portrait, landscape, or gamepad)
- * to use based on config orientation mode ("auto", "portrait", "landscape"),
- * detected device orientation ("portrait" or "landscape"), and whether gamepad layout is requested.
+ * Resolves which orientation layout and view-qualified layout name ("touch.landscape",
+ * "touch.portrait", "gamepad.landscape", "gamepad.portrait") to use based on the
+ * current view ("touch" or "gamepad") and detected device orientation ("portrait" or "landscape").
  */
-fun resolveLayoutOrientation(
-    config: Config,
-    detectedOrientation: String = "landscape",
-    forceGamepad: Boolean = false
-): String {
-    if (forceGamepad && config.gamepad != null) {
-        return "gamepad"
-    }
-    when (config.orientation) {
-        "portrait" -> {
-            return if (config.portrait.rows.isNotEmpty()) "portrait"
-            else if (config.landscape.rows.isNotEmpty()) "landscape"
-            else "portrait"
-        }
-        "landscape" -> {
-            return if (config.landscape.rows.isNotEmpty()) "landscape"
-            else if (config.portrait.rows.isNotEmpty()) "portrait"
-            else "landscape"
-        }
-        "auto" -> {
-            val preferred = if (detectedOrientation == "portrait") "portrait" else "landscape"
-            val fallback = if (preferred == "portrait") "landscape" else "portrait"
-            val preferredLayout = if (preferred == "portrait") config.portrait else config.landscape
-            val fallbackLayout = if (fallback == "portrait") config.portrait else config.landscape
-
-            if (preferredLayout.rows.isNotEmpty()) return preferred
-            if (fallbackLayout.rows.isNotEmpty()) return fallback
-            return preferred
-        }
-        else -> {
-            return if (config.landscape.rows.isNotEmpty()) "landscape"
-            else if (config.portrait.rows.isNotEmpty()) "portrait"
-            else "landscape"
-        }
-    }
-}
-
 fun resolveLayout(
     config: Config,
-    detectedOrientation: String = "landscape",
-    forceGamepad: Boolean = false
+    view: String = "touch",
+    detectedOrientation: String = "landscape"
 ): Pair<String, Layout> {
-    val orientationName = resolveLayoutOrientation(config, detectedOrientation, forceGamepad)
-    val layout = when (orientationName) {
-        "gamepad" -> config.gamepad ?: config.landscape
-        "portrait" -> config.portrait
-        else -> config.landscape
+    val viewObj = if (view == "gamepad") config.gamepad else config.touch
+    val (orientationName, layout) = if (detectedOrientation == "portrait") {
+        if (viewObj.portrait.rows.isNotEmpty()) "portrait" to viewObj.portrait
+        else if (viewObj.landscape.rows.isNotEmpty()) "landscape" to viewObj.landscape
+        else "portrait" to viewObj.portrait
+    } else {
+        if (viewObj.landscape.rows.isNotEmpty()) "landscape" to viewObj.landscape
+        else if (viewObj.portrait.rows.isNotEmpty()) "portrait" to viewObj.portrait
+        else "landscape" to viewObj.landscape
     }
-    return Pair(orientationName, layout)
+    return Pair("$view.$orientationName", layout)
 }
