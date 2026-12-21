@@ -1045,6 +1045,7 @@ private fun ControlModeScreen(
                 view = view,
                 connectionStatus = connectionStatus,
                 gamepadConnected = gamepadConnectedState.value,
+                gamepadVersion = gamepadVersion.value,
                 selectedId = selectedControlId,
                 onSelectControl = { controlId ->
                     if (isEditMode.value) {

@@ -1,8 +1,13 @@
 # quando_web configuration file
+
 # Grid layout and button definitions for the remote controller UI.
+
 #
+
 # Layouts live under the touch and gamepad views, each with landscape and
+
 # portrait variants. The device orientation selects the variant within the
+
 # active view; a view defining only one variant uses it for both.
 
 touch:
@@ -146,7 +151,9 @@ gamepad:
             color: '#3498db'
             action:
               type: key
-              keys: Shift
+              keys:
+                - Alt
+                - Tab
           - kind: label
             label: ""
             weight: 100

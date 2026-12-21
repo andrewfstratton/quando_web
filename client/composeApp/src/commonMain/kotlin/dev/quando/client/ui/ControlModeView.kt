@@ -125,6 +125,7 @@ fun ControlModeView(
     view: String = "touch",
     connectionStatus: ConnectionStatus = ConnectionStatus.CONNECTED,
     gamepadConnected: Boolean = false,
+    gamepadVersion: Int = 0,
     selectedId: ControlId? = null,
     onSelectControl: ((ControlId) -> Unit)? = null,
     onEditControl: ((ControlId) -> Unit)? = null,
@@ -199,6 +200,7 @@ fun ControlModeView(
                                         activeDropIndicator = activeDropIndicator,
                                         isEditMode = isEditMode,
                                         activationVersion = activationVersion,
+                                        gamepadVersion = gamepadVersion,
                                     )
                                 }
                             }
@@ -248,6 +250,7 @@ private fun ControlComponent(
     activeDropIndicator: MutableState<ActiveDropIndicator?>,
     isEditMode: Boolean,
     activationVersion: MutableState<Int>,
+    gamepadVersion: Int = 0,
 ) {
     activationVersion.value
     val isLabel = button.kind == "label"
