@@ -36,7 +36,19 @@ All client input MUST travel as JSON messages over a single `/ws` WebSocket endp
 - **THEN** the server types that string through the input backend
 
 ### Requirement: Key naming and modifier payloads
-Key names MUST use standard labels (such as "A", "Enter", "Escape"), not virtual-key codes. Modifiers MUST be carried as a string array such as `["ctrl"]`, `["alt"]`, `["shift"]`, `["win"]`, with combinations such as `["ctrl","shift"]` allowed. The server MUST apply modifiers to all subsequent key actions from the same device until they are explicitly released by that device.
+Key names MUST use standard labels (such as "A", "Enter", "Escape"), not virtual-key codes. The system SHALL support and normalize explicit Windows special/named keys for `type: key` actions, categorized into:
+1. **Modifiers & Lock Keys**: `Shift`, `Ctrl`, `Alt`, `Win`, `CapsLock`, `NumLock`, `ScrollLock`
+2. **Navigation & Arrow Keys**: `Left`, `Right`, `Up`, `Down`, `PageUp`, `PageDown`, `Home`, `End`
+3. **Whitespace & Editing Keys**: `Backspace`, `Tab`, `Enter`, `Escape`, `Space`, `Insert`, `Delete`
+4. **System Keys**: `PrintScreen`, `Pause`, `Menu`
+5. **Function Keys**: `F1`–`F12`
+6. **Media Keys**: `VolumeUp`, `VolumeDown`, `VolumeMute`, `MediaPlayPause`, `MediaStop`, `MediaNextTrack`, `MediaPrevTrack`
+
+Single-character text keys (including shifted characters) are handled separately and are out of scope. Multi-character key names automatically normalize to start with an uppercase character (e.g., `tab` becomes `Tab`), while single-character keys preserve case.
+
+#### Scenario: Supporting explicit Windows named keys
+- **WHEN** a configuration action specifies any of the supported Windows special/named keys across modifiers, navigation, editing, system, function, or media categories
+- **THEN** the system normalizes and simulates the correct input event via the backend
 
 #### Scenario: Modifier applies to subsequent keys
 - **WHEN** a device holds a modifier such as `ctrl` and then presses another key
