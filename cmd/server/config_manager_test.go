@@ -195,3 +195,95 @@ func TestConfigFileManagerDelete(t *testing.T) {
 		t.Fatalf("config.yaml should have been deleted, err = %v", err)
 	}
 }
+
+func TestConfigFileManagerCopyLayout(t *testing.T) {
+	dir := t.TempDir()
+	activeFile := filepath.Join(dir, "config.yaml")
+	sourceFile := filepath.Join(dir, "source.yaml")
+
+	activeYAML := []byte("touch:\n  landscape:\n    rows:\n      - buttons:\n          - label: A\n            color: \"#fff\"\n            action:\n              type: key\n              keys: A\n")
+	sourceYAML := []byte("landscape:\n  rows:\n    - buttons:\n        - label: SourceBtn\n          color: \"#000\"\n          action:\n            type: key\n            keys: B\n")
+
+	if err := os.WriteFile(activeFile, activeYAML, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(sourceFile, sourceYAML, 0600); err != nil {
+		t.Fatal(err)
+	}
+
+	cfg1, _ := controller.Parse(activeYAML)
+	json1, _ := json.Marshal(cfg1)
+
+	mgr := NewConfigFileManager("config.yaml", json1, dir, nil)
+	mux := http.NewServeMux()
+	registerConfigFileManager(mux, mgr)
+
+	// 1. Successful copy from legacy source to active touch.landscape
+	rev := configRevision(activeYAML)
+	body, _ := json.Marshal(map[string]any{
+		"file":        "source.yaml",
+		"view":        "touch",
+		"orientation": "landscape",
+		"revision":    rev,
+	})
+
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodPost, "/api/config/copy_layout", bytes.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	mux.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("POST /api/config/copy_layout status = %d, body = %s", rec.Code, rec.Body.String())
+	}
+
+	updatedActive, err := os.ReadFile(activeFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Contains(updatedActive, []byte("SourceBtn")) {
+		t.Fatalf("updated active file does not contain copied layout: %s", updatedActive)
+	}
+
+	// 2. Active file source rejected
+	body, _ = json.Marshal(map[string]any{
+		"file":        "config.yaml",
+		"view":        "touch",
+		"orientation": "landscape",
+	})
+	rec = httptest.NewRecorder()
+	req = httptest.NewRequest(http.MethodPost, "/api/config/copy_layout", bytes.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	mux.ServeHTTP(rec, req)
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400 when copying from active file, got %d", rec.Code)
+	}
+
+	// 3. Missing source file
+	body, _ = json.Marshal(map[string]any{
+		"file":        "nonexistent.yaml",
+		"view":        "touch",
+		"orientation": "landscape",
+	})
+	rec = httptest.NewRecorder()
+	req = httptest.NewRequest(http.MethodPost, "/api/config/copy_layout", bytes.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	mux.ServeHTTP(rec, req)
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400 when copying from missing file, got %d", rec.Code)
+	}
+
+	// 4. Revision conflict
+	body, _ = json.Marshal(map[string]any{
+		"file":        "source.yaml",
+		"view":        "touch",
+		"orientation": "landscape",
+		"revision":    "wrongrevision",
+	})
+	rec = httptest.NewRecorder()
+	req = httptest.NewRequest(http.MethodPost, "/api/config/copy_layout", bytes.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	mux.ServeHTTP(rec, req)
+	if rec.Code != http.StatusConflict {
+		t.Fatalf("expected 409 Conflict, got %d", rec.Code)
+	}
+}

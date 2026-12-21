@@ -8,8 +8,8 @@
 
 ## 2. Server: layout copy endpoint
 
-- [ ] 2.1 Implement `POST /api/config/copy_layout` in `cmd/server/config_manager.go`: validate source file/view/orientation, replace the same slot in the active file, emit the normalized structure, and return the updated revision with the existing origin check and revision-conflict rules
-- [ ] 2.2 Add endpoint tests: successful copy, missing/invalid source, active-file source rejected, legacy source normalized in place
+- [x] 2.1 Implement `POST /api/config/copy_layout` in `cmd/server/config_manager.go`: validate source file/view/orientation, replace the same slot in the active file, emit the normalized structure, and return the updated revision with the existing origin check and revision-conflict rules
+- [x] 2.2 Add endpoint tests: successful copy, missing/invalid source, active-file source rejected, legacy source normalized in place
 
 ## 3. Client: config model and view state
 
