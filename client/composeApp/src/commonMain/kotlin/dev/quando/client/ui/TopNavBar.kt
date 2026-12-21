@@ -43,10 +43,10 @@ val ConnectedGreen = Color(0xFF22C55E)
 val DisconnectedRed = Color(0xFFEF4444)
 
 /**
- * Top navigation bar matching the legacy DHTML interface:
- * - Center status indicators for Server & Gamepad
- * - Right segmented mode toggle pill [ Control | Edit ] and hamburger menu button [ ☰ ]
- * - Left icon action toolbar when in Edit Mode (Undo, Redo, Copy, Cut, Paste, Delete)
+ * Top navigation bar:
+ * - Left: Touch | Gamepad view toggle pill
+ * - Center: Status indicators in Control mode; Edit action toolbar in Edit mode
+ * - Right: Control | Edit mode toggle pill and hamburger menu button [ ☰ ]
  */
 @Composable
 fun TopNavBar(
@@ -89,96 +89,11 @@ fun TopNavBar(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        // Left side: Edit Mode Action Toolbar (when in edit mode)
+        // Left side: Touch | Gamepad View Pill
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            modifier = Modifier.weight(1f, fill = false)
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            if (isEditMode && editorState != null) {
-                // Undo / Redo — enabled only when the matching stack is non-empty
-                // (legacy `updateUndoRedoButtons` in `web/js/grid.js`).
-                IconButton(
-                    icon = UndoVectorIcon,
-                    enabled = onUndo != null && editorState.undoStack.size > 1,
-                    isPressed = undoPressed,
-                    onClick = { onUndo?.invoke() }
-                )
-                IconButton(
-                    icon = RedoVectorIcon,
-                    enabled = onRedo != null && editorState.redoStack.isNotEmpty(),
-                    isPressed = redoPressed,
-                    onClick = { onRedo?.invoke() }
-                )
-
-                // Divider
-                Box(
-                    modifier = Modifier
-                        .height(20.dp)
-                        .width(1.dp)
-                        .background(BorderColor)
-                )
-
-                // Enable rules mirror the legacy `updateClipboardButtons`
-                // (`web/js/grid.js`): copy/cut/delete need a selected
-                // component, paste needs a clipboard component, and all are
-                // disabled while a server operation is in flight.
-                val hasSelection = !editorBusy && editorState.selectedComponent() != null
-                val hasClipboard = !editorBusy && editorState.clipboardButton != null
-
-                // Copy
-                IconButton(
-                    icon = CopyVectorIcon,
-                    enabled = hasSelection,
-                    isPressed = copyPressed,
-                    onClick = { onCopy?.invoke() }
-                )
-                // Cut
-                IconButton(
-                    icon = CutVectorIcon,
-                    enabled = hasSelection,
-                    isPressed = cutPressed,
-                    onClick = { onCut?.invoke() }
-                )
-                // Paste
-                IconButton(
-                    icon = PasteVectorIcon,
-                    enabled = hasClipboard,
-                    isPressed = pastePressed,
-                    onClick = { onPaste?.invoke() }
-                )
-                // Delete / Trash
-                IconButton(
-                    icon = TrashVectorIcon,
-                    enabled = hasSelection,
-                    isPressed = deletePressed,
-                    onClick = { onDelete?.invoke() }
-                )
-            }
-        }
-
-        // Center: Status Indicators (Server & Gamepad)
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            StatusIndicator(
-                label = "Server",
-                isConnected = connectionStatus == ConnectionStatus.CONNECTED,
-                onClick = onServerStatusClick,
-            )
-            StatusIndicator(
-                label = "Gamepad",
-                isConnected = gamepadConnected
-            )
-        }
-
-        // Right side: Segmented Mode Toggle Pill [ Control | Edit ] + View Pill [ Touch | Gamepad ] + Hamburger Menu
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            // Touch | Gamepad View Pill
             Row(
                 modifier = Modifier
                     .clip(RoundedCornerShape(16.dp))
@@ -200,8 +115,84 @@ fun TopNavBar(
                     onClick = { onSelectView?.invoke("gamepad") }
                 )
             }
+        }
 
-            // Segmented Control Pill
+        // Center: Edit Controls (in Edit mode) OR Status Indicators (in Control mode)
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            if (isEditMode && editorState != null) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    IconButton(
+                        icon = UndoVectorIcon,
+                        enabled = onUndo != null && editorState.undoStack.size > 1,
+                        isPressed = undoPressed,
+                        onClick = { onUndo?.invoke() }
+                    )
+                    IconButton(
+                        icon = RedoVectorIcon,
+                        enabled = onRedo != null && editorState.redoStack.isNotEmpty(),
+                        isPressed = redoPressed,
+                        onClick = { onRedo?.invoke() }
+                    )
+
+                    Box(
+                        modifier = Modifier
+                            .height(20.dp)
+                            .width(1.dp)
+                            .background(BorderColor)
+                    )
+
+                    val hasSelection = !editorBusy && editorState.selectedComponent() != null
+                    val hasClipboard = !editorBusy && editorState.clipboardButton != null
+
+                    IconButton(
+                        icon = CopyVectorIcon,
+                        enabled = hasSelection,
+                        isPressed = copyPressed,
+                        onClick = { onCopy?.invoke() }
+                    )
+                    IconButton(
+                        icon = CutVectorIcon,
+                        enabled = hasSelection,
+                        isPressed = cutPressed,
+                        onClick = { onCut?.invoke() }
+                    )
+                    IconButton(
+                        icon = PasteVectorIcon,
+                        enabled = hasClipboard,
+                        isPressed = pastePressed,
+                        onClick = { onPaste?.invoke() }
+                    )
+                    IconButton(
+                        icon = TrashVectorIcon,
+                        enabled = hasSelection,
+                        isPressed = deletePressed,
+                        onClick = { onDelete?.invoke() }
+                    )
+                }
+            } else if (!isEditMode) {
+                StatusIndicator(
+                    label = "Server",
+                    isConnected = connectionStatus == ConnectionStatus.CONNECTED,
+                    onClick = onServerStatusClick,
+                )
+                StatusIndicator(
+                    label = "Gamepad",
+                    isConnected = gamepadConnected
+                )
+            }
+        }
+
+        // Right side: Segmented Mode Toggle Pill [ Control | Edit ] + Hamburger Menu
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
             Row(
                 modifier = Modifier
                     .clip(RoundedCornerShape(16.dp))
