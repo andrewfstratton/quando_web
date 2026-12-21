@@ -33,19 +33,39 @@ The client MUST provide the same control-mode and edit-mode behavior on every su
 - **THEN** the same component operations are available: selection, move, resize, clipboard operations, undo/redo, and save
 
 ### Requirement: Component property editing
-In edit mode, clicking or tapping a component MUST select it. Holding or long-pressing a component MUST open its property editor. Releasing a pointer after a drag gesture MUST reorder the component without opening the property editor. Saved property changes MUST persist through the revision-based configuration API, while cancellation leaves the component unchanged.
+In edit mode, clicking or tapping a component MUST select it; long press or double click/double tap MUST open its property editor without sending a control action. The editor SHALL provide a component type dropdown, Component/Style/Action tabs, an ordered Style tab (colour, width %, height %), and interactive key/toggle chips with quick-add standard keys. Saved property changes MUST persist through the revision-based configuration API; cancellation leaves the component unchanged.
 
 #### Scenario: Select a component on click
 - **WHEN** a user clicks or taps a button, game button, or label in edit mode
 - **THEN** it is selected without opening the property editor
 
-#### Scenario: Hold or long-press to edit component
-- **WHEN** a user holds or long-presses a component in edit mode
-- **THEN** its property editor opens
+#### Scenario: Long press or double click opens the editor
+- **WHEN** a user long-presses or double clicks or double taps a component in edit mode
+- **THEN** its property editor opens and no control action is sent
 
-#### Scenario: Drag reorders without opening editor
-- **WHEN** a user drags a component to a new position
-- **THEN** the component is reordered and selected without opening the property editor
+#### Scenario: Tabbed property editor navigation
+- **WHEN** an operator opens the component property editor
+- **THEN** the dialog presents tabs for 'Component', 'Style', and 'Action' (omitted for labels)
+
+#### Scenario: Component type selection and settings
+- **WHEN** the operator views the Component tab
+- **THEN** the component type dropdown is located at the top right of the Component label, and displays label input for buttons/labels or canonical gamepad button ID selection for game buttons
+
+#### Scenario: Style property ordering
+- **WHEN** the operator views the Style tab
+- **THEN** the properties are displayed in order: colour choice, width %, and height %
+
+#### Scenario: Action type and key chips management
+- **WHEN** the operator views the Action tab for Key or Toggle actions
+- **THEN** selected keys are represented as interactive chips, and the operator can type a new key or click quick-add key chips (such as Shift, Insert, Ctrl, Alt, Space, etc.) to add keys to the list
+
+#### Scenario: Opening and saving component properties
+- **WHEN** an operator opens a component's property editor
+- **THEN** its current properties are displayed for editing and saved changes persist to the configuration
+
+#### Scenario: Cancelling component editing
+- **WHEN** an operator cancels the property editor
+- **THEN** the component remains unchanged
 
 ### Requirement: Component drag reordering
 The client MUST let users drag a component to a new position within or across rows on every target. After a successful move, the selection MUST follow the moved component, and the pointer release ending the drag MUST NOT additionally select or open the component. A rejected move MUST leave the displayed layout unchanged.
