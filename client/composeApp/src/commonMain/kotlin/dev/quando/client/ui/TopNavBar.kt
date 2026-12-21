@@ -21,6 +21,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -29,6 +30,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import dev.quando.client.connection.ConnectionStatus
 import dev.quando.client.editor.EditorState
 import dev.quando.client.editor.selectedComponent
@@ -65,6 +68,12 @@ fun TopNavBar(
     onCut: (() -> Unit)? = null,
     onPaste: (() -> Unit)? = null,
     onDelete: (() -> Unit)? = null,
+    undoPressed: Boolean = false,
+    redoPressed: Boolean = false,
+    copyPressed: Boolean = false,
+    cutPressed: Boolean = false,
+    pastePressed: Boolean = false,
+    deletePressed: Boolean = false,
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
 
@@ -89,11 +98,13 @@ fun TopNavBar(
                 IconButton(
                     icon = UndoVectorIcon,
                     enabled = onUndo != null && editorState.undoStack.size > 1,
+                    isPressed = undoPressed,
                     onClick = { onUndo?.invoke() }
                 )
                 IconButton(
                     icon = RedoVectorIcon,
                     enabled = onRedo != null && editorState.redoStack.isNotEmpty(),
+                    isPressed = redoPressed,
                     onClick = { onRedo?.invoke() }
                 )
 
@@ -116,24 +127,28 @@ fun TopNavBar(
                 IconButton(
                     icon = CopyVectorIcon,
                     enabled = hasSelection,
+                    isPressed = copyPressed,
                     onClick = { onCopy?.invoke() }
                 )
                 // Cut
                 IconButton(
                     icon = CutVectorIcon,
                     enabled = hasSelection,
+                    isPressed = cutPressed,
                     onClick = { onCut?.invoke() }
                 )
                 // Paste
                 IconButton(
                     icon = PasteVectorIcon,
                     enabled = hasClipboard,
+                    isPressed = pastePressed,
                     onClick = { onPaste?.invoke() }
                 )
                 // Delete / Trash
                 IconButton(
                     icon = TrashVectorIcon,
                     enabled = hasSelection,
+                    isPressed = deletePressed,
                     onClick = { onDelete?.invoke() }
                 )
             }
@@ -305,15 +320,36 @@ private fun IconButton(
     icon: ImageVector? = null,
     text: String? = null,
     enabled: Boolean = true,
+    isPressed: Boolean = false,
     onClick: () -> Unit
 ) {
+    var localPressed by remember { mutableStateOf(false) }
+    val coroutineScope = rememberCoroutineScope()
+    val effectivePressed = isPressed || localPressed
     val alpha = if (enabled) 1f else 0.3f
+    val background = if (!enabled) {
+        Color(0xFF0F1728)
+    } else if (effectivePressed) {
+        SegmentActiveColor
+    } else {
+        Color(0xFF131D33)
+    }
     Box(
         modifier = Modifier
             .clip(RoundedCornerShape(8.dp))
             .border(1.dp, if (enabled) BorderColor else BorderColor.copy(alpha = 0.3f), RoundedCornerShape(8.dp))
-            .background(if (enabled) Color(0xFF131D33) else Color(0xFF0F1728))
-            .clickable(enabled = enabled, onClick = onClick)
+            .background(background)
+            .clickable(
+                enabled = enabled,
+                onClick = {
+                    coroutineScope.launch {
+                        localPressed = true
+                        delay(150)
+                        localPressed = false
+                    }
+                    onClick()
+                }
+            )
             .padding(8.dp),
         contentAlignment = Alignment.Center
     ) {

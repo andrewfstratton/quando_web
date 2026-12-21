@@ -397,6 +397,20 @@ private fun ControlModeScreen(
     var availableConfigs by remember { mutableStateOf<List<String>>(emptyList()) }
     var activeConfigFile by remember { mutableStateOf("") }
     val gamepadVersion = remember { mutableStateOf(0) }
+    val undoFlash = remember { mutableStateOf(false) }
+    val redoFlash = remember { mutableStateOf(false) }
+    val copyFlash = remember { mutableStateOf(false) }
+    val cutFlash = remember { mutableStateOf(false) }
+    val pasteFlash = remember { mutableStateOf(false) }
+    val deleteFlash = remember { mutableStateOf(false) }
+
+    fun flash(state: androidx.compose.runtime.MutableState<Boolean>) {
+        saveScope.launch {
+            state.value = true
+            delay(150)
+            state.value = false
+        }
+    }
 
     LaunchedEffect(isEditMode.value) {
         if (isEditMode.value) {
@@ -474,10 +488,12 @@ private fun ControlModeScreen(
                     val isCtrl = event.isCtrlPressed || event.isMetaPressed
                     when {
                         isCtrl && event.key == Key.C -> {
+                            flash(copyFlash)
                             editorState.value = editorState.value.copySelected()
                             true
                         }
                         isCtrl && event.key == Key.X -> {
+                            flash(cutFlash)
                             val sel = editorState.value.selection as? EditorSelection.ButtonSelection ?: return@onKeyEvent false
                             val (_, button) = editorState.value.selectedComponent() ?: return@onKeyEvent false
                             editorState.value = editorState.value.copy(clipboardButton = button)
@@ -515,6 +531,7 @@ private fun ControlModeScreen(
                             true
                         }
                         isCtrl && event.key == Key.V -> {
+                            flash(pasteFlash)
                             val sel = editorState.value.selection as? EditorSelection.ButtonSelection ?: return@onKeyEvent false
                             val clipboard = editorState.value.clipboardButton ?: return@onKeyEvent false
                             val preChange = EditorSnapshotForUndo(
@@ -553,6 +570,7 @@ private fun ControlModeScreen(
                             true
                         }
                         isCtrl && event.key == Key.Z -> {
+                            flash(undoFlash)
                             val current = EditorSnapshotForUndo(
                                 yaml = editorState.value.yaml,
                                 config = editorState.value.config,
@@ -575,6 +593,7 @@ private fun ControlModeScreen(
                             true
                         }
                         isCtrl && event.key == Key.Y -> {
+                            flash(redoFlash)
                             val current = EditorSnapshotForUndo(
                                 yaml = editorState.value.yaml,
                                 config = editorState.value.config,
@@ -597,6 +616,7 @@ private fun ControlModeScreen(
                             true
                         }
                         event.key == Key.Delete || event.key == Key.Backspace -> {
+                            flash(deleteFlash)
                             val sel = editorState.value.selection as? EditorSelection.ButtonSelection ?: return@onKeyEvent false
                             val preChange = EditorSnapshotForUndo(
                                 yaml = editorState.value.yaml,
@@ -659,7 +679,14 @@ private fun ControlModeScreen(
             onSaveAs = {
                 saveAsDialogVisible = true
             },
+            undoPressed = undoFlash.value,
+            redoPressed = redoFlash.value,
+            copyPressed = copyFlash.value,
+            cutPressed = cutFlash.value,
+            pastePressed = pasteFlash.value,
+            deletePressed = deleteFlash.value,
             onUndo = {
+                flash(undoFlash)
                 val current = EditorSnapshotForUndo(
                     yaml = editorState.value.yaml,
                     config = editorState.value.config,
@@ -681,6 +708,7 @@ private fun ControlModeScreen(
                 }
             },
             onRedo = {
+                flash(redoFlash)
                 val current = EditorSnapshotForUndo(
                     yaml = editorState.value.yaml,
                     config = editorState.value.config,
@@ -701,8 +729,12 @@ private fun ControlModeScreen(
                     }
                 }
             },
-            onCopy = { editorState.value = editorState.value.copySelected() },
+            onCopy = {
+                flash(copyFlash)
+                editorState.value = editorState.value.copySelected()
+            },
             onCut = {
+                flash(cutFlash)
                 val sel = editorState.value.selection as? EditorSelection.ButtonSelection ?: return@TopNavBar
                 val (_, button) = editorState.value.selectedComponent() ?: return@TopNavBar
                 editorState.value = editorState.value.copy(clipboardButton = button)
@@ -739,6 +771,7 @@ private fun ControlModeScreen(
                 }
             },
             onPaste = {
+                flash(pasteFlash)
                 val sel = editorState.value.selection as? EditorSelection.ButtonSelection ?: return@TopNavBar
                 val clipboard = editorState.value.clipboardButton ?: return@TopNavBar
                 val preChange = EditorSnapshotForUndo(
@@ -776,6 +809,7 @@ private fun ControlModeScreen(
                 }
             },
             onDelete = {
+                flash(deleteFlash)
                 val sel = editorState.value.selection as? EditorSelection.ButtonSelection ?: return@TopNavBar
                 val preChange = EditorSnapshotForUndo(
                     yaml = editorState.value.yaml,
