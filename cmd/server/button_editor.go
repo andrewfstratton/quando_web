@@ -103,20 +103,74 @@ func mappingValue(node *yaml.Node, name string) (*yaml.Node, error) {
 	return nil, nil
 }
 
+// parseLayout resolves a layout address into the view and orientation it
+// names. The qualified names touch.landscape, touch.portrait,
+// gamepad.landscape, and gamepad.portrait are canonical; the unqualified
+// landscape, portrait, and gamepad names are accepted as legacy aliases.
+func parseLayout(layout string) (view, orientation string, err error) {
+	switch layout {
+	case "touch.landscape", "landscape":
+		return "touch", "landscape", nil
+	case "touch.portrait", "portrait":
+		return "touch", "portrait", nil
+	case "gamepad.landscape", "gamepad":
+		return "gamepad", "landscape", nil
+	case "gamepad.portrait":
+		return "gamepad", "portrait", nil
+	}
+	return "", "", fmt.Errorf("invalid layout")
+}
+
+// viewLayoutNode finds the layout mapping for a view and orientation. It
+// prefers the migrated touch/gamepad view sections and falls back to the
+// legacy top-level landscape, portrait, and gamepad keys.
+func viewLayoutNode(root *yaml.Node, view, orientation string) (*yaml.Node, error) {
+	viewNode, err := mappingValue(root, view)
+	if err != nil {
+		return nil, err
+	}
+	if viewNode != nil {
+		node, err := mappingValue(viewNode, orientation)
+		if err != nil {
+			return nil, err
+		}
+		if node != nil {
+			return node, nil
+		}
+	}
+	legacyKey := ""
+	switch view + "." + orientation {
+	case "touch.landscape":
+		legacyKey = "landscape"
+	case "touch.portrait":
+		legacyKey = "portrait"
+	case "gamepad.landscape":
+		legacyKey = "gamepad"
+	}
+	if legacyKey == "" {
+		return nil, nil
+	}
+	return mappingValue(root, legacyKey)
+}
+
 func selectRows(doc *yaml.Node, layout string) (*yaml.Node, error) {
-	if layout != "portrait" && layout != "landscape" && layout != "gamepad" {
-		return nil, fmt.Errorf("invalid layout")
+	view, orientation, err := parseLayout(layout)
+	if err != nil {
+		return nil, err
 	}
 	if len(doc.Content) == 0 {
 		return nil, fmt.Errorf("row not found in configuration")
 	}
-	current := doc.Content[0]
-	for _, field := range []string{layout, "rows"} {
-		var err error
-		current, err = mappingValue(current, field)
-		if err != nil {
-			return nil, err
-		}
+	layoutNode, err := viewLayoutNode(doc.Content[0], view, orientation)
+	if err != nil {
+		return nil, err
+	}
+	if layoutNode == nil {
+		return nil, fmt.Errorf("row not found in configuration")
+	}
+	current, err := mappingValue(layoutNode, "rows")
+	if err != nil {
+		return nil, err
 	}
 	if err := editableNode(current); err != nil {
 		return nil, err
@@ -164,6 +218,127 @@ func selectButton(doc *yaml.Node, layout string, row, button int) (*yaml.Node, e
 		return nil, fmt.Errorf("button must be a YAML mapping")
 	}
 	return current, nil
+}
+
+// isViewSection reports whether a layout mapping holds the migrated
+// orientation sub-layouts instead of rows directly.
+func isViewSection(node *yaml.Node) bool {
+	if node == nil || node.Kind != yaml.MappingNode {
+		return false
+	}
+	for i := 0; i < len(node.Content); i += 2 {
+		if node.Content[i].Value == "landscape" || node.Content[i].Value == "portrait" {
+			return true
+		}
+	}
+	return false
+}
+
+func joinComments(first, second string) string {
+	if first == "" {
+		return second
+	}
+	if second == "" {
+		return first
+	}
+	return first + "\n" + second
+}
+
+// migrateLegacyLayouts rewrites a document that still uses the pre-view layout
+// shape in place: top-level landscape and portrait entries move under a touch
+// section, legacy gamepad rows move under gamepad.landscape, and the removed
+// orientation key's comments are salvaged onto the neighbouring entries.
+// Documents that already use the view shape are left untouched.
+func migrateLegacyLayouts(root *yaml.Node) error {
+	if root.Kind != yaml.MappingNode {
+		return nil
+	}
+	orientationKey := -1
+	needsMigration := false
+	for i := 0; i < len(root.Content); i += 2 {
+		switch root.Content[i].Value {
+		case "orientation":
+			orientationKey = i
+			needsMigration = true
+		case "landscape", "portrait":
+			needsMigration = true
+		case "gamepad":
+			if value := root.Content[i+1]; value.Kind == yaml.MappingNode && !isViewSection(value) {
+				needsMigration = true
+			}
+		}
+	}
+	if !needsMigration {
+		return nil
+	}
+
+	// Salvage the orientation entry's comments before removing it: comments
+	// that introduced it join the next entry's head comments, and a trailing
+	// comment joins the previous entry's foot comment when it was last.
+	if orientationKey >= 0 {
+		key, value := root.Content[orientationKey], root.Content[orientationKey+1]
+		var bundle []string
+		for _, comment := range []string{key.HeadComment, key.LineComment, value.LineComment, key.FootComment} {
+			if comment != "" {
+				bundle = append(bundle, comment)
+			}
+		}
+		if salvage := strings.Join(bundle, "\n"); salvage != "" {
+			switch {
+			case orientationKey+2 < len(root.Content):
+				next := root.Content[orientationKey+2]
+				next.HeadComment = joinComments(salvage, next.HeadComment)
+			case orientationKey > 0:
+				prev := root.Content[orientationKey-2]
+				prev.FootComment = joinComments(prev.FootComment, salvage)
+			}
+		}
+	}
+
+	touchTarget, err := mappingValue(root, "touch")
+	if err != nil {
+		return err
+	}
+	if touchTarget != nil && touchTarget.Kind != yaml.MappingNode {
+		// Reuse a stray non-mapping touch value as the new section so the
+		// document never ends up with duplicate keys.
+		touchTarget.Kind, touchTarget.Tag = yaml.MappingNode, "!!map"
+		touchTarget.Content, touchTarget.Value = nil, ""
+	}
+	var content []*yaml.Node
+	for i := 0; i < len(root.Content); i += 2 {
+		key, value := root.Content[i], root.Content[i+1]
+		switch key.Value {
+		case "orientation":
+			// Removed; its comments were salvaged above.
+		case "landscape", "portrait":
+			if touchTarget == nil {
+				touchKey := &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: "touch"}
+				touchKey.HeadComment, touchKey.LineComment = key.HeadComment, key.LineComment
+				key.HeadComment, key.LineComment = "", ""
+				touchTarget = &yaml.Node{Kind: yaml.MappingNode, Tag: "!!map"}
+				content = append(content, touchKey, touchTarget)
+			}
+			existing, err := mappingValue(touchTarget, key.Value)
+			if err != nil {
+				return err
+			}
+			if existing == nil {
+				touchTarget.Content = append(touchTarget.Content, key, value)
+			}
+		case "gamepad":
+			if value.Kind == yaml.MappingNode && !isViewSection(value) {
+				value = &yaml.Node{Kind: yaml.MappingNode, Tag: "!!map", Content: []*yaml.Node{
+					{Kind: yaml.ScalarNode, Tag: "!!str", Value: "landscape"}, value,
+				}}
+			}
+			content = append(content, key, value)
+		default:
+			content = append(content, key, value)
+		}
+	}
+	root.Content = content
+	return nil
 }
 
 func setYAMLField(mapping *yaml.Node, name string, value *yaml.Node) error {
@@ -293,6 +468,11 @@ func editButtonYAML(data []byte, edit buttonEdit) ([]byte, error) {
 	doc, err := parseEditableYAML(data)
 	if err != nil {
 		return nil, err
+	}
+	if len(doc.Content) > 0 {
+		if err := migrateLegacyLayouts(doc.Content[0]); err != nil {
+			return nil, err
+		}
 	}
 	var button *yaml.Node
 	var targetRow int

@@ -71,6 +71,9 @@ portrait:
 			t.Errorf("saved YAML lost %q", preserved)
 		}
 	}
+	if strings.Contains(string(saved), "orientation:") || !strings.Contains(string(saved), "touch:\n  landscape:") {
+		t.Errorf("saved YAML was not migrated to view sections: %s", saved)
+	}
 	if result.Revision != configRevision(saved) {
 		t.Fatal("save returned incorrect revision")
 	}
@@ -1132,6 +1135,141 @@ func TestButtonEditorPasteComponentPayloads(t *testing.T) {
 	btn := result.Config.Touch.Landscape.Rows[0].Buttons[0]
 	if btn.Kind != "" || btn.Label != "Hello" || btn.Action.Type != "type" || btn.Action.Text != "world" {
 		t.Fatalf("unexpected pasted button in empty layout: %+v", btn)
+	}
+}
+
+func TestButtonEditorMigratesLegacyConfigOnRewrite(t *testing.T) {
+	initial := `# leading note
+orientation: auto # ignored setting
+glow_threshold: 250
+custom: retained
+landscape:
+  rows:
+    - buttons: [{label: Landscape, action: {type: key, keys: a}}]
+portrait:
+  rows:
+    - buttons: [{label: Portrait, action: {type: key, keys: p}}]
+gamepad:
+  rows:
+    - buttons: [{label: Pad, kind: game_button, gamepad_input: A, action: {type: key, keys: a}}]
+`
+	row, index := 0, 0
+	label := "Edited"
+	updated, err := editButtonYAML([]byte(initial), buttonEdit{Layout: "landscape", Row: &row, Button: &index,
+		Changes: buttonChanges{Label: &label}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	config, err := controller.Parse(updated)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if config.Touch.Landscape.Rows[0].Buttons[0].Label != "Edited" {
+		t.Fatalf("edited button = %+v", config.Touch.Landscape.Rows[0].Buttons[0])
+	}
+	if config.Touch.Portrait.Rows[0].Buttons[0].Label != "Portrait" {
+		t.Fatalf("portrait layout = %+v", config.Touch.Portrait.Rows[0].Buttons)
+	}
+	if len(config.Gamepad.Landscape.Rows) != 1 || config.Gamepad.Landscape.Rows[0].Buttons[0].Label != "Pad" {
+		t.Fatalf("legacy gamepad rows = %+v", config.Gamepad.Landscape.Rows)
+	}
+	saved := string(updated)
+	for _, preserved := range []string{"# leading note", "# ignored setting", "glow_threshold: 250", "custom: retained"} {
+		if !strings.Contains(saved, preserved) {
+			t.Errorf("migrated YAML lost %q: %s", preserved, saved)
+		}
+	}
+	if strings.Contains(saved, "orientation:") || strings.Count(saved, "touch:\n") != 1 {
+		t.Errorf("unexpected migrated structure: %s", saved)
+	}
+
+	// Editing the migrated file addresses the view sections directly and
+	// leaves the migrated structure in place.
+	rotated := "Rotated"
+	updated, err = editButtonYAML(updated, buttonEdit{Layout: "touch.portrait", Row: &row, Button: &index,
+		Changes: buttonChanges{Label: &rotated}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	config, err = controller.Parse(updated)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if config.Touch.Portrait.Rows[0].Buttons[0].Label != "Rotated" ||
+		config.Touch.Landscape.Rows[0].Buttons[0].Label != "Edited" {
+		t.Fatalf("second edit changed the wrong slot: %+v", config.Touch)
+	}
+	if strings.Count(string(updated), "touch:\n") != 1 {
+		t.Errorf("second edit re-wrapped the touch section: %s", updated)
+	}
+}
+
+func TestButtonEditorAcceptsQualifiedLayoutNames(t *testing.T) {
+	initial := []byte(`touch:
+  landscape:
+    rows:
+      - buttons: [{label: Land, action: {type: key, keys: a}}]
+  portrait:
+    rows:
+      - buttons: [{label: Port, action: {type: key, keys: p}}]
+gamepad:
+  landscape:
+    rows:
+      - buttons: [{label: Pad, action: {type: key, keys: g}}]
+  portrait:
+    rows:
+      - buttons: [{label: PadP, action: {type: key, keys: h}}]
+`)
+	row, index := 0, 0
+	for _, tc := range []struct {
+		layout string
+		label  string
+		check  func(*controller.Config) bool
+	}{
+		{"touch.landscape", "L2", func(c *controller.Config) bool {
+			return c.Touch.Landscape.Rows[0].Buttons[0].Label == "L2" &&
+				c.Touch.Portrait.Rows[0].Buttons[0].Label == "Port" &&
+				c.Gamepad.Landscape.Rows[0].Buttons[0].Label == "Pad" &&
+				c.Gamepad.Portrait.Rows[0].Buttons[0].Label == "PadP"
+		}},
+		{"touch.portrait", "P2", func(c *controller.Config) bool {
+			return c.Touch.Portrait.Rows[0].Buttons[0].Label == "P2" &&
+				c.Touch.Landscape.Rows[0].Buttons[0].Label == "Land" &&
+				c.Gamepad.Landscape.Rows[0].Buttons[0].Label == "Pad" &&
+				c.Gamepad.Portrait.Rows[0].Buttons[0].Label == "PadP"
+		}},
+		{"gamepad.landscape", "G2", func(c *controller.Config) bool {
+			return c.Gamepad.Landscape.Rows[0].Buttons[0].Label == "G2" &&
+				c.Touch.Landscape.Rows[0].Buttons[0].Label == "Land" &&
+				c.Touch.Portrait.Rows[0].Buttons[0].Label == "Port" &&
+				c.Gamepad.Portrait.Rows[0].Buttons[0].Label == "PadP"
+		}},
+		{"gamepad.portrait", "GP2", func(c *controller.Config) bool {
+			return c.Gamepad.Portrait.Rows[0].Buttons[0].Label == "GP2" &&
+				c.Touch.Landscape.Rows[0].Buttons[0].Label == "Land" &&
+				c.Touch.Portrait.Rows[0].Buttons[0].Label == "Port" &&
+				c.Gamepad.Landscape.Rows[0].Buttons[0].Label == "Pad"
+		}},
+	} {
+		t.Run(tc.layout, func(t *testing.T) {
+			label := tc.label
+			updated, err := editButtonYAML(initial, buttonEdit{Layout: tc.layout, Row: &row, Button: &index,
+				Changes: buttonChanges{Label: &label}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			config, err := controller.Parse(updated)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !tc.check(config) {
+				t.Fatalf("layout %s edited the wrong slot: %+v", tc.layout, config)
+			}
+		})
+	}
+	if _, err := editButtonYAML(initial, buttonEdit{Layout: "joypad.landscape", Row: &row, Button: &index, Delete: true}); err == nil ||
+		!strings.Contains(err.Error(), "invalid layout") {
+		t.Fatalf("invalid layout = %v", err)
 	}
 }
 
