@@ -170,7 +170,10 @@ class ButtonBehaviorMachine(private val sink: ActionSink) {
             if (from.type != "key" && from.type != "toggle") return
             for (key in from.keys) {
                 val name = modifierName(key) ?: continue
-                modifiers.getOrPut(name.lowercase()) { name }
+                val lowerKey = name.lowercase()
+                if (lowerKey !in modifiers) {
+                    modifiers[lowerKey] = name
+                }
             }
         }
 

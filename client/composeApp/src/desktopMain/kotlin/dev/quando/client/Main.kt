@@ -10,7 +10,7 @@ fun main() = application {
     Window(
         onCloseRequest = ::exitApplication,
         title = "quando",
-        state = rememberWindowState(size = DpSize(480.dp, 800.dp)),
+        state = rememberWindowState(size = DpSize(800.dp, 480.dp)),
     ) {
         QuandoApp()
     }
