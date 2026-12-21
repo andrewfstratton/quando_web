@@ -9,17 +9,50 @@ import (
 	"testing"
 )
 
-func TestLoadAcceptsAutoOrientation(t *testing.T) {
+func TestLoadIgnoresLegacyOrientationKey(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "config.yaml")
-	if err := os.WriteFile(path, []byte("orientation: auto\n"), 0600); err != nil {
+	data := []byte("orientation: auto\nlandscape:\n  rows:\n    - buttons:\n        - label: Legacy\n          action: {type: key, keys: a}\n")
+	if err := os.WriteFile(path, data, 0600); err != nil {
 		t.Fatal(err)
 	}
 	cfg, err := Load(path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg.Orientation != "auto" {
-		t.Fatalf("orientation = %q, want auto", cfg.Orientation)
+	if len(cfg.Touch.Landscape.Rows) != 1 || cfg.Touch.Landscape.Rows[0].Buttons[0].Label != "Legacy" {
+		t.Fatalf("legacy landscape rows were not normalized into touch.landscape: %+v", cfg.Touch)
+	}
+	if len(cfg.Touch.Portrait.Rows) != 0 {
+		t.Fatalf("touch.portrait = %+v, want empty", cfg.Touch.Portrait)
+	}
+}
+
+func TestParseNormalizesLegacyGamepadLayout(t *testing.T) {
+	cfg, err := Parse([]byte("gamepad:\n  rows:\n    - buttons:\n        - kind: game_button\n          gamepad_input: A\n          action: {type: key, keys: a}\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(cfg.Gamepad.Landscape.Rows) != 1 {
+		t.Fatalf("legacy gamepad rows were not normalized into gamepad.landscape: %+v", cfg.Gamepad)
+	}
+	if len(cfg.Gamepad.Portrait.Rows) != 0 {
+		t.Fatalf("gamepad.portrait = %+v, want empty", cfg.Gamepad.Portrait)
+	}
+	if err := cfg.Validate(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestParseDefaultsGamepadLayout(t *testing.T) {
+	cfg, err := Parse([]byte("orientation: landscape\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(cfg.Gamepad.Landscape.Rows) == 0 {
+		t.Fatalf("gamepad view was not defaulted: %+v", cfg.Gamepad)
+	}
+	if err := cfg.Validate(); err != nil {
+		t.Fatal(err)
 	}
 }
 
@@ -61,20 +94,22 @@ func TestKeyArraysRoundTripConfiguration(t *testing.T) {
 		t.Fatal(err)
 	}
 	var decoded struct {
-		Landscape struct {
-			Rows []struct {
-				Buttons []struct {
-					Action struct {
-						Keys  []string `json:"keys"`
-					} `json:"action"`
-				} `json:"buttons"`
-			} `json:"rows"`
-		} `json:"landscape"`
+		Touch struct {
+			Landscape struct {
+				Rows []struct {
+					Buttons []struct {
+						Action struct {
+							Keys  []string `json:"keys"`
+						} `json:"action"`
+					} `json:"buttons"`
+				} `json:"rows"`
+			} `json:"landscape"`
+		} `json:"touch"`
 	}
 	if err := json.Unmarshal(encoded, &decoded); err != nil {
 		t.Fatal(err)
 	}
-	buttons := decoded.Landscape.Rows[0].Buttons
+	buttons := decoded.Touch.Landscape.Rows[0].Buttons
 	checks := []struct {
 		name string
 		got  []string
@@ -151,7 +186,7 @@ func TestValidateRequiresKeysForPressAndRelease(t *testing.T) {
 	for _, action := range []Action{
 		{Type: "key", Keys: KeyList{" "}},
 	} {
-		cfg := &Config{Landscape: Layout{Rows: []Row{{Buttons: []Button{{Action: action}}}}}}
+		cfg := &Config{Touch: View{Landscape: Layout{Rows: []Row{{Buttons: []Button{{Action: action}}}}}}}
 		if err := cfg.Validate(); err == nil {
 			t.Fatalf("expected invalid keys for %+v", action)
 		}
@@ -160,11 +195,12 @@ func TestValidateRequiresKeysForPressAndRelease(t *testing.T) {
 
 func TestConfigJSONUsesLowercaseKeys(t *testing.T) {
 	cfg := &Config{
-		Orientation: "landscape",
-		Landscape: Layout{Rows: []Row{{Buttons: []Button{{
-			Label:  "A",
-			Action: Action{Type: "key", Keys: KeyList{"A"}},
-		}}}}},
+		Touch: View{
+			Landscape: Layout{Rows: []Row{{Buttons: []Button{{
+				Label:  "A",
+				Action: Action{Type: "key", Keys: KeyList{"A"}},
+			}}}}},
+		},
 	}
 
 	data, err := json.Marshal(cfg)
@@ -173,29 +209,27 @@ func TestConfigJSONUsesLowercaseKeys(t *testing.T) {
 	}
 
 	var got struct {
-		Orientation string `json:"orientation"`
-		Landscape   struct {
-			Rows []struct {
-				Buttons []struct {
-					Label  string `json:"label"`
-					Action struct {
-						Type string   `json:"type"`
-						Keys []string `json:"keys"`
-					} `json:"action"`
-				} `json:"buttons"`
-			} `json:"rows"`
-		} `json:"landscape"`
+		Touch struct {
+			Landscape struct {
+				Rows []struct {
+					Buttons []struct {
+						Label  string `json:"label"`
+						Action struct {
+							Type string   `json:"type"`
+							Keys []string `json:"keys"`
+						} `json:"action"`
+					} `json:"buttons"`
+				} `json:"rows"`
+			} `json:"landscape"`
+		} `json:"touch"`
 	}
 	if err := json.Unmarshal(data, &got); err != nil {
 		t.Fatal(err)
 	}
-	if got.Orientation != "landscape" {
-		t.Fatalf("orientation = %q, want landscape", got.Orientation)
+	if len(got.Touch.Landscape.Rows) != 1 || len(got.Touch.Landscape.Rows[0].Buttons) != 1 {
+		t.Fatalf("expected one touch landscape row with one button, got %s", data)
 	}
-	if len(got.Landscape.Rows) != 1 || len(got.Landscape.Rows[0].Buttons) != 1 {
-		t.Fatalf("expected one landscape row with one button, got %s", data)
-	}
-	button := got.Landscape.Rows[0].Buttons[0]
+	button := got.Touch.Landscape.Rows[0].Buttons[0]
 	if button.Label != "A" || button.Action.Type != "key" || !reflect.DeepEqual(button.Action.Keys, []string{"A"}) {
 		t.Fatalf("unexpected serialized button: %+v", button)
 	}
@@ -217,7 +251,7 @@ func TestLabelConfiguration(t *testing.T) {
 	if err := cfg.Validate(); err != nil {
 		t.Fatal(err)
 	}
-	labels := cfg.Landscape.Rows[0].Buttons
+	labels := cfg.Touch.Landscape.Rows[0].Buttons
 	if labels[0].Kind != "label" || labels[0].Label != "" || labels[0].Color != "" ||
 		labels[1].Label != "Heading" || labels[1].Color != "#123456" {
 		t.Fatalf("labels = %+v", labels)
@@ -226,7 +260,7 @@ func TestLabelConfiguration(t *testing.T) {
 	if err != nil || !strings.Contains(string(data), `"kind":"label"`) {
 		t.Fatalf("label JSON = %s, error = %v", data, err)
 	}
-	cfg.Landscape.Rows[0].Buttons = []Button{{Kind: "button", Action: Action{Type: "key", Keys: KeyList{"a"}}}}
+	cfg.Touch.Landscape.Rows[0].Buttons = []Button{{Kind: "button", Action: Action{Type: "key", Keys: KeyList{"a"}}}}
 	if err := cfg.Validate(); err != nil {
 		t.Fatalf("explicit button kind rejected: %v", err)
 	}
@@ -235,7 +269,7 @@ func TestLabelConfiguration(t *testing.T) {
 		{Kind: "label", Action: Action{Text: "unexpected"}},
 		{Kind: "unknown"},
 	} {
-		cfg.Landscape.Rows[0].Buttons = []Button{invalid}
+		cfg.Touch.Landscape.Rows[0].Buttons = []Button{invalid}
 		if err := cfg.Validate(); err == nil {
 			t.Fatalf("accepted invalid item %+v", invalid)
 		}
@@ -262,7 +296,7 @@ func TestWeightConfiguration(t *testing.T) {
 	if err := cfg.Validate(); err != nil {
 		t.Fatal(err)
 	}
-	row := cfg.Landscape.Rows[0]
+	row := cfg.Touch.Landscape.Rows[0]
 	if row.Weight != 150 {
 		t.Fatalf("row weight = %v, want 150", row.Weight)
 	}
@@ -278,12 +312,12 @@ func TestWeightConfiguration(t *testing.T) {
 		t.Fatalf("marshaled JSON missing weight: %s", data)
 	}
 
-	cfg.Landscape.Rows[0].Buttons = []Button{{Label: "Bad", Weight: -10, Action: Action{Type: "key", Keys: KeyList{"a"}}}}
+	cfg.Touch.Landscape.Rows[0].Buttons = []Button{{Label: "Bad", Weight: -10, Action: Action{Type: "key", Keys: KeyList{"a"}}}}
 	if err := cfg.Validate(); err == nil {
 		t.Fatal("expected validation error for negative weight")
 	}
 
-	cfg.Landscape.Rows[0].Weight = -20
+	cfg.Touch.Landscape.Rows[0].Weight = -20
 	if err := cfg.Validate(); err == nil {
 		t.Fatal("expected validation error for negative row weight")
 	}
@@ -309,7 +343,7 @@ func TestToggleActionConfiguration(t *testing.T) {
 	if err := cfg.Validate(); err != nil {
 		t.Fatal(err)
 	}
-	action := cfg.Landscape.Rows[0].Buttons[0].Action
+	action := cfg.Touch.Landscape.Rows[0].Buttons[0].Action
 	if action.Type != "toggle" || !reflect.DeepEqual(action.Keys, KeyList{"a"}) {
 		t.Fatalf("unexpected toggle action: %+v", action)
 	}
@@ -345,7 +379,7 @@ func TestGameButtonConfiguration(t *testing.T) {
 	if err := cfg.Validate(); err != nil {
 		t.Fatal(err)
 	}
-	btns := cfg.Landscape.Rows[0].Buttons
+	btns := cfg.Touch.Landscape.Rows[0].Buttons
 	if btns[0].Kind != "game_button" || btns[0].GamepadInput != "A" || btns[0].Action.Type != "key" {
 		t.Fatalf("unexpected game button 0: %+v", btns[0])
 	}
@@ -372,7 +406,7 @@ func TestGameButtonConfiguration(t *testing.T) {
 		{Kind: "game_button", GamepadInput: "LB", Action: Action{Type: "key", Keys: KeyList{"a"}}},
 		{Kind: "game_button", GamepadInput: "invalid", Action: Action{Type: "key", Keys: KeyList{"a"}}},
 	} {
-		cfg.Landscape.Rows[0].Buttons = []Button{invalid}
+		cfg.Touch.Landscape.Rows[0].Buttons = []Button{invalid}
 		if err := cfg.Validate(); err == nil {
 			t.Fatalf("accepted invalid item %+v", invalid)
 		}

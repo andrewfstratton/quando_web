@@ -2,7 +2,7 @@
 
 ## 1. Server: config model and migration
 
-- [ ] 1.1 Reshape `internal/controller.Config` with top-level `touch`/`gamepad` view sections (each `landscape`/`portrait`), normalize legacy files in `Parse`, keep defaults/validation, and update `ActiveLayout`/`AllLayouts` — verify `go test -tags=win ./...` passes
+- [x] 1.1 Reshape `internal/controller.Config` with top-level `touch`/`gamepad` view sections (each `landscape`/`portrait`), normalize legacy files in `Parse`, keep defaults/validation, and update `ActiveLayout`/`AllLayouts` — verify `go test -tags=win ./...` passes
 - [ ] 1.2 Make layout addressing shape-aware in `cmd/server/button_editor.go` (`touch.landscape`-style names with legacy top-level fallback) and update button-editor tests
 - [ ] 1.3 Migrate the repo `config.yaml` sample to the new structure
 

@@ -55,11 +55,11 @@ portrait:
 	if err := json.Unmarshal(response.Body.Bytes(), &result); err != nil {
 		t.Fatal(err)
 	}
-	b := result.Config.Landscape.Rows[0].Buttons[0]
+	b := result.Config.Touch.Landscape.Rows[0].Buttons[0]
 	if b.Label != "Diagonal" || !reflect.DeepEqual(b.Action.Keys, controller.KeyList{"w", "a", "Shift"}) {
 		t.Fatalf("edited button = %+v", b)
 	}
-	if result.Config.Landscape.Rows[0].Buttons[1].Label != "Other" || result.Config.Portrait.Rows[0].Buttons[0].Label != "Portrait" {
+	if result.Config.Touch.Landscape.Rows[0].Buttons[1].Label != "Other" || result.Config.Touch.Portrait.Rows[0].Buttons[0].Label != "Portrait" {
 		t.Fatal("other buttons changed")
 	}
 	saved, err := os.ReadFile(path)
@@ -107,7 +107,7 @@ func TestButtonEditorConvertsLabels(t *testing.T) {
 	if err := json.Unmarshal(response.Body.Bytes(), &result); err != nil {
 		t.Fatal(err)
 	}
-	label := result.Config.Landscape.Rows[0].Buttons[0]
+	label := result.Config.Touch.Landscape.Rows[0].Buttons[0]
 	if label.Kind != "label" || label.Label != "" || label.Color != "#1a1a2e" ||
 		label.Action.Type != "" {
 		t.Fatalf("label = %+v", label)
@@ -130,7 +130,7 @@ func TestButtonEditorConvertsLabels(t *testing.T) {
 			t.Fatalf("label field %s = %+v, error %v", field, value, err)
 		}
 	}
-	if result.Config.Landscape.Rows[0].Buttons[1].Action.Type != "key" {
+	if result.Config.Touch.Landscape.Rows[0].Buttons[1].Action.Type != "key" {
 		t.Fatal("other button changed")
 	}
 	response = editorRequest(t, handler, http.MethodPatch, map[string]any{
@@ -151,7 +151,7 @@ func TestButtonEditorConvertsLabels(t *testing.T) {
 	if err := json.Unmarshal(response.Body.Bytes(), &result); err != nil {
 		t.Fatal(err)
 	}
-	button := result.Config.Landscape.Rows[0].Buttons[0]
+	button := result.Config.Touch.Landscape.Rows[0].Buttons[0]
 	if button.Kind != "" || button.Action.Type != "key" || !reflect.DeepEqual(button.Action.Keys, controller.KeyList{"w"}) {
 		t.Fatalf("converted button = %+v", button)
 	}
@@ -205,9 +205,9 @@ portrait:
 			if err := json.Unmarshal(response.Body.Bytes(), &result); err != nil {
 				t.Fatal(err)
 			}
-			buttons := result.Config.Landscape.Rows[tc.row].Buttons
+			buttons := result.Config.Touch.Landscape.Rows[tc.row].Buttons
 			if tc.layout == "portrait" {
-				buttons = result.Config.Portrait.Rows[0].Buttons
+				buttons = result.Config.Touch.Portrait.Rows[0].Buttons
 			}
 			var labels []string
 			for _, button := range buttons {
@@ -219,10 +219,10 @@ portrait:
 			if !reflect.DeepEqual(labels, tc.want) {
 				t.Fatalf("labels = %v, want %v", labels, tc.want)
 			}
-			if tc.layout == "landscape" && result.Config.Portrait.Rows[0].Buttons[0].Label != "Portrait" {
+			if tc.layout == "landscape" && result.Config.Touch.Portrait.Rows[0].Buttons[0].Label != "Portrait" {
 				t.Fatal("insertion changed the other layout")
 			}
-			if tc.layout == "portrait" && result.Config.Landscape.Rows[0].Buttons[0].Label != "First" {
+			if tc.layout == "portrait" && result.Config.Touch.Landscape.Rows[0].Buttons[0].Label != "First" {
 				t.Fatal("insertion changed the other layout")
 			}
 			saved, err := os.ReadFile(path)
@@ -249,9 +249,9 @@ portrait:
 			if err := json.Unmarshal(response.Body.Bytes(), &result); err != nil {
 				t.Fatal(err)
 			}
-			buttons = result.Config.Landscape.Rows[tc.row].Buttons
+			buttons = result.Config.Touch.Landscape.Rows[tc.row].Buttons
 			if tc.layout == "portrait" {
-				buttons = result.Config.Portrait.Rows[tc.row].Buttons
+				buttons = result.Config.Touch.Portrait.Rows[tc.row].Buttons
 			}
 			if button := buttons[newIndex]; button.Label != "Configured" ||
 				button.Action.Type != "key" || !reflect.DeepEqual(button.Action.Keys, controller.KeyList{"a"}) {
@@ -290,7 +290,7 @@ portrait:
 	if err := json.Unmarshal(response.Body.Bytes(), &result); err != nil {
 		t.Fatal(err)
 	}
-	if rows := result.Config.Landscape.Rows; len(rows) != 2 || len(rows[0].Buttons) != 1 || rows[0].Buttons[0].Label != "Second" {
+	if rows := result.Config.Touch.Landscape.Rows; len(rows) != 2 || len(rows[0].Buttons) != 1 || rows[0].Buttons[0].Label != "Second" {
 		t.Fatalf("unexpected rows after button deletion: %+v", rows)
 	}
 	if response = editorRequest(t, handler, http.MethodPatch, request); response.Code != http.StatusConflict {
@@ -305,7 +305,7 @@ portrait:
 	if err := json.Unmarshal(response.Body.Bytes(), &result); err != nil {
 		t.Fatal(err)
 	}
-	if len(result.Config.Landscape.Rows) != 1 || result.Config.Portrait.Rows[0].Buttons[0].Label != "Portrait" {
+	if len(result.Config.Touch.Landscape.Rows) != 1 || result.Config.Touch.Portrait.Rows[0].Buttons[0].Label != "Portrait" {
 		t.Fatalf("unexpected config after row deletion: %+v", result.Config)
 	}
 	request["revision"] = result.Revision
@@ -317,8 +317,8 @@ portrait:
 	if err := json.Unmarshal(response.Body.Bytes(), &result); err != nil {
 		t.Fatal(err)
 	}
-	if len(result.Config.Landscape.Rows) != 0 {
-		t.Fatalf("last row was not deleted: %+v", result.Config.Landscape.Rows)
+	if len(result.Config.Touch.Landscape.Rows) != 0 {
+		t.Fatalf("last row was not deleted: %+v", result.Config.Touch.Landscape.Rows)
 	}
 	response = editorRequest(t, handler, http.MethodPatch, map[string]any{
 		"revision": result.Revision, "layout": "landscape", "row": 0, "insert_row": "before",
@@ -329,10 +329,10 @@ portrait:
 	if err := json.Unmarshal(response.Body.Bytes(), &result); err != nil {
 		t.Fatal(err)
 	}
-	if len(result.Config.Landscape.Rows) != 1 || len(result.Config.Landscape.Rows[0].Buttons) != 1 ||
-		result.Config.Landscape.Rows[0].Buttons[0].Kind != "label" ||
-		result.Config.Landscape.Rows[0].Buttons[0].Label != "" {
-		t.Fatalf("first row was not recreated: %+v", result.Config.Landscape.Rows)
+	if len(result.Config.Touch.Landscape.Rows) != 1 || len(result.Config.Touch.Landscape.Rows[0].Buttons) != 1 ||
+		result.Config.Touch.Landscape.Rows[0].Buttons[0].Kind != "label" ||
+		result.Config.Touch.Landscape.Rows[0].Buttons[0].Label != "" {
+		t.Fatalf("first row was not recreated: %+v", result.Config.Touch.Landscape.Rows)
 	}
 }
 
@@ -417,7 +417,7 @@ func TestButtonEditorInsertsButtonWithSettings(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	buttons := config.Landscape.Rows[0].Buttons
+	buttons := config.Touch.Landscape.Rows[0].Buttons
 	if len(buttons) != 2 || buttons[0].Label != "First" || buttons[1].Label != "W" {
 		t.Fatalf("unexpected buttons: %+v", buttons)
 	}
@@ -437,7 +437,7 @@ func TestButtonEditorInsertsNextToAliasedButton(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	buttons := config.Landscape.Rows[0].Buttons
+	buttons := config.Touch.Landscape.Rows[0].Buttons
 	if len(buttons) != 3 || buttons[0].Label != "First" || buttons[1].Label != "New button" || buttons[2].Label != "First" {
 		t.Fatalf("unexpected buttons: %+v", buttons)
 	}
@@ -492,9 +492,9 @@ portrait:
 			if err := json.Unmarshal(response.Body.Bytes(), &result); err != nil {
 				t.Fatal(err)
 			}
-			rows := result.Config.Landscape.Rows
+			rows := result.Config.Touch.Landscape.Rows
 			if tc.layout == "portrait" {
-				rows = result.Config.Portrait.Rows
+				rows = result.Config.Touch.Portrait.Rows
 			}
 			var labels []string
 			for _, row := range rows {
@@ -546,9 +546,9 @@ portrait:
 			if err := json.Unmarshal(response.Body.Bytes(), &result); err != nil {
 				t.Fatal(err)
 			}
-			rows = result.Config.Landscape.Rows
+			rows = result.Config.Touch.Landscape.Rows
 			if tc.layout == "portrait" {
-				rows = result.Config.Portrait.Rows
+				rows = result.Config.Touch.Portrait.Rows
 			}
 			if rows[newRow].Buttons[0].Kind != "label" || rows[newRow].Buttons[0].Label != "Configured" {
 				t.Fatal("edited the wrong row")
@@ -620,7 +620,7 @@ func TestButtonEditorInsertsRowWithSettings(t *testing.T) {
 			if err := json.Unmarshal(response.Body.Bytes(), &result); err != nil {
 				t.Fatal(err)
 			}
-			rows := result.Config.Landscape.Rows
+			rows := result.Config.Touch.Landscape.Rows
 			if len(rows) != 2 || rows[0].Buttons[0].Label != "First" || len(rows[1].Buttons) != 1 {
 				t.Fatalf("unexpected rows: %+v", rows)
 			}
@@ -648,8 +648,8 @@ func TestButtonEditorRowInsertRespectsAnchors(t *testing.T) {
 		t.Fatalf("insert next to aliased row: %s, %v", updated, err)
 	}
 	config, err := controller.Parse(updated)
-	if err != nil || len(config.Landscape.Rows) != 3 || config.Landscape.Rows[1].Buttons[0].Kind != "label" ||
-		config.Landscape.Rows[1].Buttons[0].Label != "" {
+	if err != nil || len(config.Touch.Landscape.Rows) != 3 || config.Touch.Landscape.Rows[1].Buttons[0].Kind != "label" ||
+		config.Touch.Landscape.Rows[1].Buttons[0].Label != "" {
 		t.Fatalf("inserted row = %+v, %v", config, err)
 	}
 }
@@ -705,7 +705,7 @@ func TestButtonEditorChangesDifferentActionSettings(t *testing.T) {
 			if err := json.Unmarshal(response.Body.Bytes(), &result); err != nil {
 				t.Fatal(err)
 			}
-			if action := result.Config.Portrait.Rows[0].Buttons[0].Action; !tc.check(action) {
+			if action := result.Config.Touch.Portrait.Rows[0].Buttons[0].Action; !tc.check(action) {
 				t.Fatalf("unexpected action: %+v", action)
 			}
 		})
@@ -732,10 +732,10 @@ func TestButtonEditorEditsWeight(t *testing.T) {
 	if err := json.Unmarshal(response.Body.Bytes(), &result); err != nil {
 		t.Fatal(err)
 	}
-	if w := result.Config.Landscape.Rows[0].Buttons[0].Weight; w != 200 {
+	if w := result.Config.Touch.Landscape.Rows[0].Buttons[0].Weight; w != 200 {
 		t.Fatalf("saved button weight = %v, want 200", w)
 	}
-	if rw := result.Config.Landscape.Rows[0].Weight; rw != 150 {
+	if rw := result.Config.Touch.Landscape.Rows[0].Weight; rw != 150 {
 		t.Fatalf("saved row weight = %v, want 150", rw)
 	}
 
@@ -769,10 +769,10 @@ func TestButtonEditorEditsWeight(t *testing.T) {
 	if err := json.Unmarshal(response.Body.Bytes(), &result); err != nil {
 		t.Fatal(err)
 	}
-	if len(result.Config.Landscape.Rows) != 2 ||
-		result.Config.Landscape.Rows[0].Weight != 150 ||
-		result.Config.Landscape.Rows[1].Weight != 220 {
-		t.Fatalf("row weights after insert_row = %+v", result.Config.Landscape.Rows)
+	if len(result.Config.Touch.Landscape.Rows) != 2 ||
+		result.Config.Touch.Landscape.Rows[0].Weight != 150 ||
+		result.Config.Touch.Landscape.Rows[1].Weight != 220 {
+		t.Fatalf("row weights after insert_row = %+v", result.Config.Touch.Landscape.Rows)
 	}
 }
 
@@ -795,7 +795,7 @@ func TestButtonEditorMoveComponent(t *testing.T) {
 	if err := json.Unmarshal(response.Body.Bytes(), &result); err != nil {
 		t.Fatal(err)
 	}
-	buttons := result.Config.Landscape.Rows[0].Buttons
+	buttons := result.Config.Touch.Landscape.Rows[0].Buttons
 	if len(buttons) != 2 || buttons[0].Label != "B" || buttons[1].Label != "A" {
 		t.Fatalf("unexpected button order after move: %v, %v", buttons[0].Label, buttons[1].Label)
 	}
@@ -872,7 +872,7 @@ func TestButtonEditorMoveComponentScenarios(t *testing.T) {
 				t.Fatal(err)
 			}
 			var got [][]string
-			for _, row := range result.Config.Landscape.Rows {
+			for _, row := range result.Config.Touch.Landscape.Rows {
 				var labels []string
 				for _, b := range row.Buttons {
 					labels = append(labels, b.Label)
@@ -912,7 +912,7 @@ func TestButtonEditorGameButton(t *testing.T) {
 	if err := json.Unmarshal(response.Body.Bytes(), &result); err != nil {
 		t.Fatal(err)
 	}
-	btn := result.Config.Landscape.Rows[0].Buttons[0]
+	btn := result.Config.Touch.Landscape.Rows[0].Buttons[0]
 	if btn.Kind != "game_button" || btn.GamepadInput != "L1" || btn.Label != "" {
 		t.Fatalf("game_button = %+v", btn)
 	}
@@ -932,7 +932,7 @@ func TestButtonEditorGameButton(t *testing.T) {
 	if err := json.Unmarshal(response.Body.Bytes(), &result); err != nil {
 		t.Fatal(err)
 	}
-	if got := result.Config.Landscape.Rows[0].Buttons[0].GamepadInput; got != "R2" {
+	if got := result.Config.Touch.Landscape.Rows[0].Buttons[0].GamepadInput; got != "R2" {
 		t.Fatalf("updated gamepad_input = %q, want R2", got)
 	}
 
@@ -976,7 +976,7 @@ func TestButtonEditorGameButton(t *testing.T) {
 	if err := json.Unmarshal(response.Body.Bytes(), &result); err != nil {
 		t.Fatal(err)
 	}
-	btn = result.Config.Landscape.Rows[0].Buttons[0]
+	btn = result.Config.Touch.Landscape.Rows[0].Buttons[0]
 	if btn.Kind != "" || btn.GamepadInput != "" {
 		t.Fatalf("converted button = %+v", btn)
 	}
@@ -1013,7 +1013,7 @@ func TestButtonEditorGameButton(t *testing.T) {
 	if err := json.Unmarshal(response.Body.Bytes(), &result); err != nil {
 		t.Fatal(err)
 	}
-	btn = result.Config.Landscape.Rows[0].Buttons[0]
+	btn = result.Config.Touch.Landscape.Rows[0].Buttons[0]
 	if btn.Kind != "label" || btn.GamepadInput != "" || btn.Action.Type != "" {
 		t.Fatalf("converted label = %+v", btn)
 	}
@@ -1059,7 +1059,7 @@ func TestButtonEditorPasteComponentPayloads(t *testing.T) {
 	if err := json.Unmarshal(response.Body.Bytes(), &result); err != nil {
 		t.Fatal(err)
 	}
-	buttons := result.Config.Landscape.Rows[0].Buttons
+	buttons := result.Config.Touch.Landscape.Rows[0].Buttons
 	if len(buttons) != 2 || buttons[1].Kind != "game_button" || buttons[1].GamepadInput != "A" ||
 		buttons[1].Label != "Jump" || buttons[1].Weight != 150 {
 		t.Fatalf("unexpected pasted game_button: %+v", buttons)
@@ -1085,7 +1085,7 @@ func TestButtonEditorPasteComponentPayloads(t *testing.T) {
 	if err := json.Unmarshal(response.Body.Bytes(), &result); err != nil {
 		t.Fatal(err)
 	}
-	buttons = result.Config.Landscape.Rows[0].Buttons
+	buttons = result.Config.Touch.Landscape.Rows[0].Buttons
 	if len(buttons) != 3 || buttons[2].Kind != "label" || buttons[2].Label != "Spacer" || buttons[2].Action.Type != "" {
 		t.Fatalf("unexpected pasted label: %+v", buttons)
 	}
@@ -1103,8 +1103,8 @@ func TestButtonEditorPasteComponentPayloads(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if len(result.Config.Landscape.Rows) != 0 {
-		t.Fatalf("expected empty rows, got %+v", result.Config.Landscape.Rows)
+	if len(result.Config.Touch.Landscape.Rows) != 0 {
+		t.Fatalf("expected empty rows, got %+v", result.Config.Touch.Landscape.Rows)
 	}
 
 	response = editorRequest(t, handler, http.MethodPatch, map[string]any{
@@ -1126,10 +1126,10 @@ func TestButtonEditorPasteComponentPayloads(t *testing.T) {
 	if err := json.Unmarshal(response.Body.Bytes(), &result); err != nil {
 		t.Fatal(err)
 	}
-	if len(result.Config.Landscape.Rows) != 1 || len(result.Config.Landscape.Rows[0].Buttons) != 1 {
-		t.Fatalf("unexpected rows after empty paste: %+v", result.Config.Landscape.Rows)
+	if len(result.Config.Touch.Landscape.Rows) != 1 || len(result.Config.Touch.Landscape.Rows[0].Buttons) != 1 {
+		t.Fatalf("unexpected rows after empty paste: %+v", result.Config.Touch.Landscape.Rows)
 	}
-	btn := result.Config.Landscape.Rows[0].Buttons[0]
+	btn := result.Config.Touch.Landscape.Rows[0].Buttons[0]
 	if btn.Kind != "" || btn.Label != "Hello" || btn.Action.Type != "type" || btn.Action.Text != "world" {
 		t.Fatalf("unexpected pasted button in empty layout: %+v", btn)
 	}

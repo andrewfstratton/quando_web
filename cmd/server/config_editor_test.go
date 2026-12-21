@@ -163,7 +163,7 @@ func TestConfigEditorRoutes(t *testing.T) {
 func TestMonitorAppliesSavedConfiguration(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "config.yaml")
-	initial := []byte("orientation: landscape\n")
+	initial := []byte("touch:\n  landscape:\n    rows:\n      - buttons:\n          - label: Initial\n            action: {type: key, keys: a}\n")
 	if err := os.WriteFile(path, initial, 0600); err != nil {
 		t.Fatal(err)
 	}
@@ -191,7 +191,7 @@ func TestMonitorAppliesSavedConfiguration(t *testing.T) {
 
 	configMgr := NewConfigFileManager("config.yaml", configJSON, dir, hub)
 
-	updated := "orientation: portrait\n"
+	updated := "touch:\n  landscape:\n    rows:\n      - buttons:\n          - label: Updated\n            action: {type: key, keys: b}\n"
 	handler := newConfigEditorHandlerFunc(configMgr.ActiveFilePath)
 	response := editorRequest(t, handler, http.MethodPut, editableConfig{YAML: updated, Revision: configRevision(initial)})
 	if response.Code != http.StatusOK {
@@ -213,7 +213,7 @@ func TestMonitorAppliesSavedConfiguration(t *testing.T) {
 	if err := json.Unmarshal(configMgr.ConfigJSON(), &current); err != nil {
 		t.Fatal(err)
 	}
-	if current.Orientation != "portrait" {
-		t.Fatalf("orientation = %q", current.Orientation)
+	if len(current.Touch.Landscape.Rows) == 0 || current.Touch.Landscape.Rows[0].Buttons[0].Label != "Updated" {
+		t.Fatalf("saved configuration was not applied: %+v", current.Touch.Landscape.Rows)
 	}
 }

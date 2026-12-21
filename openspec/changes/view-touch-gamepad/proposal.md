@@ -6,9 +6,9 @@ The gamepad layout is a special top-level `gamepad` block with no orientation sp
 
 ## What Changes
 
-- **BREAKING** (config schema): `config.yaml` moves to top-level `touch` and `gamepad` view sections, each holding `landscape` and `portrait` layouts beneath the shared `orientation` mode. Legacy files (top-level `landscape`/`portrait`/`gamepad`) keep parsing; the server normalizes them in memory and migrates them in place whenever it rewrites the file (button edit, layout copy).
+- **BREAKING** (config schema): `config.yaml` moves to top-level `touch` and `gamepad` view sections, each holding `landscape` and `portrait` layouts. Remove the `orientation` mode and use landscape or portrait for both if only one is included. Legacy files (top-level `landscape`/`portrait`/`gamepad`) keep parsing; the server normalizes them in memory and migrates them in place whenever it rewrites the file (button edit, layout copy).
 - `GET /api/config` and editor snapshot responses serve the new shape; the Compose client config model and layout resolution are updated to match, replacing `forceGamepad` with an explicit touch/gamepad view selection.
-- New top-bar segmented toggle — Touch view (pointing-hand icon) and Gamepad view (game controller icon) — visible in both control and edit mode; the orientation mode picks the layout within the selected view.
+- New top-bar segmented toggle — Touch view (pointing-hand icon) and Gamepad view (game controller icon) — visible in both control and edit mode; the device orientation picks the layout within the selected view.
 - New edit-mode menu option "Copy Layout from…": copies the currently viewed view + orientation layout from another config file into the same slot of the active config via a new server endpoint; the change is recorded in the editor's undo history.
 
 ## Capabilities
@@ -19,7 +19,7 @@ The gamepad layout is a special top-level `gamepad` block with no orientation sp
 
 ### Modified Capabilities
 
-- `remote-input-controller`: the YAML grid configuration requirement is rewritten for the top-level `touch`/`gamepad` view structure with per-view `landscape`/`portrait` layouts; orientation modes apply within the selected view; new requirements cover legacy-config migration and the cross-configuration layout-copy endpoint.
+- `remote-input-controller`: the YAML grid configuration requirement is rewritten for the top-level `touch`/`gamepad` view structure with per-view `landscape`/`portrait` layouts; the device orientation selects the layout within the selected view; new requirements cover legacy-config migration and the cross-configuration layout-copy endpoint.
 - `multiplatform-client`: new requirement for the touch/gamepad view toggle in the top bar on every target and mode; new requirement for copying the viewed layout from another configuration with undo support.
 
 ## Impact

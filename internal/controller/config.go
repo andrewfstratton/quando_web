@@ -1,7 +1,7 @@
 // Package controller loads and validates the grid layout configuration from
-// config.yaml. The YAML file defines an orientation mode plus one or two
-// independent layouts (portrait and landscape), each a list of rows; every row
-// holds a list of buttons or non-interactive labels.
+// config.yaml. The YAML file defines a touch and a gamepad view section, each
+// holding landscape and portrait layouts; every layout is a list of rows and
+// every row holds a list of buttons or non-interactive labels.
 package controller
 
 import (
@@ -31,12 +31,17 @@ func IsValidGamepadButtonID(id string) bool {
 	return false
 }
 
-// Config is the top-level structure parsed from config.yaml.
+// Config is the top-level structure parsed from config.yaml. It defines the
+// touch and gamepad views; each view holds its landscape and portrait layouts.
 type Config struct {
-	Orientation string `yaml:"orientation" json:"orientation"` // portrait | landscape | auto
-	Portrait    Layout `yaml:"portrait" json:"portrait"`
-	Landscape   Layout `yaml:"landscape" json:"landscape"`
-	Gamepad     Layout `yaml:"gamepad,omitempty" json:"gamepad,omitempty"`
+	Touch   View `yaml:"touch" json:"touch"`
+	Gamepad View `yaml:"gamepad" json:"gamepad"`
+}
+
+// View holds the orientation layouts of one control view.
+type View struct {
+	Landscape Layout `yaml:"landscape" json:"landscape"`
+	Portrait  Layout `yaml:"portrait" json:"portrait"`
 }
 
 // Layout holds an ordered list of rows for one orientation.
@@ -159,25 +164,41 @@ func Load(path string) (*Config, error) {
 	return Parse(data)
 }
 
-// Parse parses configuration data using the same rules as Load.
+// legacyLayouts captures the pre-view top-level keys so Parse can normalize
+// legacy files in memory: landscape and portrait become the touch view
+// layouts, and gamepad rows become the gamepad view's landscape layout.
+type legacyLayouts struct {
+	Orientation string `yaml:"orientation"`
+	Landscape   Layout `yaml:"landscape"`
+	Portrait    Layout `yaml:"portrait"`
+	Gamepad     Layout `yaml:"gamepad"`
+}
+
+// Parse parses configuration data using the same rules as Load. Files that
+// place landscape, portrait, and gamepad at the top level are normalized in
+// memory; the legacy orientation key is ignored.
 func Parse(data []byte) (*Config, error) {
 	var cfg Config
 	if err := yaml.Unmarshal(data, &cfg); err != nil {
 		return nil, fmt.Errorf("parse config: %w", err)
 	}
 
-	if cfg.Orientation == "" {
-		cfg.Orientation = "landscape"
+	var legacy legacyLayouts
+	if err := yaml.Unmarshal(data, &legacy); err != nil {
+		return nil, fmt.Errorf("parse config: %w", err)
 	}
-	switch cfg.Orientation {
-	case "portrait", "landscape", "auto":
-		// valid
-	default:
-		cfg.Orientation = "landscape"
+	if len(cfg.Touch.Landscape.Rows) == 0 && len(legacy.Landscape.Rows) > 0 {
+		cfg.Touch.Landscape = legacy.Landscape
+	}
+	if len(cfg.Touch.Portrait.Rows) == 0 && len(legacy.Portrait.Rows) > 0 {
+		cfg.Touch.Portrait = legacy.Portrait
+	}
+	if len(cfg.Gamepad.Landscape.Rows) == 0 && len(cfg.Gamepad.Portrait.Rows) == 0 && len(legacy.Gamepad.Rows) > 0 {
+		cfg.Gamepad.Landscape = legacy.Gamepad
 	}
 
-	if len(cfg.Gamepad.Rows) == 0 {
-		cfg.Gamepad = Layout{
+	if len(cfg.Gamepad.Landscape.Rows) == 0 && len(cfg.Gamepad.Portrait.Rows) == 0 {
+		cfg.Gamepad.Landscape = Layout{
 			Rows: []Row{
 				{
 					Buttons: []Button{
@@ -216,26 +237,32 @@ func Parse(data []byte) (*Config, error) {
 	return &cfg, nil
 }
 
-// ActiveLayout returns rows for the configured orientation, defaulting to
-// landscape for auto mode.
-func (c *Config) ActiveLayout() []Row {
-	switch c.Orientation {
-	case "portrait":
-		if len(c.Portrait.Rows) > 0 {
-			return c.Portrait.Rows
-		}
-		return c.Landscape.Rows
-	default: // landscape or change (landscape is the default layout)
-		return c.Landscape.Rows
+// ActiveLayout returns the rows for the given view and device orientation. An
+// empty preferred layout falls back to the view's other orientation, so a view
+// that defines only one orientation layout serves both.
+func (c *Config) ActiveLayout(view, orientation string) []Row {
+	preferred, other := c.Touch.Landscape, c.Touch.Portrait
+	if view == "gamepad" {
+		preferred, other = c.Gamepad.Landscape, c.Gamepad.Portrait
 	}
+	if orientation == "portrait" {
+		preferred, other = other, preferred
+	}
+	if len(preferred.Rows) > 0 {
+		return preferred.Rows
+	}
+	return other.Rows
 }
 
-// AllLayouts returns both layouts so the client can swap on rotation in
-// "change" mode.
+// AllLayouts returns every view-qualified layout so the client can swap on
+// rotation. Keys are "touch.landscape", "touch.portrait",
+// "gamepad.landscape", and "gamepad.portrait".
 func (c *Config) AllLayouts() map[string][]Row {
-	out := make(map[string][]Row, 2)
-	out["landscape"] = c.Landscape.Rows
-	out["portrait"] = c.Portrait.Rows
+	out := make(map[string][]Row, 4)
+	out["touch.landscape"] = c.Touch.Landscape.Rows
+	out["touch.portrait"] = c.Touch.Portrait.Rows
+	out["gamepad.landscape"] = c.Gamepad.Landscape.Rows
+	out["gamepad.portrait"] = c.Gamepad.Portrait.Rows
 	return out
 }
 
@@ -273,27 +300,27 @@ func (c *Config) Validate() error {
 		}
 		return nil
 	}
-	for i, row := range c.Landscape.Rows {
-		if row.Weight < 0 {
-			return fmt.Errorf("landscape row %d: weight must be positive", i+1)
+	checkRows := func(rows []Row, context string) error {
+		for i, row := range rows {
+			if row.Weight < 0 {
+				return fmt.Errorf("%s row %d: weight must be positive", context, i+1)
+			}
+			if err := checkButtons(row.Buttons, fmt.Sprintf("%s row %d", context, i+1)); err != nil {
+				return err
+			}
 		}
-		if err := checkButtons(row.Buttons, fmt.Sprintf("landscape row %d", i+1)); err != nil {
-			return err
-		}
+		return nil
 	}
-	for i, row := range c.Portrait.Rows {
-		if row.Weight < 0 {
-			return fmt.Errorf("portrait row %d: weight must be positive", i+1)
-		}
-		if err := checkButtons(row.Buttons, fmt.Sprintf("portrait row %d", i+1)); err != nil {
-			return err
-		}
-	}
-	for i, row := range c.Gamepad.Rows {
-		if row.Weight < 0 {
-			return fmt.Errorf("gamepad row %d: weight must be positive", i+1)
-		}
-		if err := checkButtons(row.Buttons, fmt.Sprintf("gamepad row %d", i+1)); err != nil {
+	for _, slot := range []struct {
+		rows    []Row
+		context string
+	}{
+		{c.Touch.Landscape.Rows, "touch landscape"},
+		{c.Touch.Portrait.Rows, "touch portrait"},
+		{c.Gamepad.Landscape.Rows, "gamepad landscape"},
+		{c.Gamepad.Portrait.Rows, "gamepad portrait"},
+	} {
+		if err := checkRows(slot.rows, slot.context); err != nil {
 			return err
 		}
 	}
@@ -313,10 +340,11 @@ func validateKeys(keys KeyList) error {
 // loaded (per the spec's error-handling policy).
 func Default() *Config {
 	return &Config{
-		Orientation: "landscape",
-		Landscape: Layout{Rows: []Row{{Buttons: []Button{
-			{Label: "A", Color: "#3498db", Action: Action{Type: "key", Keys: KeyList{"A"}}},
-			{Label: "B", Color: "#e74c3c", Action: Action{Type: "key", Keys: KeyList{"B"}}},
-		}}}},
+		Touch: View{
+			Landscape: Layout{Rows: []Row{{Buttons: []Button{
+				{Label: "A", Color: "#3498db", Action: Action{Type: "key", Keys: KeyList{"A"}}},
+				{Label: "B", Color: "#e74c3c", Action: Action{Type: "key", Keys: KeyList{"B"}}},
+			}}}},
+		},
 	}
 }

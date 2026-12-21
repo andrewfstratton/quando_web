@@ -3,7 +3,7 @@
 ## ADDED Requirements
 
 ### Requirement: Touch/gamepad view toggle
-The client MUST render a segmented Touch | Gamepad view toggle in the top navigation bar on every supported target, in both Control mode and Edit mode, with a pointing-hand icon for Touch view and a game-controller icon for Gamepad view. The selected view chooses the `touch` or `gamepad` section the client renders; the orientation mode selects the layout within it. Switching views MUST NOT change the active configuration or send control actions.
+The client MUST render a segmented Touch | Gamepad view toggle in the top navigation bar on every supported target, in both Control mode and Edit mode, with a pointing-hand icon for Touch view and a game-controller icon for Gamepad view. The selected view chooses the `touch` or `gamepad` section the client renders; the device orientation selects the layout within it. Switching views MUST NOT change the active configuration or send control actions.
 
 #### Scenario: Toggle is visible in both modes
 - **WHEN** the client displays Control mode or Edit mode

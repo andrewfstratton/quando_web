@@ -15,13 +15,14 @@ See proposal.md - Why. Today `config.yaml` is a flat `orientation` plus top-leve
 
 **Non-Goals:**
 
-- No per-view orientation modes: the single shared `orientation` selects the layout inside the selected view.
+- No orientation modes: the `orientation` key is removed entirely; the detected device orientation selects the layout inside the selected view.
 - No changes to button semantics, the action model, or gamepad input naming (`gamepad-controls` is untouched).
 - No standalone migration CLI; normalization happens inside the running server.
 - No automatic synchronization between the touch and gamepad views.
 
 ## Decisions
 
+- **Orientation mode removed**: the `orientation` key is gone; the detected device orientation always selects the layout inside the selected view, and an empty preferred layout falls back to the view's other orientation, so a file defining only one orientation layout serves both. Legacy `orientation` values are ignored during normalization.
 - **View-qualified layout names end to end**: layouts become `touch.landscape`, `touch.portrait`, `gamepad.landscape`, `gamepad.portrait` in `EditorState.activeLayoutName`, `EditorSelection`, the PATCH payload, and the server's `selectRows`. Alternative — separate `view` + `orientation` state fields — was rejected: selection and undo already carry a layout string, so a qualified name keeps a single source of truth. The view toggle swaps the view component of the active layout name and keeps the orientation component.
 - **Server normalizes legacy files in memory; rewrites emit the new structure**: reads never rewrite (`GET /api/config/yaml` stays file-faithful for the editor), while any server-side rewrite (component edit, layout copy) first migrates the document to the `touch`/`gamepad` structure. Legacy `gamepad` rows map to `gamepad.landscape`; the orientation fallback (an empty preferred layout falls back to the other) preserves the legacy orientation-agnostic gamepad behaviour without duplicating rows.
 - **`/api/config` always serves normalized JSON**: the Go `Config` struct gains `Touch`/`Gamepad` view sections and `Parse` normalizes legacy input, so the client model only implements the new structure. `ConfigJson`'s `ignoreUnknownKeys`/`coerceInputValues` keep decoding tolerant.

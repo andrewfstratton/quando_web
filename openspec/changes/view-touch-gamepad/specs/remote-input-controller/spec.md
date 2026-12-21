@@ -3,7 +3,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: YAML grid configuration
-The controller configuration file (`config.yaml`) MUST define two top-level view sections, `touch` and `gamepad`, each holding `landscape` and `portrait` layout sections of rows of button definitions with label, color, and action metadata, below the shared `orientation` mode. Rows render as a dynamic grid of buttons; column count per row is determined by the button count and item widths follow the configured weights (see the weighted-button-layout capability), defaulting to equal widths.
+The controller configuration file (`config.yaml`) MUST define two top-level view sections, `touch` and `gamepad`, each holding `landscape` and `portrait` layout sections of rows of button definitions with label, color, and action metadata. Rows render as a dynamic grid of buttons; column count per row is determined by the button count and item widths follow the configured weights (see the weighted-button-layout capability), defaulting to equal widths.
 
 #### Scenario: Row renders its configured buttons
 - **WHEN** the client loads a row definition containing N buttons
@@ -11,22 +11,20 @@ The controller configuration file (`config.yaml`) MUST define two top-level view
 
 #### Scenario: View sections hold orientation layouts
 - **WHEN** the configuration defines `touch.landscape`, `touch.portrait`, `gamepad.landscape`, and `gamepad.portrait` sections
-- **THEN** the touch view and the gamepad view each render their `landscape` or `portrait` rows according to the selected view and orientation mode
+- **THEN** the touch view and the gamepad view each render their `landscape` or `portrait` rows according to the selected view and the device orientation
 
-### Requirement: Orientation modes
-The orientation mode MUST be configurable as `portrait` (fixed), `landscape` (fixed, default), or `auto` (show the layout matching the device orientation), and it selects which of `landscape`/`portrait` the selected view (touch or gamepad) displays.
-
-#### Scenario: Auto orientation follows the device
-- **WHEN** the orientation mode is `auto` and the device orientation changes
-- **THEN** the client shows the layout matching the current device orientation within the selected view
-
-#### Scenario: Default orientation is landscape
-- **WHEN** no orientation mode is configured
-- **THEN** the landscape layout is used
+#### Scenario: Device orientation selects the layout
+- **WHEN** the device orientation changes
+- **THEN** the client shows the selected view's layout matching the current device orientation
 
 #### Scenario: Empty layout falls back to the other orientation
 - **WHEN** the selected view's preferred orientation layout contains no rows
 - **THEN** the client falls back to the view's other orientation layout
+
+## REMOVED Requirements
+
+### Requirement: Orientation modes
+The configurable `orientation` mode (`portrait`/`landscape`/`auto`) is removed: the device orientation always selects the layout inside the selected view, so no orientation mode is configured or honored.
 
 ## ADDED Requirements
 
