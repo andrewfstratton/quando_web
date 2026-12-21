@@ -131,6 +131,7 @@ actual class OrientationSource actual constructor() {
 actual class GamepadSource actual constructor(private val listener: GamepadListener) {
     private var running = false
     private val pressedButtons = mutableSetOf<Pair<Int, Int>>()
+    private var lastGamepadCount = 0
 
     private val connectHandler: (org.w3c.dom.events.Event) -> Unit = { event ->
         listener.onConnected(gamepadEventIndex(event))
@@ -154,6 +155,7 @@ actual class GamepadSource actual constructor(private val listener: GamepadListe
         window.addEventListener("gamepadconnected", connectHandler)
         window.addEventListener("gamepaddisconnected", disconnectHandler)
         window.document.addEventListener("visibilitychange", visibilityHandler)
+        lastGamepadCount = 0
         pollGamepads()
     }
 
@@ -164,6 +166,7 @@ actual class GamepadSource actual constructor(private val listener: GamepadListe
         window.removeEventListener("gamepaddisconnected", disconnectHandler)
         window.document.removeEventListener("visibilitychange", visibilityHandler)
         releaseButtons()
+        lastGamepadCount = 0
     }
 
     private fun releaseButtons(gamepadIndex: Int? = null) {
@@ -175,7 +178,21 @@ actual class GamepadSource actual constructor(private val listener: GamepadListe
     private fun pollGamepads() {
         if (!running) return
         if (!documentHidden()) {
-            for (index in 0 until gamepadCount()) {
+            val count = gamepadCount()
+            if (count != lastGamepadCount) {
+                if (count > lastGamepadCount) {
+                    for (i in lastGamepadCount until count) {
+                        listener.onConnected(i)
+                    }
+                } else {
+                    for (i in count until lastGamepadCount) {
+                        releaseButtons(i)
+                        listener.onDisconnected(i)
+                    }
+                }
+                lastGamepadCount = count
+            }
+            for (index in 0 until count) {
                 for (button in 0 until gamepadButtonCount(index)) {
                     val key = index to button
                     if (gamepadButtonPressed(index, button)) {
