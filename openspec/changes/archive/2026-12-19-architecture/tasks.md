@@ -72,4 +72,4 @@
 ## Workflow follow-up
 
 - Land the implementation in the design's migration-plan order, keeping the delivery switch (group 6) and legacy removal (group 7) as separate commits so each can be reverted independently.
-- Archive the change once review requirements are satisfied (`openspec archive`), after the parity checklist in 8.1 is recorded.
+- [x] Archive the change once review requirements are satisfied (`openspec archive`), after the parity checklist in 8.1 is recorded — change archived as `2026-12-19-architecture`; parity checklist completed manually per task 8.1.
