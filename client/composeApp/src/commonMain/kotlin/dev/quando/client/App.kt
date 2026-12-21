@@ -423,15 +423,17 @@ private fun ControlModeScreen(
             loadedConfig.value = null
             try {
                 val snapshot = controller.loadEditorSnapshot()
+                val initialLayoutName = "${activeView.value}.landscape"
                 val initialUndo = EditorSnapshotForUndo(
                     yaml = snapshot.yaml,
                     config = snapshot.config,
                     revision = snapshot.revision,
                     selection = null,
-                    layout = "touch.landscape"
+                    layout = initialLayoutName
                 )
                 editorState.value = EditorState(
                     config = snapshot.config,
+                    activeLayoutName = initialLayoutName,
                     yaml = snapshot.yaml,
                     revision = snapshot.revision,
                     file = snapshot.file,
@@ -672,10 +674,9 @@ private fun ControlModeScreen(
             editorState = editorState.value,
             activeView = if (isEditMode.value) parseLayoutName(editorState.value.activeLayoutName).first else activeView.value,
             onSelectView = { view ->
+                activeView.value = view
                 if (isEditMode.value) {
                     editorState.value = editorState.value.switchView(view)
-                } else {
-                    activeView.value = view
                 }
             },
             onServerStatusClick = onOpenConnectionDialog,
@@ -1123,6 +1124,7 @@ private fun ControlModeScreen(
                             val snapshot = controller.loadEditorSnapshot()
                             editorState.value = EditorState(
                                 config = snapshot.config,
+                                activeLayoutName = editorState.value.activeLayoutName,
                                 revision = snapshot.revision,
                                 yaml = snapshot.yaml,
                                 file = snapshot.file,
@@ -1148,6 +1150,7 @@ private fun ControlModeScreen(
                             val snapshot = controller.loadEditorSnapshot()
                             editorState.value = EditorState(
                                 config = snapshot.config,
+                                activeLayoutName = editorState.value.activeLayoutName,
                                 revision = snapshot.revision,
                                 yaml = snapshot.yaml,
                                 file = snapshot.file,
