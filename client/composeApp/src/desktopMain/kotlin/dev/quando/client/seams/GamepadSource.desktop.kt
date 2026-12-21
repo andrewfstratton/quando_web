@@ -1,59 +1,90 @@
 package dev.quando.client.seams
 
-import java.awt.KeyboardFocusManager
-import java.awt.event.KeyEvent
+import net.java.games.input.Controller
+import net.java.games.input.ControllerEnvironment
+import net.java.games.input.Event
 import java.util.concurrent.atomic.AtomicBoolean
 
 actual class GamepadSource actual constructor(private val listener: GamepadListener) {
     private val running = AtomicBoolean(false)
-    private val dispatcher = java.awt.KeyEventDispatcher { event ->
-        if (running.get() && (event.id == KeyEvent.KEY_PRESSED || event.id == KeyEvent.KEY_RELEASED)) {
-            val buttonIndex = mapKeyToButtonIndex(event.keyCode)
-            if (buttonIndex >= 0) {
-                if (event.id == KeyEvent.KEY_PRESSED) {
-                    listener.onButtonDown(0, buttonIndex)
-                } else {
-                    listener.onButtonUp(0, buttonIndex)
-                }
-                return@KeyEventDispatcher true
-            }
-        }
-        false
-    }
+    private var worker: Thread? = null
 
     actual fun start() {
         if (!running.compareAndSet(false, true)) return
-        listener.onConnected(0)
-        try {
-            KeyboardFocusManager.getCurrentKeyboardFocusManager().addKeyEventDispatcher(dispatcher)
-        } catch (_: Exception) {}
+        val t = Thread(Runnable {
+            var lastConnectedSet = setOf<String>()
+
+            while (running.get()) {
+                try {
+                    val environment = ControllerEnvironment.getDefaultEnvironment()
+                    val controllers = environment.controllers?.filter {
+                        it.type == Controller.Type.GAMEPAD || it.type == Controller.Type.JOYSTICK || it.type == Controller.Type.STICK
+                    } ?: emptyList()
+
+                    val currentNames = controllers.map { it.name }.toSet()
+                    if (currentNames != lastConnectedSet) {
+                        lastConnectedSet = currentNames
+                        controllers.forEachIndexed { index, _ ->
+                            listener.onConnected(index)
+                        }
+                    }
+
+                    for ((index, controller) in controllers.withIndex()) {
+                        if (controller.poll()) {
+                            val queue = controller.queue
+                            val event = Event()
+                            while (queue.getNextDataEvent(event)) {
+                                val component = event.component
+                                val value = event.value
+                                val buttonIndex = mapComponentToButtonIndex(component.name)
+                                if (buttonIndex >= 0) {
+                                    if (value > 0.5f) {
+                                        listener.onButtonDown(index, buttonIndex)
+                                    } else {
+                                        listener.onButtonUp(index, buttonIndex)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    Thread.sleep(16)
+                } catch (_: Exception) {
+                    try { Thread.sleep(2000) } catch (_: Exception) {}
+                }
+            }
+        })
+        t.name = "GamepadPollThread"
+        t.isDaemon = true
+        t.start()
+        this.worker = t
     }
 
     actual fun stop() {
-        if (running.compareAndSet(true, false)) {
-            try {
-                KeyboardFocusManager.getCurrentKeyboardFocusManager().removeKeyEventDispatcher(dispatcher)
-            } catch (_: Exception) {}
-            listener.onDisconnected(0)
-        }
+        running.set(false)
+        worker?.interrupt()
+        worker = null
     }
 
-    private fun mapKeyToButtonIndex(keyCode: Int): Int {
-        return when (keyCode) {
-            KeyEvent.VK_A -> 0
-            KeyEvent.VK_B -> 1
-            KeyEvent.VK_X -> 2
-            KeyEvent.VK_Y -> 3
-            KeyEvent.VK_L -> 4
-            KeyEvent.VK_R -> 5
-            KeyEvent.VK_PAGE_UP -> 6
-            KeyEvent.VK_PAGE_DOWN -> 7
-            KeyEvent.VK_BACK_SPACE -> 8
-            KeyEvent.VK_ENTER -> 9
-            KeyEvent.VK_UP -> 12
-            KeyEvent.VK_DOWN -> 13
-            KeyEvent.VK_LEFT -> 14
-            KeyEvent.VK_RIGHT -> 15
+    private fun mapComponentToButtonIndex(name: String): Int {
+        val lower = name.lowercase()
+        return when {
+            "0" in lower || "button 0" in lower || "a" in lower -> 0
+            "1" in lower || "button 1" in lower || "b" in lower -> 1
+            "2" in lower || "button 2" in lower || "x" in lower -> 2
+            "3" in lower || "button 3" in lower || "y" in lower -> 3
+            "4" in lower || "button 4" in lower || "l1" in lower || "lb" in lower -> 4
+            "5" in lower || "button 5" in lower || "r1" in lower || "rb" in lower -> 5
+            "6" in lower || "button 6" in lower || "l2" in lower || "lt" in lower -> 6
+            "7" in lower || "button 7" in lower || "r2" in lower || "rt" in lower -> 7
+            "8" in lower || "button 8" in lower || "select" in lower || "back" in lower -> 8
+            "9" in lower || "button 9" in lower || "start" in lower || "menu" in lower -> 9
+            "10" in lower || "button 10" in lower || "l3" in lower -> 10
+            "11" in lower || "button 11" in lower || "r3" in lower -> 11
+            "up" in lower || "hat up" in lower -> 12
+            "down" in lower || "hat down" in lower -> 13
+            "left" in lower || "hat left" in lower -> 14
+            "right" in lower || "hat right" in lower -> 15
+            "mode" in lower || "guide" in lower || "home" in lower -> 16
             else -> -1
         }
     }
