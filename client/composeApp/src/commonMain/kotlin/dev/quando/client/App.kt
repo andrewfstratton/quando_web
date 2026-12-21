@@ -389,6 +389,7 @@ private fun ControlModeScreen(
     var saveAsDialogVisible by remember { mutableStateOf(false) }
     var availableConfigs by remember { mutableStateOf<List<String>>(emptyList()) }
     var activeConfigFile by remember { mutableStateOf("") }
+    val gamepadVersion = remember { mutableStateOf(0) }
 
     LaunchedEffect(isEditMode.value) {
         if (isEditMode.value) {
@@ -437,11 +438,15 @@ private fun ControlModeScreen(
     DisposableEffect(machine) {
         val gamepadSource = GamepadSource(object : GamepadListener {
             override fun onButtonDown(gamepadIndex: Int, buttonIndex: Int) {
-                if (!isEditMode.value) machine.gamepadButtonDown(gamepadIndex, buttonIndex)
+                if (!isEditMode.value) {
+                    machine.gamepadButtonDown(gamepadIndex, buttonIndex)
+                    gamepadVersion.value += 1
+                }
             }
 
             override fun onButtonUp(gamepadIndex: Int, buttonIndex: Int) {
                 machine.gamepadButtonUp(gamepadIndex, buttonIndex)
+                gamepadVersion.value += 1
             }
 
             override fun onConnected(gamepadIndex: Int) {
@@ -457,6 +462,7 @@ private fun ControlModeScreen(
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
+        gamepadVersion.value // Observe gamepad state changes to trigger recomposition
         TopNavBar(
             isEditMode = isEditMode.value,
             onToggleEditMode = { isEditMode.value = it },
