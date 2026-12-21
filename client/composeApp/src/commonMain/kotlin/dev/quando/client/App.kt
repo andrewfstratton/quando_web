@@ -438,10 +438,8 @@ private fun ControlModeScreen(
     DisposableEffect(machine) {
         val gamepadSource = GamepadSource(object : GamepadListener {
             override fun onButtonDown(gamepadIndex: Int, buttonIndex: Int) {
-                if (!isEditMode.value) {
-                    machine.gamepadButtonDown(gamepadIndex, buttonIndex)
-                    gamepadVersion.value += 1
-                }
+                machine.gamepadButtonDown(gamepadIndex, buttonIndex)
+                gamepadVersion.value += 1
             }
 
             override fun onButtonUp(gamepadIndex: Int, buttonIndex: Int) {

@@ -75,7 +75,7 @@ class ButtonBehaviorMachine(private val sink: ActionSink) {
         activeGamepadButtons[id] = states
         for (descriptor in controls) {
             val inputName = descriptor.gamepadInput?.trim() ?: continue
-            if (inputName != name && inputName != normalizedName) continue
+            if (!inputName.equals(name, ignoreCase = true) && !inputName.equals(normalizedName, ignoreCase = true)) continue
             val activation = beginActivation(descriptor)
             states.add(activation)
             if (activation.actionType != "key") complete(activation, activated = true)
