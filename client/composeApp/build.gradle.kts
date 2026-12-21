@@ -17,6 +17,7 @@ kotlin {
             }
         }
         minSdk = 26
+        withHostTest {}
     }
 
     jvm("desktop")
