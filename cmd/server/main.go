@@ -34,7 +34,7 @@ func main() {
 }
 
 func run() error {
-	cfg, err := controller.Load("config.yaml")
+	cfg, err := controller.Load("user_layout/quando.yaml")
 	if err != nil {
 		logger.Warn("config load failed; using built-in defaults: " + err.Error())
 		cfg = controller.Default()
@@ -64,7 +64,7 @@ func run() error {
 	hub.SetDispatch(hub.Dispatch)
 
 	configJSON, _ := json.Marshal(cfg)
-	configMgr := NewConfigFileManager("config.yaml", configJSON, ".", hub)
+	configMgr := NewConfigFileManager("quando.yaml", configJSON, "user_layout", hub)
 
 	webui.RegisterPageHandlers(mux, "web", func(r *http.Request) []server.InterfaceAddress {
 		ias, err := server.LANInterfaceAddresses()

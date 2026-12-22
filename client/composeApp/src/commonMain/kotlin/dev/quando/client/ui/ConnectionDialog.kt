@@ -211,7 +211,7 @@ fun SaveAsDialog(
     onDismiss: () -> Unit,
     onSaveAs: (String) -> Unit,
 ) {
-    var filename by remember { mutableStateOf(currentFile.ifEmpty { "config.yaml" }.substringBeforeLast(".")) }
+    var filename by remember { mutableStateOf(currentFile.ifEmpty { "quando.yaml" }.substringBeforeLast(".")) }
     var error by remember { mutableStateOf<String?>(null) }
 
     AlertDialog(

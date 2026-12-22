@@ -10,7 +10,7 @@ class EditorSnapshotTest {
             {
                 "yaml": "touch:\n  landscape:\n    rows: []\n",
                 "revision": "abc123",
-                "file": "config.yaml",
+                "file": "quando.yaml",
                 "config": {
                     "touch": {
                         "landscape": {
@@ -24,7 +24,7 @@ class EditorSnapshotTest {
         val snapshot = EditorSnapshotJson.decode(jsonInput)
         assertEquals("touch:\n  landscape:\n    rows: []\n", snapshot.yaml)
         assertEquals("abc123", snapshot.revision)
-        assertEquals("config.yaml", snapshot.file)
+        assertEquals("quando.yaml", snapshot.file)
         assertEquals(emptyList(), snapshot.config.touch.landscape.rows)
     }
 }

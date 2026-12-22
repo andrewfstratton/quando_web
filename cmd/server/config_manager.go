@@ -31,10 +31,10 @@ type ConfigFileManager struct {
 
 func NewConfigFileManager(initialFile string, initialJSON []byte, configDir string, hub *server.Hub) *ConfigFileManager {
 	if initialFile == "" {
-		initialFile = "config.yaml"
+		initialFile = "quando.yaml"
 	}
 	if configDir == "" {
-		configDir = "."
+		configDir = "user_layout"
 	}
 	return &ConfigFileManager{
 		activeFile: initialFile,
