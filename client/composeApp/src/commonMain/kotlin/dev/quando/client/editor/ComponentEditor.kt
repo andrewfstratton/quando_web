@@ -48,30 +48,39 @@ import dev.quando.client.model.Row as ConfigRow
 import dev.quando.client.ui.DEFAULT_BUTTON_COLOR
 import dev.quando.client.ui.parseColor
 
-internal data class QuickAddGroup(val name: String, val keys: List<String>)
+internal data class QuickAddGroup(val name: String, val keys: List<String>, val color: Color)
 
 internal val quickAddGroups = listOf(
     QuickAddGroup(
         "Modifier/Lock",
-        listOf("Shift", "Ctrl", "Alt", "Win", "CapsLock", "NumLock", "ScrollLock")
+        listOf("Shift", "Ctrl", "Alt", "Win", "CapsLock", "NumLock", "ScrollLock"),
+        Color(0xFF3B82F6) // Blue
     ),
     QuickAddGroup(
-        "Navigation Arrow",
-        listOf("Left", "Right", "Up", "Down", "PageUp", "PageDown", "Home", "End")
+        "Navigation",
+        listOf("Left", "Right", "Up", "Down", "PageUp", "PageDown", "Home", "End"),
+        Color(0xFF10B981) // Green
     ),
     QuickAddGroup(
-        "Whitespace Editing",
-        listOf("Backspace", "Tab", "Enter", "Escape", "Space", "Insert", "Delete")
+        "Whitespace/Edit",
+        listOf("Backspace", "Tab", "Enter", "Escape", "Space", "Insert", "Delete"),
+        Color(0xFFF59E0B) // Amber
     ),
     QuickAddGroup(
         "System",
-        listOf("PrintScreen", "Pause", "Menu")
+        listOf("PrintScreen", "Pause", "Menu"),
+        Color(0xFF8B5CF6) // Purple
     ),
     QuickAddGroup(
         "Function",
-        listOf("F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F12")
+        listOf("F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F12"),
+        Color(0xFFEF4444) // Red
     ),
 )
+
+internal fun findGroupForKey(key: String): QuickAddGroup? {
+    return quickAddGroups.firstOrNull { group -> group.keys.any { it.equals(key, ignoreCase = true) } }
+}
 
 internal data class ComponentDraft(
     val kind: String,
@@ -379,8 +388,10 @@ internal fun ComponentEditor(
                                     Text("No keys assigned", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
                                 } else {
                                     currentKeys.forEach { key ->
+                                        val group = findGroupForKey(key)
                                         KeyChip(
                                             label = key,
+                                            chipColor = group?.color,
                                             onRemove = if (!saving) {
                                                 {
                                                     val updated = currentKeys.filter { it != key }
@@ -427,12 +438,14 @@ internal fun ComponentEditor(
                             ) {
                                 quickAddGroups.forEach { group ->
                                     val isGroupSelected = (selectedQuickAddGroup == group.name)
+                                    val tabBg = if (isGroupSelected) group.color.copy(alpha = 0.35f) else group.color.copy(alpha = 0.12f)
+                                    val tabContentColor = if (isGroupSelected) Color.White else group.color
                                     TextButton(
                                         onClick = { selectedQuickAddGroup = group.name },
                                         modifier = Modifier.padding(horizontal = 2.dp),
                                         colors = ButtonDefaults.textButtonColors(
-                                            containerColor = if (isGroupSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
-                                            contentColor = if (isGroupSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
+                                            containerColor = tabBg,
+                                            contentColor = tabContentColor
                                         ),
                                         enabled = !saving
                                     ) {
@@ -458,6 +471,7 @@ internal fun ComponentEditor(
                                     KeyChip(
                                         label = qk,
                                         enabled = !alreadyAdded && !saving,
+                                        chipColor = activeGroup.color,
                                         onClick = if (!saving && !alreadyAdded) {
                                             {
                                                 draft = draft.copy(keys = (currentKeys + qk).joinToString(" "))
@@ -492,15 +506,37 @@ internal fun ComponentEditor(
 private fun KeyChip(
     label: String,
     enabled: Boolean = true,
+    chipColor: Color? = null,
     onRemove: (() -> Unit)? = null,
     onClick: (() -> Unit)? = null,
 ) {
-    val alpha = if (enabled) 1f else 0.4f
+    val defaultBg = MaterialTheme.colorScheme.surfaceVariant
+    val defaultBorder = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)
+    val defaultText = MaterialTheme.colorScheme.onSurfaceVariant
+
+    val bg = if (chipColor != null) {
+        if (enabled) chipColor.copy(alpha = 0.18f) else chipColor.copy(alpha = 0.08f)
+    } else {
+        defaultBg.copy(alpha = if (enabled) 1f else 0.4f)
+    }
+
+    val border = if (chipColor != null) {
+        if (enabled) chipColor.copy(alpha = 0.6f) else chipColor.copy(alpha = 0.2f)
+    } else {
+        defaultBorder
+    }
+
+    val textColor = if (chipColor != null) {
+        if (enabled) chipColor else chipColor.copy(alpha = 0.5f)
+    } else {
+        defaultText.copy(alpha = if (enabled) 1f else 0.4f)
+    }
+
     Row(
         modifier = Modifier
             .clip(RoundedCornerShape(16.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = alpha))
-            .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = if (enabled) 0.5f else 0.2f), RoundedCornerShape(16.dp))
+            .background(bg)
+            .border(1.dp, border, RoundedCornerShape(16.dp))
             .then(
                 if (enabled && onClick != null) Modifier.clickable(onClick = onClick) else Modifier
             )
@@ -508,13 +544,13 @@ private fun KeyChip(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        Text(label, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = alpha), fontWeight = FontWeight.Medium)
+        Text(label, fontSize = 13.sp, color = textColor, fontWeight = FontWeight.Medium)
         if (onRemove != null) {
             Text(
                 "×",
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = textColor,
                 modifier = Modifier
                     .clickable(onClick = onRemove)
                     .padding(start = 2.dp)

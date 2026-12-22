@@ -66,10 +66,10 @@ class ComponentEditorTest {
         assertEquals("Modifier/Lock", quickAddGroups[0].name)
         assertEquals(listOf("Shift", "Ctrl", "Alt", "Win", "CapsLock", "NumLock", "ScrollLock"), quickAddGroups[0].keys)
 
-        assertEquals("Navigation Arrow", quickAddGroups[1].name)
+        assertEquals("Navigation", quickAddGroups[1].name)
         assertEquals(listOf("Left", "Right", "Up", "Down", "PageUp", "PageDown", "Home", "End"), quickAddGroups[1].keys)
 
-        assertEquals("Whitespace Editing", quickAddGroups[2].name)
+        assertEquals("Whitespace/Edit", quickAddGroups[2].name)
         assertEquals(listOf("Backspace", "Tab", "Enter", "Escape", "Space", "Insert", "Delete"), quickAddGroups[2].keys)
 
         assertEquals("System", quickAddGroups[3].name)
