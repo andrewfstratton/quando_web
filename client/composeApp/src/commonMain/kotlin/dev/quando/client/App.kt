@@ -13,6 +13,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.AlertDialog
+import kotlinx.coroutines.CancellationException
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -462,7 +463,8 @@ private fun ControlModeScreen(
                     undoStack = baseUndo,
                 ).applyPersistedState(editorState.value.toPersistedState(isEditMode = true))
                 loadedConfig.value = snapshot.config
-            } catch (error: Exception) {
+            } catch (error: Throwable) {
+                if (error is CancellationException) throw error
                 saveError.value = error.message ?: "Could not load editor snapshot"
             }
         } else {
@@ -929,6 +931,7 @@ private fun ControlModeScreen(
                             }
                         }
                     } catch (error: Throwable) {
+                        if (error is CancellationException) throw error
                         saveError.value = error.message ?: "Save failed"
                     }
                 }
@@ -952,7 +955,8 @@ private fun ControlModeScreen(
                                     file = snapshot.file,
                                 )
                                 loadedConfig.value = snapshot.config
-                            } catch (error: Exception) {
+                            } catch (error: Throwable) {
+                                if (error is CancellationException) throw error
                                 saveError.value = error.message ?: "Could not reload configuration"
                             }
                         }
@@ -1036,7 +1040,8 @@ private fun ControlModeScreen(
                                     )
                                     loadedConfig.value = snapshot.config
                                 }
-                            } catch (error: Exception) {
+                            } catch (error: Throwable) {
+                                if (error is CancellationException) throw error
                                 if (editingComponent.value == null) {
                                     saveError.value = "Component saved, but could not reload configuration: ${error.message}"
                                 } else {
