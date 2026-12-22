@@ -1,16 +1,20 @@
 package dev.quando.client.seams
 
+import java.io.File
 import java.util.prefs.Preferences
 
 /**
- * Desktop actual for [AddressPersistence] using `java.util.prefs`.
- *
- * On Windows values are stored in the current user's registry hive; on other
- * platforms in an XML file under the user's home. Either way the configured
- * address survives an app restart.
+ * Desktop actual for [AddressPersistence] using `java.util.prefs` for simple
+ * key-value strings and local file storage for larger editor state payloads.
  */
 actual class AddressPersistence actual constructor() {
     private val prefs = Preferences.userNodeForPackage(AddressPersistence::class.java)
+
+    private val editorStateFile: File by lazy {
+        val dir = File(System.getProperty("user.home"), ".quando")
+        dir.mkdirs()
+        File(dir, "editor_state.json")
+    }
 
     actual fun getSavedAddress(defaultHost: String, defaultPort: Int): Pair<String, Int> {
         val host = prefs.get("host", defaultHost)
@@ -31,11 +35,29 @@ actual class AddressPersistence actual constructor() {
         prefs.flush()
     }
 
-    actual fun loadEditorState(): String = prefs.get(KEY_EDITOR_STATE, "")
+    actual fun loadEditorState(): String {
+        return try {
+            if (editorStateFile.exists()) {
+                editorStateFile.readText()
+            } else {
+                prefs.get(KEY_EDITOR_STATE, "")
+            }
+        } catch (_: Exception) {
+            ""
+        }
+    }
 
     actual fun saveEditorState(text: String) {
-        prefs.put(KEY_EDITOR_STATE, text)
-        prefs.flush()
+        try {
+            editorStateFile.writeText(text)
+        } catch (_: Exception) {
+            try {
+                if (text.length < 8000) {
+                    prefs.put(KEY_EDITOR_STATE, text)
+                    prefs.flush()
+                }
+            } catch (_: Exception) {}
+        }
     }
 
     private companion object {

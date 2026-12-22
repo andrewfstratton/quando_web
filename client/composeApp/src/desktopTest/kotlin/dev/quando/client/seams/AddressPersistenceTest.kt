@@ -79,6 +79,13 @@ class AddressPersistenceTest {
         }
     }
 
+    @Test
+    fun editorStateRoundTripsAndHandlesLargePayloads() {
+        val largeText = "A".repeat(20_000)
+        AddressPersistence().saveEditorState(largeText)
+        assertEquals(largeText, AddressPersistence().loadEditorState())
+    }
+
     private fun restore(host: String?, port: Int) {
         val prefs = node()
         if (host != null) prefs.put("host", host) else prefs.remove("host")
