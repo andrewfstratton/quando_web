@@ -53,6 +53,9 @@ import dev.quando.client.editor.switchView
 import dev.quando.client.editor.EditorSelection
 import dev.quando.client.editor.EditorSnapshotForUndo
 import dev.quando.client.editor.EditorState
+import dev.quando.client.editor.EditorStatePersistence
+import dev.quando.client.editor.applyPersistedState
+import dev.quando.client.editor.toPersistedState
 import dev.quando.client.editor.PatchConfigPayload
 import dev.quando.client.editor.activateComponent
 import dev.quando.client.editor.applyRestoredSnapshot
@@ -417,28 +420,47 @@ private fun ControlModeScreen(
         }
     }
 
+    val persistence = remember { AddressPersistence() }
+
+    LaunchedEffect(controller) {
+        val raw = persistence.loadEditorState()
+        if (raw.isNotBlank()) {
+            val persisted = EditorStatePersistence.parse(raw)
+            if (persisted.isEditMode != isEditMode.value) {
+                isEditMode.value = persisted.isEditMode
+            }
+            editorState.value = editorState.value.applyPersistedState(persisted)
+        }
+    }
+
+    LaunchedEffect(editorState.value, isEditMode.value) {
+        val persisted = editorState.value.toPersistedState(isEditMode.value)
+        persistence.saveEditorState(EditorStatePersistence.format(persisted))
+    }
+
     LaunchedEffect(isEditMode.value) {
         if (isEditMode.value) {
             machine.releaseAll()
             loadedConfig.value = null
             try {
                 val snapshot = controller.loadEditorSnapshot()
-                val initialLayoutName = "${activeView.value}.landscape"
+                val currentLayoutName = editorState.value.activeLayoutName.ifEmpty { "${activeView.value}.landscape" }
                 val initialUndo = EditorSnapshotForUndo(
                     yaml = snapshot.yaml,
                     config = snapshot.config,
                     revision = snapshot.revision,
-                    selection = null,
-                    layout = initialLayoutName
+                    selection = editorState.value.selection,
+                    layout = currentLayoutName
                 )
-                editorState.value = EditorState(
+                val baseUndo = editorState.value.undoStack.ifEmpty { listOf(initialUndo) }
+                editorState.value = editorState.value.copy(
                     config = snapshot.config,
-                    activeLayoutName = initialLayoutName,
+                    activeLayoutName = currentLayoutName,
                     yaml = snapshot.yaml,
                     revision = snapshot.revision,
                     file = snapshot.file,
-                    undoStack = listOf(initialUndo),
-                )
+                    undoStack = baseUndo,
+                ).applyPersistedState(editorState.value.toPersistedState(isEditMode = true))
                 loadedConfig.value = snapshot.config
             } catch (error: Exception) {
                 saveError.value = error.message ?: "Could not load editor snapshot"

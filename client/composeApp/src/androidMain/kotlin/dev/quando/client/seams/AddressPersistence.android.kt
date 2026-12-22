@@ -56,10 +56,25 @@ actual class AddressPersistence actual constructor() {
             .apply()
     }
 
+    actual fun loadEditorState(): String {
+        val prefs = AndroidContext.applicationContext
+            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        return prefs.getString(KEY_EDITOR_STATE, "") ?: ""
+    }
+
+    actual fun saveEditorState(text: String) {
+        AndroidContext.applicationContext
+            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_EDITOR_STATE, text)
+            .apply()
+    }
+
     private companion object {
         const val PREFS_NAME = "quando-address"
         const val KEY_HOST = "host"
         const val KEY_PORT = "port"
         const val KEY_HISTORY = "history"
+        const val KEY_EDITOR_STATE = "editor_state"
     }
 }

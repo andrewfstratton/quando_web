@@ -31,7 +31,15 @@ actual class AddressPersistence actual constructor() {
         prefs.flush()
     }
 
+    actual fun loadEditorState(): String = prefs.get(KEY_EDITOR_STATE, "")
+
+    actual fun saveEditorState(text: String) {
+        prefs.put(KEY_EDITOR_STATE, text)
+        prefs.flush()
+    }
+
     private companion object {
         const val KEY_HISTORY = "history"
+        const val KEY_EDITOR_STATE = "editor_state"
     }
 }

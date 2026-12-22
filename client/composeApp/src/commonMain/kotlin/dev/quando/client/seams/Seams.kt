@@ -73,6 +73,12 @@ expect class AddressPersistence() {
 
     /** Persists [text] as the connection history, replacing any previous record. */
     fun saveConnectionHistory(text: String)
+
+    /** Raw text of the persisted editor state, or empty when nothing was recorded yet. */
+    fun loadEditorState(): String
+
+    /** Persists [text] as the editor state, replacing any previous record. */
+    fun saveEditorState(text: String)
 }
 
 /**

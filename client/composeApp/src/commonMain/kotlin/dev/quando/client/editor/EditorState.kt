@@ -2,9 +2,13 @@ package dev.quando.client.editor
 
 import dev.quando.client.model.Button
 import dev.quando.client.model.Config
+import kotlinx.serialization.Serializable
 
+@Serializable
 sealed interface EditorSelection {
+    @Serializable
     data class ButtonSelection(val layout: String, val row: Int, val button: Int) : EditorSelection
+    @Serializable
     data class RowSelection(val layout: String, val row: Int) : EditorSelection
 }
 
@@ -17,6 +21,7 @@ sealed interface EditorSelection {
  * the active layout *name* (e.g. `"touch.landscape"`), matching the legacy
  * `selectedLayout`, so it can be assigned back to [EditorState.activeLayoutName].
  */
+@Serializable
 data class EditorSnapshotForUndo(
     val yaml: String,
     val config: Config,

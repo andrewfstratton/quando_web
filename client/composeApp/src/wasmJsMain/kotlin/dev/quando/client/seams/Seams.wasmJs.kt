@@ -236,8 +236,16 @@ actual class AddressPersistence actual constructor() {
         window.localStorage.setItem(KEY_HISTORY, text)
     }
 
+    actual fun loadEditorState(): String =
+        window.localStorage.getItem(KEY_EDITOR_STATE) ?: ""
+
+    actual fun saveEditorState(text: String) {
+        window.localStorage.setItem(KEY_EDITOR_STATE, text)
+    }
+
     private companion object {
         const val KEY_HISTORY = "quando_history"
+        const val KEY_EDITOR_STATE = "quando_editor_state"
     }
 }
 
