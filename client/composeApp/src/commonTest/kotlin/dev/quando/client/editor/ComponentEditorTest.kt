@@ -59,4 +59,26 @@ class ComponentEditorTest {
         assertFailsWith<IllegalArgumentException> { original.copy(weight = "0").changes(original) }
         assertFailsWith<IllegalArgumentException> { original.copy(rowWeight = "NaN").changes(original) }
     }
+
+    @Test
+    fun quickAddGroupsHaveCorrectNamesAndKeyLists() {
+        assertEquals(5, quickAddGroups.size)
+        assertEquals("Modifiers & Lock Keys", quickAddGroups[0].name)
+        assertEquals(listOf("Shift", "Ctrl", "Alt", "Win"), quickAddGroups[0].subGroups[0].keys)
+        assertEquals(listOf("CapsLock", "NumLock", "ScrollLock"), quickAddGroups[0].subGroups[1].keys)
+
+        assertEquals("Navigation & Arrow Keys", quickAddGroups[1].name)
+        assertEquals(listOf("Left", "Right", "Up", "Down"), quickAddGroups[1].subGroups[0].keys)
+        assertEquals(listOf("PageUp", "PageDown", "Home", "End"), quickAddGroups[1].subGroups[1].keys)
+
+        assertEquals("Whitespace & Editing Keys", quickAddGroups[2].name)
+        assertEquals(listOf("Backspace", "Tab", "Enter", "Escape", "Space"), quickAddGroups[2].subGroups[0].keys)
+        assertEquals(listOf("Insert", "Delete"), quickAddGroups[2].subGroups[1].keys)
+
+        assertEquals("System Keys", quickAddGroups[3].name)
+        assertEquals(listOf("PrintScreen", "Pause", "Menu"), quickAddGroups[3].subGroups[0].keys)
+
+        assertEquals("Function Keys", quickAddGroups[4].name)
+        assertEquals(listOf("F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F12"), quickAddGroups[4].subGroups[0].keys)
+    }
 }

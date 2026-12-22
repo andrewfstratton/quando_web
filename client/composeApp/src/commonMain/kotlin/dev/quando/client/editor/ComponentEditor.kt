@@ -47,6 +47,45 @@ import dev.quando.client.model.Row as ConfigRow
 import dev.quando.client.ui.DEFAULT_BUTTON_COLOR
 import dev.quando.client.ui.parseColor
 
+internal data class QuickAddSubGroup(val caption: String?, val keys: List<String>)
+internal data class QuickAddGroup(val name: String, val subGroups: List<QuickAddSubGroup>)
+
+internal val quickAddGroups = listOf(
+    QuickAddGroup(
+        "Modifiers & Lock Keys",
+        listOf(
+            QuickAddSubGroup("Modifiers", listOf("Shift", "Ctrl", "Alt", "Win")),
+            QuickAddSubGroup("Lock keys", listOf("CapsLock", "NumLock", "ScrollLock")),
+        )
+    ),
+    QuickAddGroup(
+        "Navigation & Arrow Keys",
+        listOf(
+            QuickAddSubGroup("Arrows", listOf("Left", "Right", "Up", "Down")),
+            QuickAddSubGroup("Paging & Bounds", listOf("PageUp", "PageDown", "Home", "End")),
+        )
+    ),
+    QuickAddGroup(
+        "Whitespace & Editing Keys",
+        listOf(
+            QuickAddSubGroup("Whitespace & Editing", listOf("Backspace", "Tab", "Enter", "Escape", "Space")),
+            QuickAddSubGroup("Insert & Delete", listOf("Insert", "Delete")),
+        )
+    ),
+    QuickAddGroup(
+        "System Keys",
+        listOf(
+            QuickAddSubGroup(null, listOf("PrintScreen", "Pause", "Menu")),
+        )
+    ),
+    QuickAddGroup(
+        "Function Keys",
+        listOf(
+            QuickAddSubGroup(null, listOf("F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F12")),
+        )
+    ),
+)
+
 internal data class ComponentDraft(
     val kind: String,
     val label: String,
@@ -111,6 +150,7 @@ internal fun ComponentEditor(
     var validationError by remember { mutableStateOf<String?>(null) }
     var selectedTab by remember { mutableStateOf("Component") }
     var newKeyInput by remember { mutableStateOf("") }
+    var selectedQuickAddGroup by remember { mutableStateOf(quickAddGroups.first().name) }
 
     val tabs = if (draft.kind == "label") listOf("Component", "Style") else listOf("Component", "Style", "Action")
     if (selectedTab !in tabs) selectedTab = "Component"
@@ -394,26 +434,49 @@ internal fun ComponentEditor(
 
                             Spacer(Modifier.height(4.dp))
                             Text("Quick-Add Keys", style = MaterialTheme.typography.labelSmall)
-                            val quickKeys = listOf(
-                                "Shift", "Ctrl", "Alt", "Space", "Enter", "Tab", "Escape",
-                                "BackSpace", "Insert", "Delete", "Up", "Down", "Left", "Right",
-                                "F1", "F5", "F11", "Ctrl+C", "Ctrl+V"
-                            )
-                            FlowRow(
+                            Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
-                                quickKeys.forEach { qk ->
-                                    val alreadyAdded = qk in currentKeys
-                                    KeyChip(
-                                        label = if (alreadyAdded) "✓ $qk" else "+ $qk",
-                                        onClick = if (!saving && !alreadyAdded) {
-                                            {
-                                                draft = draft.copy(keys = (currentKeys + qk).joinToString(" "))
-                                            }
-                                        } else null
-                                    )
+                                quickAddGroups.forEach { group ->
+                                    val isGroupSelected = (selectedQuickAddGroup == group.name)
+                                    TextButton(
+                                        onClick = { selectedQuickAddGroup = group.name },
+                                        modifier = Modifier.weight(1f),
+                                        colors = ButtonDefaults.textButtonColors(
+                                            containerColor = if (isGroupSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+                                            contentColor = if (isGroupSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
+                                        ),
+                                        enabled = !saving
+                                    ) {
+                                        Text(group.name, fontSize = 10.sp, fontWeight = if (isGroupSelected) FontWeight.Bold else FontWeight.Normal, maxLines = 1)
+                                    }
+                                }
+                            }
+
+                            val activeGroup = quickAddGroups.firstOrNull { it.name == selectedQuickAddGroup } ?: quickAddGroups.first()
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                activeGroup.subGroups.forEach { subGroup ->
+                                    if (subGroup.caption != null) {
+                                        Text(subGroup.caption, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                    FlowRow(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        subGroup.keys.forEach { qk ->
+                                            val alreadyAdded = qk in currentKeys
+                                            KeyChip(
+                                                label = if (alreadyAdded) "✓ $qk" else "+ $qk",
+                                                onClick = if (!saving && !alreadyAdded) {
+                                                    {
+                                                        draft = draft.copy(keys = (currentKeys + qk).joinToString(" "))
+                                                    }
+                                                } else null
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }
