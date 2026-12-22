@@ -31,7 +31,6 @@ touch:
               keys:
                 - Alt
                 - Tab
-                - End
           - label: "B"
             color: "#e62914"
             action:

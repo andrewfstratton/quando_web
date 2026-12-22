@@ -47,42 +47,28 @@ import dev.quando.client.model.Row as ConfigRow
 import dev.quando.client.ui.DEFAULT_BUTTON_COLOR
 import dev.quando.client.ui.parseColor
 
-internal data class QuickAddSubGroup(val caption: String?, val keys: List<String>)
-internal data class QuickAddGroup(val name: String, val subGroups: List<QuickAddSubGroup>)
+internal data class QuickAddGroup(val name: String, val keys: List<String>)
 
 internal val quickAddGroups = listOf(
     QuickAddGroup(
-        "Modifiers & Lock Keys",
-        listOf(
-            QuickAddSubGroup("Modifiers", listOf("Shift", "Ctrl", "Alt", "Win")),
-            QuickAddSubGroup("Lock keys", listOf("CapsLock", "NumLock", "ScrollLock")),
-        )
+        "Modifiers Lock Keys",
+        listOf("Shift", "Ctrl", "Alt", "Win", "CapsLock", "NumLock", "ScrollLock")
     ),
     QuickAddGroup(
-        "Navigation & Arrow Keys",
-        listOf(
-            QuickAddSubGroup("Arrows", listOf("Left", "Right", "Up", "Down")),
-            QuickAddSubGroup("Paging & Bounds", listOf("PageUp", "PageDown", "Home", "End")),
-        )
+        "Navigation Arrow Keys",
+        listOf("Left", "Right", "Up", "Down", "PageUp", "PageDown", "Home", "End")
     ),
     QuickAddGroup(
-        "Whitespace & Editing Keys",
-        listOf(
-            QuickAddSubGroup("Whitespace & Editing", listOf("Backspace", "Tab", "Enter", "Escape", "Space")),
-            QuickAddSubGroup("Insert & Delete", listOf("Insert", "Delete")),
-        )
+        "Whitespace Editing Keys",
+        listOf("Backspace", "Tab", "Enter", "Escape", "Space", "Insert", "Delete")
     ),
     QuickAddGroup(
         "System Keys",
-        listOf(
-            QuickAddSubGroup(null, listOf("PrintScreen", "Pause", "Menu")),
-        )
+        listOf("PrintScreen", "Pause", "Menu")
     ),
     QuickAddGroup(
         "Function Keys",
-        listOf(
-            QuickAddSubGroup(null, listOf("F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F12")),
-        )
+        listOf("F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F12")
     ),
 )
 
@@ -413,10 +399,11 @@ internal fun ComponentEditor(
                             ) {
                                 OutlinedTextField(
                                     value = newKeyInput,
-                                    onValueChange = { newKeyInput = it },
-                                    label = { Text("Type key to add") },
+                                    onValueChange = { newKeyInput = if (it.isNotEmpty()) it.takeLast(1) else "" },
+                                    label = { Text("Type key to add (single char)") },
                                     modifier = Modifier.weight(1f),
-                                    enabled = !saving
+                                    enabled = !saving,
+                                    maxLines = 1,
                                 )
                                 Button(
                                     onClick = {
@@ -455,28 +442,22 @@ internal fun ComponentEditor(
                             }
 
                             val activeGroup = quickAddGroups.firstOrNull { it.name == selectedQuickAddGroup } ?: quickAddGroups.first()
-                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                activeGroup.subGroups.forEach { subGroup ->
-                                    if (subGroup.caption != null) {
-                                        Text(subGroup.caption, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    }
-                                    FlowRow(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                                    ) {
-                                        subGroup.keys.forEach { qk ->
-                                            val alreadyAdded = qk in currentKeys
-                                            KeyChip(
-                                                label = if (alreadyAdded) "✓ $qk" else "+ $qk",
-                                                onClick = if (!saving && !alreadyAdded) {
-                                                    {
-                                                        draft = draft.copy(keys = (currentKeys + qk).joinToString(" "))
-                                                    }
-                                                } else null
-                                            )
-                                        }
-                                    }
+                            FlowRow(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                activeGroup.keys.forEach { qk ->
+                                    val alreadyAdded = qk in currentKeys
+                                    KeyChip(
+                                        label = qk,
+                                        enabled = !alreadyAdded && !saving,
+                                        onClick = if (!saving && !alreadyAdded) {
+                                            {
+                                                draft = draft.copy(keys = (currentKeys + qk).joinToString(" "))
+                                            }
+                                        } else null
+                                    )
                                 }
                             }
                         }
@@ -504,22 +485,24 @@ internal fun ComponentEditor(
 @Composable
 private fun KeyChip(
     label: String,
+    enabled: Boolean = true,
     onRemove: (() -> Unit)? = null,
     onClick: (() -> Unit)? = null,
 ) {
+    val alpha = if (enabled) 1f else 0.4f
     Row(
         modifier = Modifier
             .clip(RoundedCornerShape(16.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant)
-            .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f), RoundedCornerShape(16.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = alpha))
+            .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = if (enabled) 0.5f else 0.2f), RoundedCornerShape(16.dp))
             .then(
-                if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier
+                if (enabled && onClick != null) Modifier.clickable(onClick = onClick) else Modifier
             )
             .padding(horizontal = 10.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        Text(label, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Medium)
+        Text(label, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = alpha), fontWeight = FontWeight.Medium)
         if (onRemove != null) {
             Text(
                 "×",
