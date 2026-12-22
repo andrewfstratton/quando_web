@@ -40,9 +40,9 @@ context: |
 
 rules:
   design:
-    - For any UI change, include a "UI State Matrix" table covering: Empty, Loading, Error, and Populated states (plus keyboard/responsive behavior if applicable).
-    - Include a compact ASCII layout wireframe showing visual hierarchy and interactive controls.
-    - Explicitly list any ambiguous user interactions or edge cases as "Open Questions" for review before tasks are generated.
+    - "For any UI change, include a 'UI State Matrix' table covering: Empty, Loading, Error, and Populated states (plus keyboard/responsive behavior if applicable)."
+    - "Include a compact ASCII layout wireframe showing visual hierarchy and interactive controls."
+    - "Explicitly list any ambiguous user interactions or edge cases as 'Open Questions' for review before tasks are generated."
 
   tasks:
     - "Task 1 MUST build an interactive UI shell using hardcoded/mocked data that can be run and clicked through immediately."
@@ -51,19 +51,8 @@ rules:
     - "Final task MUST be a Reconciliation Pass: compare `git diff` against the active delta specs and `design.md`, and update the specs to capture any manual edits or ad-hoc tweaks made during implementation."
 
   specs:
-    - Write Given/When/Then scenarios from the user's visible perspective (what renders, what changes on click/input), not internal implementation details.
+    - "Write Given/When/Then scenarios from the user's visible perspective (what renders, what changes on click/input), not internal implementation details."
 
   archive:
-    - Do NOT archive if `git diff` contains behavior that diverges from the active delta specs.
-    - First update the delta specs to match the final, verified code so manual edits are preserved in `openspec/specs/` and cannot be overwritten later.
-#operations:
-#  apply:
-#    guidance:
-#      - Always run 'git add' on any newly created or modified code files
-#        immediately after writing them.
-#      - Implement exactly one commit's worth of task-list work per turn, then stop.
-#      - Commit that chunk with a short imperative message before ending the turn.
-#      - If the next task is larger than one commit, split it into smaller commits
-#        (optionally pre-split its line in tasks.md) and stop after the first chunk.
-#      - Do not start the next task in the same turn unless it fits the remaining
-#        single-commit budget.
+    - "Do NOT archive if `git diff` contains behavior that diverges from the active delta specs."
+    - "First update the delta specs to match the final, verified code so manual edits are preserved in `openspec/specs/` and cannot be overwritten later."
