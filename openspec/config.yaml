@@ -33,8 +33,6 @@ githubCopilot:
 #       guidance:
 #         - Summarize the archive outcome before finishing
 
-schema: spec-driven
-
 context: |
   This project prioritizes rapid UI discovery and visual feedback.
   Interactive prototypes and vertical slices take precedence over backend-first scaffolding.

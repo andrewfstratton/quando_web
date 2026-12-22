@@ -63,19 +63,19 @@ class ComponentEditorTest {
     @Test
     fun quickAddGroupsHaveCorrectNamesAndKeyLists() {
         assertEquals(5, quickAddGroups.size)
-        assertEquals("Modifiers Lock Keys", quickAddGroups[0].name)
+        assertEquals("Modifier/Lock", quickAddGroups[0].name)
         assertEquals(listOf("Shift", "Ctrl", "Alt", "Win", "CapsLock", "NumLock", "ScrollLock"), quickAddGroups[0].keys)
 
-        assertEquals("Navigation Arrow Keys", quickAddGroups[1].name)
+        assertEquals("Navigation Arrow", quickAddGroups[1].name)
         assertEquals(listOf("Left", "Right", "Up", "Down", "PageUp", "PageDown", "Home", "End"), quickAddGroups[1].keys)
 
-        assertEquals("Whitespace Editing Keys", quickAddGroups[2].name)
+        assertEquals("Whitespace Editing", quickAddGroups[2].name)
         assertEquals(listOf("Backspace", "Tab", "Enter", "Escape", "Space", "Insert", "Delete"), quickAddGroups[2].keys)
 
-        assertEquals("System Keys", quickAddGroups[3].name)
+        assertEquals("System", quickAddGroups[3].name)
         assertEquals(listOf("PrintScreen", "Pause", "Menu"), quickAddGroups[3].keys)
 
-        assertEquals("Function Keys", quickAddGroups[4].name)
+        assertEquals("Function", quickAddGroups[4].name)
         assertEquals(listOf("F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F12"), quickAddGroups[4].keys)
     }
 }

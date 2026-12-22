@@ -39,6 +39,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.quando.client.gamepad.GAMEPAD_BUTTON_IDS
@@ -51,23 +52,23 @@ internal data class QuickAddGroup(val name: String, val keys: List<String>)
 
 internal val quickAddGroups = listOf(
     QuickAddGroup(
-        "Modifiers Lock Keys",
+        "Modifier/Lock",
         listOf("Shift", "Ctrl", "Alt", "Win", "CapsLock", "NumLock", "ScrollLock")
     ),
     QuickAddGroup(
-        "Navigation Arrow Keys",
+        "Navigation Arrow",
         listOf("Left", "Right", "Up", "Down", "PageUp", "PageDown", "Home", "End")
     ),
     QuickAddGroup(
-        "Whitespace Editing Keys",
+        "Whitespace Editing",
         listOf("Backspace", "Tab", "Enter", "Escape", "Space", "Insert", "Delete")
     ),
     QuickAddGroup(
-        "System Keys",
+        "System",
         listOf("PrintScreen", "Pause", "Menu")
     ),
     QuickAddGroup(
-        "Function Keys",
+        "Function",
         listOf("F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F12")
     ),
 )
@@ -420,23 +421,28 @@ internal fun ComponentEditor(
                             }
 
                             Spacer(Modifier.height(4.dp))
-                            Text("Quick-Add Keys", style = MaterialTheme.typography.labelSmall)
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                horizontalArrangement = Arrangement.Center
                             ) {
                                 quickAddGroups.forEach { group ->
                                     val isGroupSelected = (selectedQuickAddGroup == group.name)
                                     TextButton(
                                         onClick = { selectedQuickAddGroup = group.name },
-                                        modifier = Modifier.weight(1f),
+                                        modifier = Modifier.padding(horizontal = 2.dp),
                                         colors = ButtonDefaults.textButtonColors(
                                             containerColor = if (isGroupSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
                                             contentColor = if (isGroupSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
                                         ),
                                         enabled = !saving
                                     ) {
-                                        Text(group.name, fontSize = 10.sp, fontWeight = if (isGroupSelected) FontWeight.Bold else FontWeight.Normal, maxLines = 1)
+                                        Text(
+                                            group.name,
+                                            fontSize = 11.sp,
+                                            fontWeight = if (isGroupSelected) FontWeight.Bold else FontWeight.Normal,
+                                            textAlign = TextAlign.Center,
+                                            maxLines = 1
+                                        )
                                     }
                                 }
                             }
