@@ -108,8 +108,8 @@ compose.desktop {
 // should reflect the latest client sources.
 val copyWebClient = tasks.register<Copy>("copyWebClient") {
     group = "distribution"
-    description = "Copies the wasmJs browser distribution into ../web/client for the Go server"
+    description = "Copies the wasmJs browser distribution into ../../web/client for the Go server"
     dependsOn("wasmJsBrowserDistribution")
     from(layout.buildDirectory.dir("dist/wasmJs/productionExecutable"))
-    into(layout.projectDirectory.dir("../web/client"))
+    into(layout.projectDirectory.dir("../../web/client"))
 }
