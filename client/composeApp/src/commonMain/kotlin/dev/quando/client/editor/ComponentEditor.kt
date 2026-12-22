@@ -510,33 +510,26 @@ private fun KeyChip(
     onRemove: (() -> Unit)? = null,
     onClick: (() -> Unit)? = null,
 ) {
-    val defaultBg = MaterialTheme.colorScheme.surfaceVariant
-    val defaultBorder = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)
-    val defaultText = MaterialTheme.colorScheme.onSurfaceVariant
-
-    val bg = if (chipColor != null) {
-        if (enabled) chipColor.copy(alpha = 0.18f) else chipColor.copy(alpha = 0.08f)
-    } else {
-        defaultBg.copy(alpha = if (enabled) 1f else 0.4f)
-    }
-
-    val border = if (chipColor != null) {
-        if (enabled) chipColor.copy(alpha = 0.6f) else chipColor.copy(alpha = 0.2f)
-    } else {
-        defaultBorder
-    }
-
-    val textColor = if (chipColor != null) {
-        if (enabled) chipColor else chipColor.copy(alpha = 0.5f)
-    } else {
-        defaultText.copy(alpha = if (enabled) 1f else 0.4f)
-    }
-
+    val alpha = if (enabled) 1f else 0.4f
     Row(
         modifier = Modifier
             .clip(RoundedCornerShape(16.dp))
-            .background(bg)
-            .border(1.dp, border, RoundedCornerShape(16.dp))
+            .background(
+                if (chipColor != null) {
+                    if (enabled) chipColor.copy(alpha = 0.22f) else chipColor.copy(alpha = 0.08f)
+                } else {
+                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (enabled) 1f else 0.4f)
+                }
+            )
+            .border(
+                width = 1.dp,
+                color = if (chipColor != null) {
+                    if (enabled) chipColor.copy(alpha = 0.7f) else chipColor.copy(alpha = 0.2f)
+                } else {
+                    MaterialTheme.colorScheme.outline.copy(alpha = if (enabled) 0.5f else 0.2f)
+                },
+                shape = RoundedCornerShape(16.dp)
+            )
             .then(
                 if (enabled && onClick != null) Modifier.clickable(onClick = onClick) else Modifier
             )
@@ -544,13 +537,26 @@ private fun KeyChip(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        Text(label, fontSize = 13.sp, color = textColor, fontWeight = FontWeight.Medium)
+        Text(
+            label,
+            fontSize = 13.sp,
+            color = if (chipColor != null) {
+                if (enabled) chipColor else chipColor.copy(alpha = 0.5f)
+            } else {
+                MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (enabled) 1f else 0.4f)
+            },
+            fontWeight = FontWeight.Medium
+        )
         if (onRemove != null) {
             Text(
                 "×",
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Bold,
-                color = textColor,
+                color = if (chipColor != null) {
+                    if (enabled) chipColor else chipColor.copy(alpha = 0.5f)
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
                 modifier = Modifier
                     .clickable(onClick = onRemove)
                     .padding(start = 2.dp)
