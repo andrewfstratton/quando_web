@@ -431,6 +431,10 @@ private fun ControlModeScreen(
                 isEditMode.value = persisted.isEditMode
             }
             editorState.value = editorState.value.applyPersistedState(persisted)
+            val (viewName, _) = parseLayoutName(editorState.value.activeLayoutName)
+            if (viewName in listOf("touch", "gamepad") && viewName != activeView.value) {
+                activeView.value = viewName
+            }
         }
     }
 
