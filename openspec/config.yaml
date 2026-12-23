@@ -37,13 +37,11 @@ context: |
   This project prioritizes rapid UI discovery and visual feedback.
   Interactive prototypes and vertical slices take precedence over backend-first scaffolding.
   Treat specs as a ratchet to lock in verified behavior, not a rigid upfront contract.
+  Target platforms include Kotlin Multiplatform (Wasm/JS, Desktop, Android) using Compose Multiplatform.
+  UI components should be modularized into small, focused composables and separate files to maintain low complexity and high readability.
+  When changing browser-facing client UI/source code (`client/composeApp/src/`), always rebuild and sync the web client bundle via `:composeApp:copyWebClient` into `web/client/`.
 
 rules:
-  design:
-    - "For any UI change, include a 'UI State Matrix' table covering: Empty, Loading, Error, and Populated states (plus keyboard/responsive behavior if applicable)."
-    - "Include a compact ASCII layout wireframe showing visual hierarchy and interactive controls."
-    - "Explicitly list any ambiguous user interactions or edge cases as 'Open Questions' for review before tasks are generated."
-
   tasks:
     - "Task 1 MUST build an interactive UI shell using hardcoded/mocked data that can be run and clicked through immediately."
     - "Insert a mandatory [MANUAL CHECKPOINT] immediately after Task 1: pause implementation and wait for user visual feedback before wiring up real state, APIs, or persistence."
