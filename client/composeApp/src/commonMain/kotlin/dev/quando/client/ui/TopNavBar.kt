@@ -63,7 +63,6 @@ fun TopNavBar(
     onOpenMenu: (() -> Unit)? = null,
     onUndo: (() -> Unit)? = null,
     onRedo: (() -> Unit)? = null,
-    onSave: (() -> Unit)? = null,
     onOpenConfig: (() -> Unit)? = null,
     onSaveAs: (() -> Unit)? = null,
     onCopyLayout: (() -> Unit)? = null,
@@ -239,18 +238,10 @@ fun TopNavBar(
                     onDismissRequest = { menuExpanded = false }
                 ) {
                     DropdownMenuItem(
-                        text = { Text("Settings / Server Address") },
+                        text = { Text("Server Address") },
                         onClick = {
                             menuExpanded = false
                             (onServerStatusClick ?: onOpenMenu)?.invoke()
-                        }
-                    )
-                    DropdownMenuItem(
-                        text = { Text("Save") },
-                        enabled = onSave != null,
-                        onClick = {
-                            menuExpanded = false
-                            onSave?.invoke()
                         }
                     )
                     DropdownMenuItem(

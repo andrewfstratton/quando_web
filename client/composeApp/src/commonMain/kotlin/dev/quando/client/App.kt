@@ -895,51 +895,7 @@ private fun ControlModeScreen(
                     } catch (_: Throwable) {}
                 }
             },
-            onSave = {
-                saveScope.launch {
-                    try {
-                        if (loadedConfig.value == null || editorState.value.yaml.isEmpty()) {
-                            saveError.value = "Load the editor configuration before saving."
-                            return@launch
-                        }
-                        if (editorState.value.config != loadedConfig.value) {
-                            saveError.value = "Cannot save unsaved layout changes as YAML."
-                            return@launch
-                        }
-                        val preChange = EditorSnapshotForUndo(
-                            yaml = editorState.value.yaml,
-                            config = editorState.value.config,
-                            revision = editorState.value.revision,
-                            selection = editorState.value.selection,
-                            layout = editorState.value.activeLayoutName
-                        )
-                        val result = controller.saveEditorYaml(
-                            yaml = editorState.value.yaml,
-                            revision = editorState.value.revision,
-                        )
-                        val prompt = staleRevisionPrompt(result)
-                        if (prompt != null) {
-                            conflictMessage.value = prompt
-                        } else if (result.isSuccessful) {
-                            val saved = EditorSnapshotJson.decode(result.body)
-                            editorState.value = editorState.value
-                                .pushUndo(preChange)
-                                .copy(
-                                    revision = saved.revision,
-                                    file = saved.file.ifEmpty { editorState.value.file },
-                                )
-                            saveError.value = null
-                        } else {
-                            saveError.value = result.body.ifBlank {
-                                "Save failed (${result.statusCode})"
-                            }
-                        }
-                    } catch (error: Throwable) {
-                        if (error is CancellationException) throw error
-                        saveError.value = error.message ?: "Save failed"
-                    }
-                }
-            },
+
         )
         conflictMessage.value?.let { message ->
             AlertDialog(
