@@ -77,8 +77,6 @@ fun TopNavBar(
     pastePressed: Boolean = false,
     deletePressed: Boolean = false,
 ) {
-    var menuExpanded by remember { mutableStateOf(false) }
-
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -88,189 +86,324 @@ fun TopNavBar(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        // Left side: Touch | Gamepad View Pill
+        ViewSelectorSection(activeView = activeView, onSelectView = onSelectView)
+        CenterToolbarSection(
+            isEditMode = isEditMode,
+            editorState = editorState,
+            editorBusy = editorBusy,
+            connectionStatus = connectionStatus,
+            gamepadConnected = gamepadConnected,
+            onServerStatusClick = onServerStatusClick,
+            onUndo = onUndo,
+            onRedo = onRedo,
+            onCopy = onCopy,
+            onCut = onCut,
+            onPaste = onPaste,
+            onDelete = onDelete,
+            undoPressed = undoPressed,
+            redoPressed = redoPressed,
+            copyPressed = copyPressed,
+            cutPressed = cutPressed,
+            pastePressed = pastePressed,
+            deletePressed = deletePressed
+        )
+        RightControlsSection(
+            isEditMode = isEditMode,
+            onToggleEditMode = onToggleEditMode,
+            onServerStatusClick = onServerStatusClick,
+            onOpenMenu = onOpenMenu,
+            onOpenConfig = onOpenConfig,
+            onSaveAs = onSaveAs,
+            onCopyLayout = onCopyLayout
+        )
+    }
+}
+
+@Composable
+private fun ViewSelectorSection(
+    activeView: String,
+    onSelectView: ((String) -> Unit)?
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
         Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
+            modifier = Modifier
+                .clip(RoundedCornerShape(16.dp))
+                .border(1.dp, BorderColor, RoundedCornerShape(16.dp))
+                .background(Color(0xFF131D33))
+                .padding(2.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(16.dp))
-                    .border(1.dp, BorderColor, RoundedCornerShape(16.dp))
-                    .background(Color(0xFF131D33))
-                    .padding(2.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                ViewSegmentItem(
-                    icon = TouchVectorIcon,
-                    label = "Touch",
-                    isActive = activeView == "touch",
-                    onClick = { onSelectView?.invoke("touch") }
-                )
-                ViewSegmentItem(
-                    icon = GamepadVectorIcon,
-                    label = "Gamepad",
-                    isActive = activeView == "gamepad",
-                    onClick = { onSelectView?.invoke("gamepad") }
-                )
-            }
+            ViewSegmentItem(
+                icon = TouchVectorIcon,
+                label = "Touch",
+                isActive = activeView == "touch",
+                onClick = { onSelectView?.invoke("touch") }
+            )
+            ViewSegmentItem(
+                icon = GamepadVectorIcon,
+                label = "Gamepad",
+                isActive = activeView == "gamepad",
+                onClick = { onSelectView?.invoke("gamepad") }
+            )
+        }
+    }
+}
+
+@Composable
+private fun CenterToolbarSection(
+    isEditMode: Boolean,
+    editorState: EditorState?,
+    editorBusy: Boolean,
+    connectionStatus: ConnectionStatus,
+    gamepadConnected: Boolean,
+    onServerStatusClick: (() -> Unit)?,
+    onUndo: (() -> Unit)?,
+    onRedo: (() -> Unit)?,
+    onCopy: (() -> Unit)?,
+    onCut: (() -> Unit)?,
+    onPaste: (() -> Unit)?,
+    onDelete: (() -> Unit)?,
+    undoPressed: Boolean,
+    redoPressed: Boolean,
+    copyPressed: Boolean,
+    cutPressed: Boolean,
+    pastePressed: Boolean,
+    deletePressed: Boolean,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        if (isEditMode && editorState != null) {
+            EditActionToolbar(
+                editorState = editorState,
+                editorBusy = editorBusy,
+                onUndo = onUndo,
+                onRedo = onRedo,
+                onCopy = onCopy,
+                onCut = onCut,
+                onPaste = onPaste,
+                onDelete = onDelete,
+                undoPressed = undoPressed,
+                redoPressed = redoPressed,
+                copyPressed = copyPressed,
+                cutPressed = cutPressed,
+                pastePressed = pastePressed,
+                deletePressed = deletePressed
+            )
+        } else if (!isEditMode) {
+            ControlStatusIndicators(
+                connectionStatus = connectionStatus,
+                gamepadConnected = gamepadConnected,
+                onServerStatusClick = onServerStatusClick
+            )
+        }
+    }
+}
+
+@Composable
+private fun EditActionToolbar(
+    editorState: EditorState,
+    editorBusy: Boolean,
+    onUndo: (() -> Unit)?,
+    onRedo: (() -> Unit)?,
+    onCopy: (() -> Unit)?,
+    onCut: (() -> Unit)?,
+    onPaste: (() -> Unit)?,
+    onDelete: (() -> Unit)?,
+    undoPressed: Boolean,
+    redoPressed: Boolean,
+    copyPressed: Boolean,
+    cutPressed: Boolean,
+    pastePressed: Boolean,
+    deletePressed: Boolean,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        IconButton(
+            icon = UndoVectorIcon,
+            enabled = onUndo != null && editorState.undoStack.size > 1,
+            isPressed = undoPressed,
+            onClick = { onUndo?.invoke() }
+        )
+        IconButton(
+            icon = RedoVectorIcon,
+            enabled = onRedo != null && editorState.redoStack.isNotEmpty(),
+            isPressed = redoPressed,
+            onClick = { onRedo?.invoke() }
+        )
+
+        Box(
+            modifier = Modifier
+                .height(20.dp)
+                .width(1.dp)
+                .background(BorderColor)
+        )
+
+        val hasSelection = !editorBusy && editorState.selectedComponent() != null
+        val hasClipboard = !editorBusy && editorState.clipboardButton != null
+
+        IconButton(
+            icon = CopyVectorIcon,
+            enabled = hasSelection,
+            isPressed = copyPressed,
+            onClick = { onCopy?.invoke() }
+        )
+        IconButton(
+            icon = CutVectorIcon,
+            enabled = hasSelection,
+            isPressed = cutPressed,
+            onClick = { onCut?.invoke() }
+        )
+        IconButton(
+            icon = PasteVectorIcon,
+            enabled = hasClipboard,
+            isPressed = pastePressed,
+            onClick = { onPaste?.invoke() }
+        )
+        IconButton(
+            icon = TrashVectorIcon,
+            enabled = hasSelection,
+            isPressed = deletePressed,
+            onClick = { onDelete?.invoke() }
+        )
+    }
+}
+
+@Composable
+private fun ControlStatusIndicators(
+    connectionStatus: ConnectionStatus,
+    gamepadConnected: Boolean,
+    onServerStatusClick: (() -> Unit)?
+) {
+    StatusIndicator(
+        label = "Server",
+        isConnected = connectionStatus == ConnectionStatus.CONNECTED,
+        onClick = onServerStatusClick,
+    )
+    StatusIndicator(
+        label = "Gamepad",
+        isConnected = gamepadConnected
+    )
+}
+
+@Composable
+private fun RightControlsSection(
+    isEditMode: Boolean,
+    onToggleEditMode: (Boolean) -> Unit,
+    onServerStatusClick: (() -> Unit)?,
+    onOpenMenu: (() -> Unit)?,
+    onOpenConfig: (() -> Unit)?,
+    onSaveAs: (() -> Unit)?,
+    onCopyLayout: (() -> Unit)?
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .clip(RoundedCornerShape(16.dp))
+                .border(1.dp, BorderColor, RoundedCornerShape(16.dp))
+                .background(Color(0xFF131D33))
+                .padding(2.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            SegmentItem(
+                label = "Control",
+                isActive = !isEditMode,
+                onClick = { onToggleEditMode(false) }
+            )
+            SegmentItem(
+                label = "Edit",
+                isActive = isEditMode,
+                onClick = { onToggleEditMode(true) }
+            )
         }
 
-        // Center: Edit Controls (in Edit mode) OR Status Indicators (in Control mode)
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            if (isEditMode && editorState != null) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    IconButton(
-                        icon = UndoVectorIcon,
-                        enabled = onUndo != null && editorState.undoStack.size > 1,
-                        isPressed = undoPressed,
-                        onClick = { onUndo?.invoke() }
-                    )
-                    IconButton(
-                        icon = RedoVectorIcon,
-                        enabled = onRedo != null && editorState.redoStack.isNotEmpty(),
-                        isPressed = redoPressed,
-                        onClick = { onRedo?.invoke() }
-                    )
+        TopNavHamburgerMenu(
+            isEditMode = isEditMode,
+            onServerStatusClick = onServerStatusClick,
+            onOpenMenu = onOpenMenu,
+            onOpenConfig = onOpenConfig,
+            onSaveAs = onSaveAs,
+            onCopyLayout = onCopyLayout
+        )
+    }
+}
 
-                    Box(
-                        modifier = Modifier
-                            .height(20.dp)
-                            .width(1.dp)
-                            .background(BorderColor)
-                    )
+@Composable
+private fun TopNavHamburgerMenu(
+    isEditMode: Boolean,
+    onServerStatusClick: (() -> Unit)?,
+    onOpenMenu: (() -> Unit)?,
+    onOpenConfig: (() -> Unit)?,
+    onSaveAs: (() -> Unit)?,
+    onCopyLayout: (() -> Unit)?
+) {
+    var menuExpanded by remember { mutableStateOf(false) }
 
-                    val hasSelection = !editorBusy && editorState.selectedComponent() != null
-                    val hasClipboard = !editorBusy && editorState.clipboardButton != null
-
-                    IconButton(
-                        icon = CopyVectorIcon,
-                        enabled = hasSelection,
-                        isPressed = copyPressed,
-                        onClick = { onCopy?.invoke() }
-                    )
-                    IconButton(
-                        icon = CutVectorIcon,
-                        enabled = hasSelection,
-                        isPressed = cutPressed,
-                        onClick = { onCut?.invoke() }
-                    )
-                    IconButton(
-                        icon = PasteVectorIcon,
-                        enabled = hasClipboard,
-                        isPressed = pastePressed,
-                        onClick = { onPaste?.invoke() }
-                    )
-                    IconButton(
-                        icon = TrashVectorIcon,
-                        enabled = hasSelection,
-                        isPressed = deletePressed,
-                        onClick = { onDelete?.invoke() }
-                    )
+    Box {
+        Box(
+            modifier = Modifier
+                .clip(RoundedCornerShape(6.dp))
+                .border(1.dp, BorderColor, RoundedCornerShape(6.dp))
+                .background(Color(0xFF131D33))
+                .clickable {
+                    if (onOpenMenu != null) onOpenMenu() else menuExpanded = !menuExpanded
                 }
-            } else if (!isEditMode) {
-                StatusIndicator(
-                    label = "Server",
-                    isConnected = connectionStatus == ConnectionStatus.CONNECTED,
-                    onClick = onServerStatusClick,
-                )
-                StatusIndicator(
-                    label = "Gamepad",
-                    isConnected = gamepadConnected
-                )
-            }
+                .padding(horizontal = 10.dp, vertical = 6.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = "☰",
+                color = Color.White,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Bold
+            )
         }
 
-        // Right side: Segmented Mode Toggle Pill [ Control | Edit ] + Hamburger Menu
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        DropdownMenu(
+            expanded = menuExpanded,
+            onDismissRequest = { menuExpanded = false }
         ) {
-            Row(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(16.dp))
-                    .border(1.dp, BorderColor, RoundedCornerShape(16.dp))
-                    .background(Color(0xFF131D33))
-                    .padding(2.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                SegmentItem(
-                    label = "Control",
-                    isActive = !isEditMode,
-                    onClick = { onToggleEditMode(false) }
-                )
-                SegmentItem(
-                    label = "Edit",
-                    isActive = isEditMode,
-                    onClick = { onToggleEditMode(true) }
-                )
-            }
-
-            // Hamburger Menu Button
-            Box {
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(6.dp))
-                        .border(1.dp, BorderColor, RoundedCornerShape(6.dp))
-                        .background(Color(0xFF131D33))
-                        .clickable {
-                            if (onOpenMenu != null) onOpenMenu() else menuExpanded = !menuExpanded
-                        }
-                        .padding(horizontal = 10.dp, vertical = 6.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = "☰",
-                        color = Color.White,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold
-                    )
+            DropdownMenuItem(
+                text = { Text("Server Address") },
+                onClick = {
+                    menuExpanded = false
+                    (onServerStatusClick ?: onOpenMenu)?.invoke()
                 }
-
-                DropdownMenu(
-                    expanded = menuExpanded,
-                    onDismissRequest = { menuExpanded = false }
-                ) {
-                    DropdownMenuItem(
-                        text = { Text("Server Address") },
-                        onClick = {
-                            menuExpanded = false
-                            (onServerStatusClick ?: onOpenMenu)?.invoke()
-                        }
-                    )
-                    DropdownMenuItem(
-                        text = { Text("Open Config") },
-                        enabled = onOpenConfig != null,
-                        onClick = {
-                            menuExpanded = false
-                            onOpenConfig?.invoke()
-                        }
-                    )
-                    DropdownMenuItem(
-                        text = { Text("Save As…") },
-                        enabled = onSaveAs != null,
-                        onClick = {
-                            menuExpanded = false
-                            onSaveAs?.invoke()
-                        }
-                    )
-                    if (isEditMode) {
-                        DropdownMenuItem(
-                            text = { Text("Copy Layout from…") },
-                            enabled = onCopyLayout != null,
-                            onClick = {
-                                menuExpanded = false
-                                onCopyLayout?.invoke()
-                            }
-                        )
+            )
+            DropdownMenuItem(
+                text = { Text("Open Config") },
+                enabled = onOpenConfig != null,
+                onClick = {
+                    menuExpanded = false
+                    onOpenConfig?.invoke()
+                }
+            )
+            DropdownMenuItem(
+                text = { Text("Save As…") },
+                enabled = onSaveAs != null,
+                onClick = {
+                    menuExpanded = false
+                    onSaveAs?.invoke()
+                }
+            )
+            if (isEditMode) {
+                DropdownMenuItem(
+                    text = { Text("Copy Layout from…") },
+                    enabled = onCopyLayout != null,
+                    onClick = {
+                        menuExpanded = false
+                        onCopyLayout?.invoke()
                     }
-                }
+                )
             }
         }
     }
