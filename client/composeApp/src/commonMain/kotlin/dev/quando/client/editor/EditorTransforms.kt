@@ -282,8 +282,23 @@ data class EditorInsertAnchor(
 fun insertNewComponent(
     state: EditorState,
     target: EditorInsertTarget,
+    isGamepad: Boolean = false,
 ): Pair<EditorState, EditorInsertAnchor> {
     val rows = state.activeLayout().rows.toMutableList()
+    val defaultButton = if (isGamepad) {
+        Button(
+            kind = "game_button",
+            gamepadInput = "A",
+            color = "#3498db",
+            action = dev.quando.client.model.Action(type = "key", keys = emptyList()),
+        )
+    } else {
+        Button(
+            label = "New button",
+            color = "#3498db",
+            action = dev.quando.client.model.Action(type = "key", keys = emptyList()),
+        )
+    }
     return when (target) {
         is EditorInsertTarget.Row -> {
             val anchor = EditorInsertAnchor(target.layout, "row", target.row, 0, target.side)
@@ -291,7 +306,7 @@ fun insertNewComponent(
             val newRow = if (rows.isEmpty()) 0 else target.row + (if (target.side == "after") 1 else 0)
             rows.add(
                 newRow,
-                Row(buttons = listOf(Button(kind = "label", label = "", color = ""))),
+                Row(buttons = listOf(defaultButton)),
             )
             state.withLayout(target.layout, Layout(rows)).let {
                 it.copy(selection = EditorSelection.ButtonSelection(target.layout, newRow, 0))
@@ -303,14 +318,7 @@ fun insertNewComponent(
             val newIndex = target.button + (if (target.side == "after") 1 else 0)
             val buttons = row.buttons.toMutableList()
             if (newIndex > buttons.size) return state to anchor
-            buttons.add(
-                newIndex,
-                Button(
-                    label = "New button",
-                    color = "#3498db",
-                    action = dev.quando.client.model.Action(type = "key", keys = emptyList()),
-                ),
-            )
+            buttons.add(newIndex, defaultButton)
             rows[target.row] = row.copy(buttons = buttons)
             state.withLayout(target.layout, Layout(rows)).let {
                 it.copy(selection = EditorSelection.ButtonSelection(target.layout, target.row, newIndex))

@@ -492,7 +492,7 @@ internal fun ComponentEditor(
                 try {
                     val changes = draft.changes(original)
                     validationError = null
-                    if (changes == PatchConfigChanges()) onDismiss() else onSave(changes)
+                    onSave(changes)
                 } catch (error: IllegalArgumentException) {
                     validationError = error.message
                 }

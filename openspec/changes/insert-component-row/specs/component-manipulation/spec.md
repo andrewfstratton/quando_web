@@ -1,47 +1,35 @@
 # Spec Delta: Component and Row Insertion
 
 ## Purpose
-Enables operators to insert a new component or row in edit mode using a Floating Action Button (FAB) with contextual pop-out controls. Components are inserted before/after the selected component, and rows are inserted above/below the row containing the selected component.
+Enables operators to insert a new component or row in edit mode using a Floating Action Button (FAB) with contextual directional arrow controls. Components are inserted left/right of the selected component, and rows are inserted above/below the row containing the selected component.
 
 ## ADDED Requirements
 
-### Requirement: Edit-mode Floating Action Button (FAB) and pop-out controls
-In edit mode, the system SHALL display a '+' Floating Action Button (FAB) at the bottom right of the viewport. The FAB SHALL be visible only in edit mode. Selecting the FAB SHALL reveal four pop-out action buttons around it: Top and Bottom for inserting rows, and Left and Right for inserting components. When the layout is completely empty, selecting the action automatically inserts a new row and default button.
+### Requirement: Edit-mode Floating Action Button (FAB) and directional pop-out controls
+In edit mode, the system SHALL display a Floating Action Button (FAB) positioned at the bottom right with sufficient margin below for surrounding small buttons. When a component is selected (or layout is active), selecting the FAB SHALL display directional controls around it:
+- FAB changes to show a right arrow (→) to add a component to the right.
+- A small button on the left with a left arrow (←) to add a component to the left.
+- A small button above with an up arrow (↑) to add a row above.
+- A small button below with a down arrow (↓) to add a row below.
 
-#### Scenario: FAB visibility in edit mode
-- **WHEN** the operator is in control mode
-- **THEN** the insertion FAB is hidden, and when switching to edit mode, the FAB renders at the bottom right of the display
+#### Scenario: FAB directional controls display on selection
+- **WHEN** a component is selected in edit mode and the operator activates the FAB
+- **THEN** the FAB displays a right arrow (→), and three small directional buttons appear (left arrow [←] on the left, up arrow [↑] above, and down arrow [↓] below)
 
-#### Scenario: FAB pop-out controls display
-- **WHEN** the operator taps or clicks the insertion FAB in edit mode
-- **THEN** four pop-out buttons appear around the FAB: 'row' on Top and Bottom, and 'button' on Left and Right
-
-#### Scenario: Inserting into an empty layout
-- **WHEN** the layout is empty and the operator activates an insertion control
-- **THEN** a new row and default button are inserted into the workspace
+#### Scenario: Cancelling by clicking away
+- **WHEN** the pop-out insertion menu is open and the operator clicks away (outside the menu or backdrop)
+- **THEN** the insertion menu collapses without performing any action
 
 ### Requirement: Component insertion control and execution
-When creating a new component via the Left or Right pop-out controls, the system SHALL create a Button component (or a Gamepad button component when in gamepad mode), insert it relative to the selected component, and immediately open the edit component dialog. Cancelling the dialog SHALL delete the newly inserted component.
+When creating a new component via the left (←) or right (→) controls, the system SHALL create a Button component (or Gamepad button component when in gamepad mode), insert it relative to the selected component, and open the edit component dialog. Cancelling the dialog deletes the newly inserted component.
 
-#### Scenario: Inserting a new component in touch mode
-- **WHEN** the operator selects Left or Right insertion in touch mode
-- **THEN** a new standard Button component is inserted and the component property editor opens
-
-#### Scenario: Inserting a new component in gamepad mode
-- **WHEN** the operator selects Left or Right insertion in gamepad mode
-- **THEN** a new Gamepad button component is inserted and the component property editor opens
-
-#### Scenario: Cancelling a component insertion
-- **WHEN** a newly inserted component's property editor is cancelled without saving
-- **THEN** the newly inserted component is removed from the workspace
+#### Scenario: Inserting a component left or right
+- **WHEN** the operator selects the left (←) or right (→) insertion control
+- **THEN** a new component is inserted before or after the selected component and the property editor opens
 
 ### Requirement: Row insertion control and execution
-When creating a new row via the Top or Bottom pop-out controls, the system SHALL insert a new row above or below the row containing the selected component, create a default button within the new row (Gamepad button if in gamepad mode), open the edit component dialog, and delete the new row and component if cancelled.
+When creating a new row via the above (↑) or below (↓) controls, the system SHALL insert a new row above or below the selected component's row, populate it with a default button, open the edit component dialog, and delete the row/component if cancelled.
 
-#### Scenario: Inserting a new row above or below
-- **WHEN** the operator selects Top or Bottom insertion relative to a selected component
-- **THEN** a new row is created above or below the selected component's row, populated with a default button, and the property editor opens
-
-#### Scenario: Cancelling a row insertion
-- **WHEN** the property editor for a newly inserted row's component is cancelled without saving
-- **THEN** both the new component and the new row are removed from the workspace
+#### Scenario: Inserting a row above or below
+- **WHEN** the operator selects the above (↑) or below (↓) insertion control
+- **THEN** a new row is inserted above or below the selected component's row and the property editor opens

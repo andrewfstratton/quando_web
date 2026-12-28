@@ -55,9 +55,13 @@ import dev.quando.client.editor.EditorSelection
 import dev.quando.client.editor.EditorSnapshotForUndo
 import dev.quando.client.editor.EditorState
 import dev.quando.client.editor.EditorStatePersistence
+import dev.quando.client.editor.insertNewComponent
+import dev.quando.client.editor.EditorInsertTarget
 import dev.quando.client.editor.applyPersistedState
 import dev.quando.client.editor.toPersistedState
 import dev.quando.client.editor.PatchConfigPayload
+import dev.quando.client.editor.PatchConfigChanges
+import dev.quando.client.editor.PatchActionChanges
 import dev.quando.client.editor.activateComponent
 import dev.quando.client.editor.applyRestoredSnapshot
 import dev.quando.client.editor.beginRedo
@@ -73,6 +77,7 @@ import dev.quando.client.editor.selectedComponent
 import dev.quando.client.editor.staleRevisionPrompt
 import dev.quando.client.model.EditorSnapshotJson
 import dev.quando.client.model.Config
+import dev.quando.client.model.resolveLayout
 import dev.quando.client.seams.AddressPersistence
 import dev.quando.client.seams.GamepadListener
 import dev.quando.client.seams.GamepadSource
@@ -84,6 +89,7 @@ import dev.quando.client.ui.SaveAsDialog
 import dev.quando.client.ui.CopyLayoutDialog
 import dev.quando.client.ui.ControlModeView
 import dev.quando.client.ui.TopNavBar
+import dev.quando.client.ui.InsertionFabMenu
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -395,11 +401,28 @@ private fun ControlModeScreen(
     val editorState = remember(controller) { mutableStateOf(EditorState(config = config)) }
     val loadedConfig = remember(controller) { mutableStateOf<Config?>(null) }
     val editingComponent = remember { mutableStateOf<EditorSelection.ButtonSelection?>(null) }
+    val newlyInsertedSelection = remember { mutableStateOf<EditorSelection.ButtonSelection?>(null) }
     val componentError = remember { mutableStateOf<String?>(null) }
+    val preInsertState = remember { mutableStateOf<EditorState?>(null) }
     val savingComponent = remember { mutableStateOf(false) }
     val conflictMessage = remember { mutableStateOf<String?>(null) }
     val saveError = remember { mutableStateOf<String?>(null) }
     val saveScope = rememberCoroutineScope()
+    val insertTarget = remember { mutableStateOf<EditorInsertTarget?>(null) }
+    val handleInsert: (EditorInsertTarget) -> Unit = { target ->
+        val currentView = if (isEditMode.value) parseLayoutName(editorState.value.activeLayoutName).first else activeView.value
+        val isGamepad = currentView == "gamepad" || editorState.value.activeLayoutName.startsWith("gamepad")
+        preInsertState.value = editorState.value
+        insertTarget.value = target
+        val (newState, _) = insertNewComponent(editorState.value, target, isGamepad)
+        editorState.value = newState
+        loadedConfig.value = newState.config
+        val newSel = newState.selection as? EditorSelection.ButtonSelection
+        newlyInsertedSelection.value = newSel
+        if (newSel != null) {
+            editingComponent.value = newSel
+        }
+    }
     var configListDialogVisible by remember { mutableStateOf(false) }
     var saveAsDialogVisible by remember { mutableStateOf(false) }
     var copyLayoutDialogVisible by remember { mutableStateOf(false) }
@@ -948,24 +971,68 @@ private fun ControlModeScreen(
                 saving = savingComponent.value,
                 error = componentError.value,
                 onDismiss = {
+                    if (editingComponent.value == newlyInsertedSelection.value && preInsertState.value != null) {
+                        editorState.value = preInsertState.value!!
+                        loadedConfig.value = preInsertState.value!!.config
+                    }
                     editingComponent.value = null
+                    newlyInsertedSelection.value = null
+                    preInsertState.value = null
+                    insertTarget.value = null
                     componentError.value = null
                 },
                 onSave = { changes ->
-                    if (loadedConfig.value == null) {
+                    val target = if (selected == newlyInsertedSelection.value) insertTarget.value else null
+                    if (target == null && changes == PatchConfigChanges()) {
+                        editingComponent.value = null
+                    } else if (loadedConfig.value == null) {
                         componentError.value = "Load the editor configuration before saving."
                     } else if (editorState.value.config != loadedConfig.value) {
                         componentError.value = "Reload before editing a component with unsaved layout changes."
                     } else {
                         savingComponent.value = true
                         componentError.value = null
-                        val payload = PatchConfigPayload(
-                            revision = editorState.value.revision,
-                            layout = selected.layout,
-                            row = selected.row,
-                            button = selected.button,
-                            changes = changes,
-                        )
+                        val currentView = if (isEditMode.value) parseLayoutName(editorState.value.activeLayoutName).first else activeView.value
+                        val isGamepad = currentView == "gamepad" || editorState.value.activeLayoutName.startsWith("gamepad")
+
+                        val effectiveChanges = if (target != null) {
+                            PatchConfigChanges(
+                                kind = changes.kind ?: (if (isGamepad) "game_button" else "button"),
+                                label = if (isGamepad) null else (changes.label ?: "New button"),
+                                color = changes.color ?: "#3498db",
+                                gamepadInput = if (isGamepad) (changes.gamepadInput ?: "A") else null,
+                                weight = changes.weight,
+                                rowWeight = changes.rowWeight,
+                                action = changes.action ?: PatchActionChanges(type = "key", keys = emptyList())
+                            )
+                        } else {
+                            changes
+                        }
+
+                        val payload = when (target) {
+                            is EditorInsertTarget.Row -> PatchConfigPayload(
+                                revision = editorState.value.revision,
+                                layout = target.layout,
+                                row = target.row,
+                                insertRow = target.side,
+                                changes = effectiveChanges
+                            )
+                            is EditorInsertTarget.Button -> PatchConfigPayload(
+                                revision = editorState.value.revision,
+                                layout = target.layout,
+                                row = target.row,
+                                button = target.button,
+                                insert = target.side,
+                                changes = effectiveChanges
+                            )
+                            else -> PatchConfigPayload(
+                                revision = editorState.value.revision,
+                                layout = selected.layout,
+                                row = selected.row,
+                                button = selected.button,
+                                changes = effectiveChanges
+                            )
+                        }
                         val preChange = EditorSnapshotForUndo(
                             yaml = editorState.value.yaml,
                             config = editorState.value.config,
@@ -991,6 +1058,9 @@ private fun ControlModeScreen(
                                         )
                                     loadedConfig.value = null
                                     editingComponent.value = null
+                                    newlyInsertedSelection.value = null
+                                    preInsertState.value = null
+                                    insertTarget.value = null
                                     val snapshot = controller.loadEditorSnapshot()
                                     editorState.value = editorState.value.copy(
                                         config = snapshot.config,
@@ -1095,6 +1165,17 @@ private fun ControlModeScreen(
                 },
                 isEditMode = isEditMode.value,
             )
+
+            if (isEditMode.value) {
+                val (_, activeLayout) = resolveLayout(editorState.value.config, view, detectedOrientation)
+                val layoutName = (editorState.value.selection as? EditorSelection.ButtonSelection)?.layout ?: editorState.value.activeLayoutName
+                InsertionFabMenu(
+                    rows = activeLayout.rows,
+                    activeSelection = editorState.value.selection,
+                    layoutName = layoutName,
+                    onInsert = handleInsert
+                )
+            }
         }
     }
 
