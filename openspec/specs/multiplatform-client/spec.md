@@ -241,7 +241,7 @@ The server MUST serve the browser build of the client at `/client`, replacing th
 - **THEN** the old HTML/JavaScript client is not available from the server
 
 ### Requirement: Touch/gamepad view toggle
-The client MUST render a segmented Touch | Gamepad view toggle in the top navigation bar on every supported target, in both Control mode and Edit mode, with a pointing-hand icon for Touch view and a game-controller icon for Gamepad view. The selected view chooses the `touch` or `gamepad` section the client renders; the device orientation selects the layout within it. Switching views MUST NOT change the active configuration or send control actions.
+The client MUST render a segmented Touch | Gamepad view toggle in the top navigation bar on every supported target, in both Control mode and Edit mode, with a pointing-hand icon for Touch view and a game-controller icon for Gamepad view. The selected view chooses the `touch` or `gamepad` section the client renders; the device orientation selects the layout within it. The view toggle (Touch | Gamepad) and mode toggle (Control | Edit) SHALL operate independently of each other. Switching views MUST NOT change the active mode, and switching modes MUST NOT change the selected view or send control actions.
 
 #### Scenario: Toggle is visible in both modes
 - **WHEN** the client displays Control mode or Edit mode
@@ -250,6 +250,12 @@ The client MUST render a segmented Touch | Gamepad view toggle in the top naviga
 #### Scenario: Switching views re-renders the layout
 - **WHEN** the operator selects the other view
 - **THEN** the client renders that view's layout for the current orientation without reloading the configuration
+
+#### Scenario: View and mode toggles operate independently
+- **WHEN** the operator toggles between Control mode and Edit mode
+- **THEN** the active view selection (Touch or Gamepad) remains unchanged
+- **AND WHEN** the operator toggles between Touch view and Gamepad view
+- **THEN** the active mode selection (Control or Edit) remains unchanged
 
 #### Scenario: Touch view is the default
 - **WHEN** the client loads its configuration
