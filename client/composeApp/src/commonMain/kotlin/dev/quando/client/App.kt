@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
@@ -108,7 +109,12 @@ fun QuandoApp() {
     MaterialTheme(
         colorScheme = darkColorScheme(background = QuandoBackground),
     ) {
-        Surface(modifier = Modifier.fillMaxSize(), color = QuandoBackground) {
+        Surface(
+            modifier = Modifier
+                .fillMaxSize()
+                .safeDrawingPadding(),
+            color = QuandoBackground
+        ) {
             if (supportsAddressConfiguration) {
                 ServerAddressFlow()
             } else {
