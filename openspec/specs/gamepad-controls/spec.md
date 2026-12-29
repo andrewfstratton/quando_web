@@ -82,3 +82,17 @@ The client runtime SHALL normalize gamepad input events from browser, desktop, a
 - **WHEN** the physical Home button is pressed
 - **THEN** the runtime remains stable without throwing errors
 - **AND** triggers `"Home"` whenever the browser/platform does surface button index `16` or an equivalent native Home event
+
+### Requirement: Android Hardware Gamepad Event Capture & Unified Visual Pressed State
+The Android client runtime SHALL intercept hardware gamepad key events and generic motion events (`MotionEvent` D-pad hats and analog triggers), mapping them to canonical gamepad inputs. In Control mode (including when the touch view is active), physical gamepad presses and releases SHALL trigger action dispatch and update the visual pressed state of all matching `game_button` components immediately via observable Compose state updates.
+
+#### Scenario: Physical gamepad button press and release in Control mode
+- **GIVEN** a physical gamepad connected to Android and the client is displaying the touch or control view
+- **WHEN** the user presses and releases a physical gamepad button (e.g., `A` or D-Pad Up or L2 trigger)
+- **THEN** the mapped `game_button` action is dispatched (held until release or toggled)
+- **AND** the corresponding `game_button` component visually transitions to its pressed state on down and un-presses on up
+
+#### Scenario: Gamepad disconnection and lifecycle safety
+- **GIVEN** one or more gamepad buttons are currently held down
+- **WHEN** the physical gamepad disconnects or the app activity pauses/loses focus
+- **THEN** all held gamepad actions are cleanly released and visual pressed states reset
