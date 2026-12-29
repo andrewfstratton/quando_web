@@ -2,3 +2,9 @@ quando.exe*
 .idea/*
 /tmp
 server.exe
+/.artifacts
+/client/.gradle
+/client/.kotlin
+/client/build
+/client/composeApp/build
+/client/androidApp/build
