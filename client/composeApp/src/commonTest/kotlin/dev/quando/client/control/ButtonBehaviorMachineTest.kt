@@ -403,6 +403,21 @@ class ButtonBehaviorMachineTest {
             sink.events,
         )
     }
+
+    @Test
+    fun gamepadPressSetsHeldStateToTrueAndReleaseSetsItBackToFalse() {
+        machine.updateControls(
+            listOf(control(0, keys = listOf("a"), gamepadInput = "A"))
+        )
+
+        assertFalse(machine.isHeld(id(0)))
+
+        machine.gamepadButtonDown(0, 0)
+        assertTrue(machine.isHeld(id(0)))
+
+        machine.gamepadButtonUp(0, 0)
+        assertFalse(machine.isHeld(id(0)))
+    }
 }
 
 

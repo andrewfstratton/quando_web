@@ -256,7 +256,8 @@ private fun ControlComponent(
     activationVersion: MutableState<Int>,
     gamepadVersion: Int = 0,
 ) {
-    activationVersion.value
+    val _ = activationVersion.value
+    val _2 = gamepadVersion
     val isLabel = button.kind == "label"
     val held = machine.isHeld(controlId)
     val toggleOn = machine.isToggledOn(controlId)
