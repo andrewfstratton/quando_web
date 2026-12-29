@@ -2,3 +2,4 @@
   cmd = "go build -buildvcs=false -tags=win -o quando.exe ./cmd/server"
   entrypoint = ['.\quando.exe']
   include_ext = ["go"]
+exclude_dir = [".agents", ".artifacts", ".continue", ".github", ".idea", ",qwen", ".vscode", "openspec", "client", "logs", "node_modules", "tmp"]

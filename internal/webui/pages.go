@@ -30,7 +30,7 @@ type AccessData struct {
 	HotspotRunning bool            `json:"hotspot_running"`
 }
 
-func RegisterPageHandlers(mux *http.ServeMux, webDir string, iasForRequest func(*http.Request) []server.InterfaceAddress, port string, getConfigJSON func() []byte) {
+func RegisterPageHandlers(mux *http.ServeMux, webDir string, iasForRequest func(*http.Request) []server.InterfaceAddress, port string) {
 	getAccess := func(r *http.Request) AccessData {
 		ias := iasForRequest(r)
 		return buildAccessData(ias, port, hotspot.IsRunning())
@@ -109,18 +109,6 @@ func RegisterPageHandlers(mux *http.ServeMux, webDir string, iasForRequest func(
 		page = strings.ReplaceAll(page, "{{ACCESS_JSON}}", accessScript)
 		serveHTML(w, page)
 	})
-
-	mux.HandleFunc("/client", func(w http.ResponseWriter, r *http.Request) {
-		content, err := os.ReadFile(filepath.Join(webDir, "index.html"))
-		if err != nil {
-			logger.Error("read index.html: " + err.Error())
-			http.Error(w, "controller page unavailable", http.StatusNotFound)
-			return
-		}
-		configScript := `<script>window.layoutConfig=` + string(getConfigJSON()) + `;</script>`
-		html := strings.ReplaceAll(string(content), "{{CONFIG_JSON}}", configScript)
-		serveHTML(w, html)
-	})
 }
 
 func buildAccessData(ias []server.InterfaceAddress, port string, hotspotRunning bool) AccessData {
@@ -131,7 +119,7 @@ func buildAccessData(ias []server.InterfaceAddress, port string, hotspotRunning 
 			continue
 		}
 		url := addressURL(trimmedIP, port)
-		clientURL := url + "/client"
+		clientURL := url + "/client/"
 		qr, err := qrDataURL(clientURL)
 		if err != nil {
 			logger.Error("generate QR code for " + trimmedIP + ": " + err.Error())

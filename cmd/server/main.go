@@ -8,7 +8,6 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
-	"path/filepath"
 	"strings"
 	"sync"
 	"syscall"
@@ -35,7 +34,7 @@ func main() {
 }
 
 func run() error {
-	cfg, err := controller.Load("config.yaml")
+	cfg, err := controller.Load("user_layout/quando.yaml")
 	if err != nil {
 		logger.Warn("config load failed; using built-in defaults: " + err.Error())
 		cfg = controller.Default()
@@ -65,7 +64,7 @@ func run() error {
 	hub.SetDispatch(hub.Dispatch)
 
 	configJSON, _ := json.Marshal(cfg)
-	configMgr := NewConfigFileManager("config.yaml", configJSON, ".", hub)
+	configMgr := NewConfigFileManager("quando.yaml", configJSON, "user_layout", hub)
 
 	webui.RegisterPageHandlers(mux, "web", func(r *http.Request) []server.InterfaceAddress {
 		ias, err := server.LANInterfaceAddresses()
@@ -81,7 +80,8 @@ func run() error {
 			return nil
 		}
 		return ias
-	}, port, configMgr.ConfigJSON)
+	}, port)
+	webui.RegisterClientBundleHandlers(mux, "web")
 
 	registerConfigEditor(mux, configMgr.ActiveFilePath, "web")
 	registerConfigFileManager(mux, configMgr)
@@ -89,7 +89,6 @@ func run() error {
 	stopped := make(chan struct{})
 	go monitorConfig(configMgr, stopped)
 
-	registerStaticFiles(mux, "web")
 	registerLogHandlers(mux, "web")
 
 	mux.HandleFunc("/ws", hub.ServeWS)
@@ -176,18 +175,6 @@ func monitorConfig(mgr *ConfigFileManager, stopped <-chan struct{}) {
 			}
 		}
 	}
-}
-
-func registerStaticFiles(mux *http.ServeMux, webDir string) {
-	mux.Handle("/style.css", noStore(http.StripPrefix("/", http.FileServer(http.Dir(webDir)))))
-	mux.Handle("/js/", noStore(http.StripPrefix("/js/", http.FileServer(http.Dir(filepath.Join(webDir, "js"))))))
-}
-
-func noStore(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Cache-Control", "no-store")
-		next.ServeHTTP(w, r)
-	})
 }
 
 func controllerURL(r *http.Request, port string) string {

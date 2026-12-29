@@ -5,12 +5,16 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
+	"mime"
 	"net/http"
 	"os"
 	"path/filepath"
 	"sort"
 	"strings"
 	"sync"
+
+	"gopkg.in/yaml.v3"
 
 	"quando_web/internal/controller"
 	"quando_web/internal/logger"
@@ -27,10 +31,10 @@ type ConfigFileManager struct {
 
 func NewConfigFileManager(initialFile string, initialJSON []byte, configDir string, hub *server.Hub) *ConfigFileManager {
 	if initialFile == "" {
-		initialFile = "config.yaml"
+		initialFile = "quando.yaml"
 	}
 	if configDir == "" {
-		configDir = "."
+		configDir = "user_layout"
 	}
 	return &ConfigFileManager{
 		activeFile: initialFile,
@@ -248,6 +252,12 @@ func (m *ConfigFileManager) DeleteActiveFile() error {
 }
 
 func registerConfigFileManager(mux *http.ServeMux, mgr *ConfigFileManager) {
+	mux.HandleFunc("/api/config/gamepad_buttons", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Cache-Control", "no-cache")
+		_ = json.NewEncoder(w).Encode(controller.ValidGamepadButtonIDs)
+	})
+
 	mux.HandleFunc("/api/config", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-cache")
 		switch r.Method {
@@ -379,6 +389,212 @@ func registerConfigFileManager(mux *http.ServeMux, mgr *ConfigFileManager) {
 		_ = json.NewEncoder(w).Encode(map[string]any{
 			"active":   savedName,
 			"revision": configRevision(data),
+			"success":  true,
+		})
+	})
+
+	mux.HandleFunc("/api/config/copy_layout", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-cache")
+		if r.Method != http.MethodPost {
+			w.Header().Set("Allow", http.MethodPost)
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
+		if origin := r.Header.Get("Origin"); origin != "" {
+			scheme := "http"
+			if r.TLS != nil {
+				scheme = "https"
+			}
+			if !strings.EqualFold(origin, scheme+"://"+r.Host) {
+				http.Error(w, "origin not allowed", http.StatusForbidden)
+				return
+			}
+		}
+		contentType, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
+		if err != nil || contentType != "application/json" {
+			http.Error(w, "content type must be application/json", http.StatusUnsupportedMediaType)
+			return
+		}
+		data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxConfigRequestSize))
+		if err != nil {
+			var tooLarge *http.MaxBytesError
+			if errors.As(err, &tooLarge) {
+				http.Error(w, "configuration is too large", http.StatusRequestEntityTooLarge)
+			} else {
+				http.Error(w, "could not read request", http.StatusBadRequest)
+			}
+			return
+		}
+		var req struct {
+			File        string `json:"file"`
+			View        string `json:"view"`
+			Orientation string `json:"orientation"`
+			Revision    string `json:"revision"`
+		}
+		if err := json.Unmarshal(data, &req); err != nil {
+			http.Error(w, "invalid request body", http.StatusBadRequest)
+			return
+		}
+
+		sourceFile := filepath.Base(req.File)
+		if sourceFile == "" || sourceFile == "." || sourceFile == ".." {
+			http.Error(w, "invalid source filename", http.StatusBadRequest)
+			return
+		}
+
+		mgr.mu.RLock()
+		activeFile := mgr.activeFile
+		activePath := filepath.Join(mgr.configDir, activeFile)
+		mgr.mu.RUnlock()
+
+		if sourceFile == activeFile {
+			http.Error(w, "cannot copy layout from active configuration", http.StatusBadRequest)
+			return
+		}
+
+		view := strings.ToLower(req.View)
+		if view != "touch" && view != "gamepad" {
+			http.Error(w, "invalid view", http.StatusBadRequest)
+			return
+		}
+		orientation := strings.ToLower(req.Orientation)
+		if orientation != "landscape" && orientation != "portrait" {
+			http.Error(w, "invalid orientation", http.StatusBadRequest)
+			return
+		}
+
+		sourcePath := filepath.Join(mgr.configDir, sourceFile)
+		sourceData, err := os.ReadFile(sourcePath)
+		if err != nil {
+			http.Error(w, "could not read source configuration file: "+err.Error(), http.StatusBadRequest)
+			return
+		}
+
+		mgr.mu.Lock()
+		defer mgr.mu.Unlock()
+
+		current, err := os.ReadFile(activePath)
+		if err != nil {
+			logger.Error("read active config for copy: " + err.Error())
+			http.Error(w, "could not read active configuration file", http.StatusInternalServerError)
+			return
+		}
+		if req.Revision != "" && configRevision(current) != req.Revision {
+			http.Error(w, "configuration changed on disk; copy your edits and reload", http.StatusConflict)
+			return
+		}
+
+		sourceDoc, err := parseEditableYAML(sourceData)
+		if err != nil {
+			http.Error(w, "invalid source configuration: "+err.Error(), http.StatusBadRequest)
+			return
+		}
+		if len(sourceDoc.Content) > 0 {
+			if err := migrateLegacyLayouts(sourceDoc.Content[0]); err != nil {
+				http.Error(w, "invalid source configuration: "+err.Error(), http.StatusBadRequest)
+				return
+			}
+		}
+
+		sourceLayoutNode, err := viewLayoutNode(sourceDoc.Content[0], view, orientation)
+		if err != nil || sourceLayoutNode == nil {
+			http.Error(w, "source layout not found or empty", http.StatusBadRequest)
+			return
+		}
+
+		var layout controller.Layout
+		if err := sourceLayoutNode.Decode(&layout); err != nil {
+			http.Error(w, "invalid source layout: "+err.Error(), http.StatusBadRequest)
+			return
+		}
+
+		layoutBytes, err := yaml.Marshal(layout)
+		if err != nil {
+			http.Error(w, "serialize source layout: "+err.Error(), http.StatusInternalServerError)
+			return
+		}
+		var clonedLayoutDoc yaml.Node
+		if err := yaml.Unmarshal(layoutBytes, &clonedLayoutDoc); err != nil || len(clonedLayoutDoc.Content) == 0 {
+			http.Error(w, "deserialize source layout: "+err.Error(), http.StatusInternalServerError)
+			return
+		}
+		clonedLayoutNode := clonedLayoutDoc.Content[0]
+
+		activeDoc, err := parseEditableYAML(current)
+		if err != nil {
+			http.Error(w, "invalid active configuration: "+err.Error(), http.StatusBadRequest)
+			return
+		}
+		if len(activeDoc.Content) == 0 {
+			http.Error(w, "invalid active configuration", http.StatusBadRequest)
+			return
+		}
+		if err := migrateLegacyLayouts(activeDoc.Content[0]); err != nil {
+			http.Error(w, "invalid active configuration: "+err.Error(), http.StatusBadRequest)
+			return
+		}
+
+		root := activeDoc.Content[0]
+		viewNode, err := mappingValue(root, view)
+		if err != nil {
+			http.Error(w, "invalid active configuration: "+err.Error(), http.StatusBadRequest)
+			return
+		}
+		if viewNode == nil {
+			viewNode = &yaml.Node{Kind: yaml.MappingNode, Tag: "!!map"}
+			if err := setYAMLField(root, view, viewNode); err != nil {
+				http.Error(w, "update active configuration: "+err.Error(), http.StatusInternalServerError)
+				return
+			}
+		}
+		if viewNode.Kind != yaml.MappingNode {
+			viewNode.Kind, viewNode.Tag = yaml.MappingNode, "!!map"
+			viewNode.Content, viewNode.Value = nil, ""
+		}
+
+		if err := setYAMLField(viewNode, orientation, clonedLayoutNode); err != nil {
+			http.Error(w, "update active layout: "+err.Error(), http.StatusInternalServerError)
+			return
+		}
+
+		updated, err := encodeEditedYAML(activeDoc)
+		if err != nil {
+			http.Error(w, "serialize configuration: "+err.Error(), http.StatusInternalServerError)
+			return
+		}
+
+		cfg, err := controller.Parse(updated)
+		if err == nil {
+			err = cfg.Validate()
+		}
+		if err != nil {
+			http.Error(w, "invalid resulting configuration: "+err.Error(), http.StatusBadRequest)
+			return
+		}
+
+		if err := writeConfigFile(activePath, current, updated); err != nil {
+			if errors.Is(err, errConfigChanged) {
+				http.Error(w, "configuration changed on disk; copy your edits and reload", http.StatusConflict)
+			} else {
+				logger.Error("save config after copy: " + err.Error())
+				http.Error(w, "could not save configuration file", http.StatusInternalServerError)
+			}
+			return
+		}
+		println("DEBUG: successfully wrote config file")
+
+		updatedJSON, _ := json.Marshal(cfg)
+		mgr.configJSON = updatedJSON
+
+		if mgr.hub != nil {
+			mgr.hub.Broadcast(map[string]any{"action": "config_changed"})
+		}
+		logger.Info(fmt.Sprintf("copied layout %s.%s from %s to %s", view, orientation, sourceFile, activeFile))
+
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"revision": configRevision(updated),
+			"file":     activeFile,
 			"success":  true,
 		})
 	})

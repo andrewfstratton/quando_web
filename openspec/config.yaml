@@ -1,4 +1,4 @@
-schema: spec-driven
+schema: minimalist
 githubCopilot:
   cloudAgent: true
 
@@ -32,3 +32,25 @@ githubCopilot:
 #     archive:
 #       guidance:
 #         - Summarize the archive outcome before finishing
+
+context: |
+  This project prioritizes rapid UI discovery and visual feedback.
+  Interactive prototypes and vertical slices take precedence over backend-first scaffolding.
+  Treat specs as a ratchet to lock in verified behavior, not a rigid upfront contract.
+  Target platforms include Kotlin Multiplatform (Wasm/JS, Desktop, Android) using Compose Multiplatform.
+  UI components should be modularized into small, focused composables and separate files to maintain low complexity and high readability.
+  When changing browser-facing client UI/source code (`client/composeApp/src/`), always rebuild and sync the web client bundle via `:composeApp:copyWebClient` into `web/client/`.
+
+rules:
+  tasks:
+    - "Task 1 MUST build an interactive UI shell using hardcoded/mocked data that can be run and clicked through immediately."
+    - "Insert a mandatory [MANUAL CHECKPOINT] immediately after Task 1: pause implementation and wait for user visual feedback before wiring up real state, APIs, or persistence."
+    - "Structure all remaining tasks as vertical slices (one complete user interaction from UI to data at a time). Do NOT group tasks into horizontal layers (e.g., all schemas, then all backend, then all UI)."
+    - "Final task MUST be a Reconciliation Pass: compare `git diff` against the active delta specs and `design.md`, and update the specs to capture any manual edits or ad-hoc tweaks made during implementation."
+
+  specs:
+    - "Write Given/When/Then scenarios from the user's visible perspective (what renders, what changes on click/input), not internal implementation details."
+
+  archive:
+    - "Do NOT archive if `git diff` contains behavior that diverges from the active delta specs."
+    - "First update the delta specs to match the final, verified code so manual edits are preserved in `openspec/specs/` and cannot be overwritten later."

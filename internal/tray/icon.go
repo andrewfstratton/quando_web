@@ -31,7 +31,7 @@ func onReady(port string, hub Hub, onQuit func()) func() {
 		mShowLog := systray.AddMenuItem("Show Log", "Open log file")
 		systray.AddSeparator()
 		mOpenWeb := systray.AddMenuItem("Open Dashboard", fmt.Sprintf("Launch http://localhost:%s/", port))
-		mOpenClient := systray.AddMenuItem("Open Client", fmt.Sprintf("Launch http://localhost:%s/client", port))
+		mOpenClient := systray.AddMenuItem("Open Client", fmt.Sprintf("Launch http://localhost:%s/client/", port))
 		systray.AddSeparator()
 		mHotspot := systray.AddMenuItem("Start (Quando Server) Hotspot", "Start Windows Mobile Hotspot named Quando Server")
 		systray.AddSeparator()
@@ -125,9 +125,9 @@ func openWeb(port string) {
 	}
 }
 
-// openClientPage launches the default browser at localhost:<port>/client.
+// openClientPage launches the default browser at localhost:<port>/client/.
 func openClientPage(port string) {
-	url := webPageURL(port, "/client")
+	url := webPageURL(port, "/client/")
 	if err := exec.Command("cmd", "/c", "start", url).Start(); err != nil {
 		logger.Error("open client page failed: " + err.Error())
 	}

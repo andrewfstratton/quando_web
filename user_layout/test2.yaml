@@ -1,0 +1,284 @@
+# quando_web configuration file
+# Grid layout and button definitions for the remote controller UI.
+#
+# Orientation modes:
+#   portrait     - always show in portrait mode, ignore rotation
+#   landscape    - always show in landscape mode (DEFAULT)
+#   auto         - choose the layout matching the device orientation
+
+touch: # Default layout for landscape mode
+  landscape:
+    rows:
+      - buttons:
+          - label: "Backspace"
+            color: "#ff0000"
+            action:
+              type: key
+              keys: Backspace
+      - buttons:
+          - label: "a"
+            color: "#c92ecc"
+            action:
+              type: key
+              keys: a
+          - label: "Shift"
+            color: "#3498db"
+            action:
+              type: key
+              keys: Shift
+  portrait: # Used by auto orientation
+    rows:
+      - buttons:
+          - label: "@shef"
+            color: "#3498db"
+            action:
+              type: type
+              text: "a.stratton@sheffield.ac.uk"
+          - label: "@gmail"
+            color: "#e74c3c"
+            action:
+              type: type
+              text: "andrewfstratton@gmail.com"
+          - label: "UK Test"
+            color: "#1abc9c"
+            action:
+              type: type
+              text: "!\"£$%^&*()@~'#"
+gamepad:
+  landscape:
+    rows:
+      - buttons:
+          - kind: game_button
+            label: ""
+            color: '#3498db'
+            gamepad_input: L2
+            action:
+              type: key
+              keys: []
+              text: ""
+          - kind: label
+            label: ""
+            color: ""
+            action:
+              type: ""
+              keys: []
+              text: ""
+            weight: 50
+          - kind: game_button
+            label: ""
+            color: '#3498db'
+            gamepad_input: L3
+            action:
+              type: key
+              keys: []
+              text: ""
+            weight: 50
+          - kind: label
+            label: ""
+            color: ""
+            action:
+              type: ""
+              keys: []
+              text: ""
+            weight: 50
+          - kind: game_button
+            label: ""
+            color: '#921635'
+            gamepad_input: Start
+            action:
+              type: key
+              keys: []
+              text: ""
+          - kind: label
+            label: ""
+            color: ""
+            action:
+              type: ""
+              keys: []
+              text: ""
+            weight: 50
+          - kind: game_button
+            label: ""
+            color: '#3498db'
+            gamepad_input: R3
+            action:
+              type: key
+              keys: []
+              text: ""
+            weight: 50
+          - kind: label
+            label: ""
+            color: ""
+            action:
+              type: ""
+              keys: []
+              text: ""
+            weight: 50
+          - kind: game_button
+            label: ""
+            color: '#3498db'
+            gamepad_input: R2
+            action:
+              type: toggle
+              keys:
+                - Alt
+              text: ""
+        weight: 75
+      - buttons:
+          - kind: game_button
+            label: ""
+            color: '#3498db'
+            gamepad_input: L1
+            action:
+              type: key
+              keys:
+                - Alt
+                - Tab
+              text: ""
+          - kind: label
+            label: ""
+            color: ""
+            action:
+              type: ""
+              keys: []
+              text: ""
+            weight: 100
+          - kind: game_button
+            label: ""
+            color: '#921635'
+            gamepad_input: Select
+            action:
+              type: key
+              keys: []
+              text: ""
+          - kind: label
+            label: ""
+            color: ""
+            action:
+              type: ""
+              keys: []
+              text: ""
+            weight: 100
+          - kind: game_button
+            label: ""
+            color: '#3498db'
+            gamepad_input: R1
+            action:
+              type: key
+              keys: []
+              text: ""
+        weight: 75
+      - buttons:
+          - kind: label
+            label: ""
+            color: ""
+            action:
+              type: ""
+              keys: []
+              text: ""
+        weight: 30
+      - buttons:
+          - kind: game_button
+            label: ""
+            color: '#289f36'
+            gamepad_input: Up
+            action:
+              type: key
+              keys:
+                - w
+              text: ""
+          - kind: label
+            label: ""
+            color: ""
+            action:
+              type: ""
+              keys: []
+              text: ""
+            weight: 50
+          - kind: game_button
+            label: ""
+            color: '#c5352b'
+            gamepad_input: "Y"
+            action:
+              type: key
+              keys: []
+              text: ""
+      - buttons:
+          - kind: game_button
+            label: ""
+            color: '#289f36'
+            gamepad_input: Left
+            action:
+              type: key
+              keys:
+                - a
+              text: ""
+          - kind: game_button
+            label: ""
+            color: '#289f36'
+            gamepad_input: Right
+            action:
+              type: key
+              keys:
+                - d
+              text: ""
+          - kind: label
+            label: ""
+            color: ""
+            action:
+              type: ""
+              keys: []
+              text: ""
+            weight: 50
+          - kind: label
+            label: ""
+            color: ""
+            action:
+              type: ""
+              keys: []
+              text: ""
+            weight: 50
+          - kind: game_button
+            label: ""
+            color: '#c5352b'
+            gamepad_input: X
+            action:
+              type: key
+              keys: []
+              text: ""
+          - kind: game_button
+            label: ""
+            color: '#c5352b'
+            gamepad_input: B
+            action:
+              type: key
+              keys:
+                - Backspace
+              text: ""
+      - buttons:
+          - kind: game_button
+            label: ""
+            color: '#289f36'
+            gamepad_input: Down
+            action:
+              type: key
+              keys:
+                - s
+              text: ""
+          - kind: label
+            label: ""
+            color: ""
+            action:
+              type: ""
+              keys: []
+              text: ""
+            weight: 50
+          - kind: game_button
+            label: ""
+            color: '#c5352b'
+            gamepad_input: A
+            action:
+              type: key
+              keys:
+                - a
+              text: ""

@@ -21,15 +21,49 @@ Quando Web is a lightweight remote input controller and web server for Windows t
 
 ## Build & Run
 
-Requires Go on Windows (input simulation uses robotgo). Build the server from the repository root:
+### Build & Run Order (Server with Web Client)
 
+To build and run the Go server along with the web client bundle:
+
+1. **Build and stage the browser client** (optional if you only run native apps, but required for `/client` in the browser):
+   ```powershell
+   cd client
+   $env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr"
+   .\gradlew :composeApp:copyWebClient
+   cd ..
+   ```
+   This compiles the Compose Kotlin/Wasm distribution and copies it into `web/client/`. If this step is skipped, navigating to `/client` will display a fallback page with instructions.
+
+2. **Build and run the server**:
+   ```powershell
+   go build -tags=win ./cmd/server/
+   .\server.exe
+   ```
+   Run `server.exe` from the repository root so it can locate `config.yaml` and the static assets in `web/`. The server then runs in the system tray; see [Runtime Behavior](#runtime-behavior) for details.
+
+### Client (Compose Multiplatform)
+Requires:
+- **JDK**: Java Development Kit (JDK 17 or JDK 25, such as the JBR bundled with Android Studio at `C:\Program Files\Android\Android Studio\jbr`). Ensure `JAVA_HOME` is set to your JDK path.
+- **Gradle**: Built-in wrapper (`./gradlew`) in the `client/` directory.
+- **Android SDK**: Required for Android builds (`minSdk 26`, `compileSdk 37`).
+
+Build, run, and test from the `client/` directory:
 ```powershell
-go build -tags=win ./cmd/server/
+cd client
+$env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr"
+
+# Run tests across targets
+.\gradlew :composeApp:allTests
+
+# Desktop app
+.\gradlew :composeApp:run
+
+# Android app
+.\gradlew :composeApp:assembleAndroidMain :androidApp:assembleDebug
+
+# Stage web client bundle for server
+.\gradlew :composeApp:copyWebClient
 ```
-
-The `win` build tag selects the Windows input-simulation backend (the same flags as `run.bat` / `.air.toml`).
-
-Run the resulting `server.exe` from the repository root so it can locate `config.yaml` and the static assets in `web/`. The server then runs in the system tray; see [Runtime Behavior](#runtime-behavior) for details.
 
 ---
 
