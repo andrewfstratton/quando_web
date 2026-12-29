@@ -416,8 +416,8 @@ private fun ControlModeScreen(
     val saveScope = rememberCoroutineScope()
     val insertTarget = remember { mutableStateOf<EditorInsertTarget?>(null) }
     val handleInsert: (EditorInsertTarget) -> Unit = { target ->
-        val currentView = if (isEditMode.value) parseLayoutName(editorState.value.activeLayoutName).first else activeView.value
-        val isGamepad = currentView == "gamepad" || editorState.value.activeLayoutName.startsWith("gamepad")
+        val currentView = activeView.value
+        val isGamepad = currentView == "gamepad"
         preInsertState.value = editorState.value
         insertTarget.value = target
         val (newState, _) = insertNewComponent(editorState.value, target, isGamepad)
@@ -478,7 +478,8 @@ private fun ControlModeScreen(
             loadedConfig.value = null
             try {
                 val snapshot = controller.loadEditorSnapshot()
-                val currentLayoutName = editorState.value.activeLayoutName.ifEmpty { "${activeView.value}.landscape" }
+                val (_, orientation) = parseLayoutName(editorState.value.activeLayoutName)
+                val currentLayoutName = "${activeView.value}.${orientation.ifEmpty { "landscape" }}"
                 val initialUndo = EditorSnapshotForUndo(
                     yaml = snapshot.yaml,
                     config = snapshot.config,
@@ -729,12 +730,10 @@ private fun ControlModeScreen(
             connectionStatus = connectionStatus,
             gamepadConnected = gamepadConnectedState.value,
             editorState = editorState.value,
-            activeView = if (isEditMode.value) parseLayoutName(editorState.value.activeLayoutName).first else activeView.value,
+            activeView = activeView.value,
             onSelectView = { view ->
                 activeView.value = view
-                if (isEditMode.value) {
-                    editorState.value = editorState.value.switchView(view)
-                }
+                editorState.value = editorState.value.switchView(view)
             },
             onServerStatusClick = onOpenConnectionDialog,
             onOpenConfig = {
@@ -998,8 +997,8 @@ private fun ControlModeScreen(
                     } else {
                         savingComponent.value = true
                         componentError.value = null
-                        val currentView = if (isEditMode.value) parseLayoutName(editorState.value.activeLayoutName).first else activeView.value
-                        val isGamepad = currentView == "gamepad" || editorState.value.activeLayoutName.startsWith("gamepad")
+                        val currentView = activeView.value
+                        val isGamepad = currentView == "gamepad"
 
                         val effectiveChanges = if (target != null) {
                             PatchConfigChanges(
@@ -1099,7 +1098,7 @@ private fun ControlModeScreen(
                 ControlId(activeSelection.layout, activeSelection.row, activeSelection.button)
             } else null
 
-            val view = if (isEditMode.value) parseLayoutName(editorState.value.activeLayoutName).first else activeView.value
+            val view = activeView.value
 
             ControlModeView(
                 config = activeConfig,
