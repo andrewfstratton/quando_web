@@ -143,8 +143,12 @@ fun ControlModeView(
     // before any button composes. Keyed on the resolved layout: a window
     // resize does not re-register, and leaving composition (e.g. a
     // disconnect) drops the cache so the next entry re-registers.
-    remember(layoutName, rows) {
-        machine.updateControls(buildControlDescriptors(layoutName, layout))
+    remember(config, detectedOrientation) {
+        val (_, touchLayout) = resolveLayout(config, "touch", detectedOrientation)
+        val (_, gamepadLayout) = resolveLayout(config, "gamepad", detectedOrientation)
+        val touchDescriptors = buildControlDescriptors("touch.$detectedOrientation", touchLayout)
+        val gamepadDescriptors = buildControlDescriptors("gamepad.$detectedOrientation", gamepadLayout)
+        machine.updateControls(touchDescriptors + gamepadDescriptors)
     }
 
     // Snapshot-visible counter: every machine mutation initiated from this
