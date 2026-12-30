@@ -65,19 +65,33 @@ In edit mode, the system SHALL allow operators to drag a component to a new posi
 - **THEN** the displayed layout is unchanged and an error is reported
 
 ### Requirement: Component insertion
-In edit mode, the system SHALL provide insertion controls for adding a button next to the selected component and for adding a row above or below it. Activating an insertion control SHALL open the property editor for the new component, and cancelling without saving SHALL revert the workspace to its previous state.
+In edit mode, the system SHALL display a Floating Action Button (FAB) at the bottom right of the workspace with sufficient margin below for directional controls. Activating the FAB SHALL reveal directional pop-out buttons around it:
+- A right arrow (`→`) on the FAB to add a component to the right of the selected component.
+- A small button on the left with a left arrow (`←`) to add a component to the left of the selected component.
+- A small button above with an up arrow (`↑`) to add a row above the selected component's row.
+- A small button below with a down arrow (`↓`) to add a row below the selected component's row.
 
-#### Scenario: Inserting a new button
-- **WHEN** an operator activates a button insertion control and saves the new component's properties
-- **THEN** the component is inserted at the indicated position and persists to the configuration
+When the layout is empty, activating an insertion control SHALL insert a new row and default component. Creating a new component SHALL create a standard Button (or a Gamepad button when in gamepad view) and open its property editor. Cancelling the editor or clicking away SHALL revert the insertion and leave the workspace unchanged.
+
+#### Scenario: FAB directional controls display on selection
+- **WHEN** an operator activates the FAB in edit mode
+- **THEN** directional buttons appear around the FAB: right arrow (`→`) on FAB, left arrow (`←`) on the left, up arrow (`↑`) above, and down arrow (`↓`) below
+
+#### Scenario: Click-away cancellation of insertion menu
+- **WHEN** the insertion menu is open and the operator clicks away on the background
+- **THEN** the insertion menu collapses without performing an insertion
+
+#### Scenario: Inserting a new button or game button
+- **WHEN** an operator activates the left or right insertion control and saves the properties
+- **THEN** a new Button component (or Gamepad button in gamepad view) is inserted at the specified position and saved to the configuration
 
 #### Scenario: Inserting a new row
-- **WHEN** an operator activates a row insertion control and saves the new row's component properties
-- **THEN** a new row is added above or below the indicated row
+- **WHEN** an operator activates the above or below row insertion control and saves the properties
+- **THEN** a new row with a default component is added above or below the selected row and saved to the configuration
 
 #### Scenario: Cancelling an insertion
-- **WHEN** an operator opens an insertion control and closes the editor without saving
-- **THEN** the placeholder component is removed and the workspace is unchanged
+- **WHEN** an operator opens an insertion control and cancels or closes the editor without saving
+- **THEN** the inserted placeholder component/row is removed and the workspace is unchanged
 
 ### Requirement: Component deletion
 The system SHALL allow operators to delete components from the editor workspace.
