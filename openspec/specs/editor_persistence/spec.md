@@ -13,25 +13,25 @@ The persisted state SHALL include at least:
 - The loaded config file
 - The active edit/control mode
 - The active touch/gamepad mode
-- The currently selected component
+- The currently selected widget
 - The undo/redo history
-- The currently copied component (clipboard)
+- The currently copied widget (clipboard)
 
 #### Scenario: Client is reopened
 - **WHEN** a user closes and reopens the Android, desktop, or browser client
-- **THEN** the client reloads the last active config file and restores the edit/control mode, touch/gamepad mode, selected component, undo/redo history, and copied component
+- **THEN** the client reloads the last active config file and restores the edit/control mode, touch/gamepad mode, selected widget, undo/redo history, and copied widget
 
 #### Scenario: Layout changes while editing
 - **WHEN** the client layout changes (such as screen orientation change, window resize, or breakpoint switch)
-- **THEN** the client preserves and restores the loaded config file, edit/control mode, touch/gamepad mode, selected component, undo/redo history, and copied component without resetting the editor
+- **THEN** the client preserves and restores the loaded config file, edit/control mode, touch/gamepad mode, selected widget, undo/redo history, and copied widget without resetting the editor
 
 #### Scenario: Server is restarted
 - **WHEN** the server restarts and a client reconnects or reloads
-- **THEN** the client restores the last active config file, edit/control mode, touch/gamepad mode, selected component, undo/redo history, and copied component
+- **THEN** the client restores the last active config file, edit/control mode, touch/gamepad mode, selected widget, undo/redo history, and copied widget
 
-#### Scenario: Previously loaded config or selected component no longer exists
-- **WHEN** a client attempts to restore persisted state referencing a deleted or unavailable config file or component
-- **THEN** the client falls back gracefully without crashing, clears only the invalid references (such as selected component or undo/redo entries tied to the missing config), and preserves valid mode settings
+#### Scenario: Previously loaded config or selected widget no longer exists
+- **WHEN** a client attempts to restore persisted state referencing a deleted or unavailable config file or widget
+- **THEN** the client falls back gracefully without crashing, clears only the invalid references (such as selected widget or undo/redo entries tied to the missing config), and preserves valid mode settings
 
 ### Requirement: Desktop window size and position persistence
 On desktop targets, the system SHALL persist the window dimensions (width and height) and position (x and y coordinates) when the window is resized or moved, and restore them when the application is reopened.

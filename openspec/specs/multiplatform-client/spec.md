@@ -22,7 +22,7 @@ The client SHALL run as an installable Android application, a desktop applicatio
 - **THEN** the full client is available in the browser, including control mode and edit mode
 
 ### Requirement: Consistent behavior across targets
-The client MUST provide the same control-mode and edit-mode behavior on every supported target: layout rendering from the server configuration, button activation semantics, input dispatch over the established WebSocket protocol, and the editor's component operations.
+The client MUST provide the same control-mode and edit-mode behavior on every supported target: layout rendering from the server configuration, button activation semantics, input dispatch over the established WebSocket protocol, and the editor's widget operations.
 
 #### Scenario: Control activation behaves identically on every target
 - **WHEN** a user activates a control on the Android application, the desktop application, or the browser build
@@ -30,26 +30,26 @@ The client MUST provide the same control-mode and edit-mode behavior on every su
 
 #### Scenario: Editor operations behave identically on every target
 - **WHEN** a user edits the layout on any supported target
-- **THEN** the same component operations are available: selection, move, resize, clipboard operations, undo/redo, and save
+- **THEN** the same widget operations are available: selection, move, resize, clipboard operations, undo/redo, and save
 
-### Requirement: Component property editing
-In edit mode, clicking or tapping a component MUST select it; long press or double click/double tap MUST open its property editor without sending a control action. The editor SHALL provide a component type dropdown, Component/Style/Action tabs, an ordered Style tab (colour, width %, height %), and interactive key/toggle chips with quick-add standard keys. Saved property changes MUST persist through the revision-based configuration API; cancellation leaves the component unchanged.
+### Requirement: Widget property editing
+In edit mode, clicking or tapping a widget MUST select it; long press or double click/double tap MUST open its property editor without sending a control action. Widgets include button, gamepad buttons (`game_button`), and label types. The editor SHALL provide a widget type dropdown, Widget/Style/Action tabs, an ordered Style tab (colour, width %, height %), and interactive key/toggle chips with quick-add standard keys. Saved property changes MUST persist through the revision-based configuration API; cancellation leaves the widget unchanged.
 
-#### Scenario: Select a component on click
+#### Scenario: Select a widget on click
 - **WHEN** a user clicks or taps a button, game button, or label in edit mode
 - **THEN** it is selected without opening the property editor
 
 #### Scenario: Long press or double click opens the editor
-- **WHEN** a user long-presses or double clicks or double taps a component in edit mode
+- **WHEN** a user long-presses or double clicks or double taps a widget in edit mode
 - **THEN** its property editor opens and no control action is sent
 
 #### Scenario: Tabbed property editor navigation
-- **WHEN** an operator opens the component property editor
-- **THEN** the dialog presents tabs for 'Component', 'Style', and 'Action' (omitted for labels)
+- **WHEN** an operator opens the widget property editor
+- **THEN** the dialog presents tabs for 'Widget', 'Style', and 'Action' (omitted for labels)
 
-#### Scenario: Component type selection and settings
-- **WHEN** the operator views the Component tab
-- **THEN** the component type dropdown is located at the top right of the Component label, and displays label input for buttons/labels or canonical gamepad button ID selection for game buttons
+#### Scenario: Widget type selection and settings
+- **WHEN** the operator views the Widget tab
+- **THEN** the widget type dropdown is located at the top right of the Widget label, and displays label input for buttons/labels or canonical gamepad button ID selection for game buttons
 
 #### Scenario: Style property ordering
 - **WHEN** the operator views the Style tab
@@ -59,34 +59,34 @@ In edit mode, clicking or tapping a component MUST select it; long press or doub
 - **WHEN** the operator views the Action tab for Key or Toggle actions
 - **THEN** selected keys are represented as interactive chips, and the operator can type a new key or click quick-add key chips (such as Shift, Insert, Ctrl, Alt, Space, etc.) to add keys to the list
 
-#### Scenario: Opening and saving component properties
-- **WHEN** an operator opens a component's property editor
+#### Scenario: Opening and saving widget properties
+- **WHEN** an operator opens a widget's property editor
 - **THEN** its current properties are displayed for editing and saved changes persist to the configuration
 
-#### Scenario: Cancelling component editing
+#### Scenario: Cancelling widget editing
 - **WHEN** an operator cancels the property editor
-- **THEN** the component remains unchanged
+- **THEN** the widget remains unchanged
 
-### Requirement: Component drag reordering
-The client MUST let users drag a component to a new position within or across rows on every target. After a successful move, the selection MUST follow the moved component, and the pointer release ending the drag MUST NOT additionally select or open the component. A rejected move MUST leave the displayed layout unchanged.
+### Requirement: Widget drag reordering
+The client MUST let users drag a widget to a new position within or across rows on every target. After a successful move, the selection MUST follow the moved widget, and the pointer release ending the drag MUST NOT additionally select or open the widget. A rejected move MUST leave the displayed layout unchanged.
 
-#### Scenario: Selection follows a moved component
-- **WHEN** a user drops a component onto a new position
-- **THEN** the component is moved in the configuration and the new position becomes selected
+#### Scenario: Selection follows a moved widget
+- **WHEN** a user drops a widget onto a new position
+- **THEN** the widget is moved in the configuration and the new position becomes selected
 
 #### Scenario: Drop does not trigger editing
-- **WHEN** a drag-and-drop ends over a component
+- **WHEN** a drag-and-drop ends over a widget
 - **THEN** the property editor does not open as a result of the drop
 
 ### Requirement: Paste placement
-When pasting, the client MUST insert the duplicated component immediately after the currently selected component and MUST move the selection to the pasted component.
+When pasting, the client MUST insert the duplicated widget immediately after the currently selected widget and MUST move the selection to the pasted widget.
 
 #### Scenario: Paste next to the selection
-- **WHEN** a user pastes while a component is selected
-- **THEN** the duplicate appears directly after the selected component and becomes selected
+- **WHEN** a user pastes while a widget is selected
+- **THEN** the duplicate appears directly after the selected widget and becomes selected
 
-### Requirement: Component insertion controls
-In edit mode, the client MUST provide controls for inserting a button next to the selected component and a row above or below it. Activating an insertion control opens the property editor for the new component; cancelling without saving MUST remove it and leave the configuration unchanged.
+### Requirement: Widget insertion controls
+In edit mode, the client MUST provide controls for inserting a widget next to the selected widget and a row above or below it. Activating an insertion control opens the property editor for the new widget; cancelling without saving MUST remove it and leave the configuration unchanged.
 
 #### Scenario: Insert a new button
 - **WHEN** a user activates a button insertion control and saves the properties

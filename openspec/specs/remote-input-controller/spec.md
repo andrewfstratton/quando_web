@@ -151,7 +151,7 @@ The server MUST accept legacy configuration files that place `landscape`, `portr
 - **THEN** the normalized configuration serves the touch layouts from the legacy orientation keys and the gamepad layout from the legacy `gamepad` block
 
 #### Scenario: Rewrite migrates the file in place
-- **WHEN** the server rewrites a legacy configuration file through a component edit or layout copy
+- **WHEN** the server rewrites a legacy configuration file through a widget edit or layout copy
 - **THEN** the saved file uses the `touch`/`gamepad` view structure
 
 ### Requirement: Cross-configuration layout copy

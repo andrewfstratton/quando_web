@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Provides gamepad device detection, connection indicator lighting, gamepad button configuration components, and input name mapping for remote interactions.
+Provides gamepad device detection, connection indicator lighting, gamepad button configuration widgets, and input name mapping for remote interactions.
 
 ## Requirements
 
@@ -13,12 +13,12 @@ The system SHALL display a visual indicator showing whether a gamepad is current
 - **WHEN** a gamepad connects or disconnects from the client or server
 - **THEN** the UI updates the gamepad connected light indicator to reflect the current connection state
 
-### Requirement: Gamepad button component input naming
+### Requirement: Gamepad button widget input naming
 A `game_button` item in `config.yaml` SHALL require `gamepad_input` to be one of the 17 canonical button IDs rather than an arbitrary input string, and SHALL continue to support `label`, `color`, `weight`, and `action`.
 
 #### Scenario: Configuring a Game Button
-- **WHEN** an operator or client configures a Game Button component
-- **THEN** the component utilizes the designated Gamepad Input name for interaction mapping
+- **WHEN** an operator or client configures a Game Button widget
+- **THEN** the widget utilizes the designated Gamepad Input name for interaction mapping
 
 #### Scenario: Matching multiple game buttons to the same canonical ID
 - **GIVEN** two visible `game_button` items in the active layout both configured with `gamepad_input: "X"`
@@ -41,35 +41,35 @@ The system SHALL define the exact set of 17 canonical gamepad button IDs: `"A"`,
 - **AND** the server retains the last valid configuration
 
 ### Requirement: Gamepad Button ID Dropdown Selection
-The Visual Grid Editor SHALL allow users to select a `game_button` component's `gamepad_input` exclusively from a dropdown menu containing the 17 canonical button IDs in standard order.
+The Visual Grid Editor SHALL allow users to select a `game_button` widget's `gamepad_input` exclusively from a dropdown menu containing the 17 canonical button IDs in standard order.
 
 #### Scenario: Selecting a button ID when configuring a game button
 - **GIVEN** the user is in Edit Mode in the Visual Grid Editor
-- **WHEN** the user creates or selects a `game_button` component
+- **WHEN** the user creates or selects a `game_button` widget
 - **THEN** the `gamepad_input` field is rendered as a dropdown menu
 - **AND** the dropdown lists all 17 canonical IDs (`"A"` through `"Home"`)
-- **AND** selecting an option updates the component's `gamepad_input` to that exact canonical string
+- **AND** selecting an option updates the widget's `gamepad_input` to that exact canonical string
 
 #### Scenario: Preserving selected button ID on save and reload
 - **GIVEN** a user selects `"R2"` from the `gamepad_input` dropdown and saves the layout
 - **WHEN** the configuration is persisted to `config.yaml` and reloaded by connected clients
 - **THEN** the saved `game_button` stores `gamepad_input: "R2"`
-- **AND** reopening the component in Edit Mode shows `"R2"` selected in the dropdown
+- **AND** reopening the widget in Edit Mode shows `"R2"` selected in the dropdown
 
 ### Requirement: Cross-Platform Gamepad Event Matching
-The client runtime SHALL normalize gamepad input events from browser, desktop, and Android environments to the 17 canonical button IDs and trigger all matching `game_button` components in the active layout.
+The client runtime SHALL normalize gamepad input events from browser, desktop, and Android environments to the 17 canonical button IDs and trigger all matching `game_button` widgets in the active layout.
 
 #### Scenario: Standard browser gamepad button press
 - **GIVEN** a connected controller reporting W3C `mapping: "standard"` in a desktop or mobile browser
 - **WHEN** the user presses the physical button at W3C index `0` (bottom face button)
 - **THEN** the runtime resolves the event to canonical ID `"A"`
-- **AND** all visible `game_button` components with `gamepad_input: "A"` trigger their configured press/hold or toggle action
+- **AND** all visible `game_button` widgets with `gamepad_input: "A"` trigger their configured press/hold or toggle action
 
 #### Scenario: Android controller D-Pad reported as axes
 - **GIVEN** a controller connected to Android (e.g., Razer Kishi or Bluetooth gamepad) that reports D-Pad input via hat/axis values rather than discrete button indices
 - **WHEN** the user presses D-Pad Up on the controller
 - **THEN** the runtime normalizes the axis deflection to canonical ID `"Up"`
-- **AND** triggers all visible `game_button` components with `gamepad_input: "Up"` until released
+- **AND** triggers all visible `game_button` widgets with `gamepad_input: "Up"` until released
 
 #### Scenario: Analog trigger press on desktop or Android
 - **GIVEN** a controller whose `L2` or `R2` trigger reports analog values (via button `value` or an analog axis)
@@ -84,13 +84,13 @@ The client runtime SHALL normalize gamepad input events from browser, desktop, a
 - **AND** triggers `"Home"` whenever the browser/platform does surface button index `16` or an equivalent native Home event
 
 ### Requirement: Android Hardware Gamepad Event Capture & Unified Visual Pressed State
-The Android client runtime SHALL intercept hardware gamepad key events and generic motion events (`MotionEvent` D-pad hats and analog triggers), mapping them to canonical gamepad inputs. In Control mode (including when the touch view is active), physical gamepad presses and releases SHALL trigger action dispatch and update the visual pressed state of all matching `game_button` components immediately via observable Compose state updates.
+The Android client runtime SHALL intercept hardware gamepad key events and generic motion events (`MotionEvent` D-pad hats and analog triggers), mapping them to canonical gamepad inputs. In Control mode (including when the touch view is active), physical gamepad presses and releases SHALL trigger action dispatch and update the visual pressed state of all matching `game_button` widgets immediately via observable Compose state updates.
 
 #### Scenario: Physical gamepad button press and release in Control mode
 - **GIVEN** a physical gamepad connected to Android and the client is displaying the touch or control view
 - **WHEN** the user presses and releases a physical gamepad button (e.g., `A` or D-Pad Up or L2 trigger)
 - **THEN** the mapped `game_button` action is dispatched (held until release or toggled)
-- **AND** the corresponding `game_button` component visually transitions to its pressed state on down and un-presses on up
+- **AND** the corresponding `game_button` widget visually transitions to its pressed state on down and un-presses on up
 
 #### Scenario: Gamepad disconnection and lifecycle safety
 - **GIVEN** one or more gamepad buttons are currently held down
