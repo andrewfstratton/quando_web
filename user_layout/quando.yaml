@@ -148,7 +148,7 @@ gamepad:
             color: '#3498db'
             action:
               type: toggle
-              keys: Alt
+              keys: []
         weight: 75
       - buttons:
           - kind: game_button
@@ -182,6 +182,15 @@ gamepad:
             label: ""
         weight: 30
       - buttons:
+          - label: New button
+            color: '#3498db'
+            action:
+              type: timed_key
+              min_hz: 8
+              max_hz: 8
+              keys: Shift
+            kind: game_trigger
+            gamepad_input: L2
           - kind: game_button
             gamepad_input: Up
             color: '#289f36'
@@ -197,6 +206,14 @@ gamepad:
             color: '#c5352b'
             action:
               type: key
+          - label: New button
+            color: '#3498db'
+            action:
+              type: timed_key
+              keys: .
+            kind: game_trigger
+            gamepad_input: R2
+            return_to_min: -1
       - buttons:
           - kind: game_button
             gamepad_input: Left

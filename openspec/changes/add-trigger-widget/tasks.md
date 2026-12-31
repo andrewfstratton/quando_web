@@ -6,4 +6,5 @@
 - [x] 1.2 Update property editor `ComponentEditor.kt` so `return_to_min` displays `-1` as empty with placeholder `'disabled'` and rejects negative values.
 - [x] 1.3 Update property editor for Timed Key action to use a single **pulses per second** setting instead of min/max Hz.
 - [x] 1.4 Implement validation and substitution rules for action types (substituting Key with a warning when Timed Key receives press/release, and showing notes when 0.0-1.0 value output applies to press/release actions).
-- [x] 1.5 Reconciliation Pass: Compare `git diff` against active delta specs and update specs if necessary.
+- [x] 1.5 Fix Timed Key coroutine desync on re-touch by ensuring `try { ... } finally { machine.release(keys) }` cleans up pressed keys when the effect restarts or cancels.
+- [x] 1.6 Reconciliation Pass: Compare `git diff` against active delta specs and update specs if necessary.

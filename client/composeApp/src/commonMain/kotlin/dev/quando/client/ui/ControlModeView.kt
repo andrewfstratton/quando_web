@@ -409,24 +409,28 @@ private fun TriggerComponent(
 
     if (actionType == "timed_key") {
         LaunchedEffect(triggerValue, minHz, maxHz) {
-            if (triggerValue > 0f) {
-                val f = minHz + triggerValue * (maxHz - minHz)
-                if (f > 0) {
-                    val periodMs = (1000.0 / f).toLong()
-                    val onMs = (periodMs * triggerValue).toLong()
-                    val offMs = periodMs - onMs
-                    while (triggerValue > 0f) {
-                        if (onMs > 0) {
-                            machine.press(keys)
-                            delay(onMs)
-                        }
-                        if (offMs > 0) {
-                            machine.release(keys)
-                            delay(offMs)
+            try {
+                if (triggerValue > 0f) {
+                    val f = minHz + triggerValue * (maxHz - minHz)
+                    if (f > 0) {
+                        val periodMs = (1000.0 / f).toLong()
+                        val onMs = (periodMs * triggerValue).toLong()
+                        val offMs = periodMs - onMs
+                        while (triggerValue > 0f) {
+                            if (onMs > 0) {
+                                machine.press(keys)
+                                delay(onMs)
+                            }
+                            if (offMs > 0) {
+                                machine.release(keys)
+                                delay(offMs)
+                            }
                         }
                     }
+                } else {
+                    machine.release(keys)
                 }
-            } else {
+            } finally {
                 machine.release(keys)
             }
         }

@@ -18,9 +18,9 @@ The system SHALL support a touch `trigger` widget (`kind: "trigger"`) in control
 - **THEN** a value of `-1` is displayed as an empty field with placeholder text `'disabled'`
 - **AND** negative values are prohibited in the input box
 
-### Requirement: Timed Key action pulsing and single pulses-per-second setting
-The system SHALL support a Timed Key action (`type: "timed_key"`), pulsing configured key(s) with duty cycle equal to the trigger value (0.0 to 1.0), configured via a single **pulses per second** setting rather than Hz.
+### Requirement: Timed Key action pulsing and state cleanup
+The system SHALL support a Timed Key action (`type: "timed_key"`), pulsing configured key(s) with duty cycle equal to the trigger value (0.0 to 1.0), configured via a single **pulses per second** setting. Timed Key pulsing coroutines SHALL guarantee key release cleanup via `try/finally` upon cancellation or re-touching to prevent state desync.
 
-#### Scenario: Timed Key pulses per second configuration
-- **WHEN** an operator configures a Timed Key action
-- **THEN** the editor provides a single setting for pulses per second (defaulting to a human-perceivable pulse rate)
+#### Scenario: Timed Key robust release on re-touch or cancellation
+- **WHEN** a Timed Key pulsing effect is restarted or cancelled due to re-touching or release
+- **THEN** any active keypresses are immediately released (`machine.release(keys)`) ensuring server and keyboard states remain perfectly synchronized
