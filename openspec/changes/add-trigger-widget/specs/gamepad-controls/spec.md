@@ -2,25 +2,16 @@
 
 ## ADDED Requirements
 
-### Requirement: Trigger and Gamepad Trigger output types and action compatibility
-Widgets support two output types: **Press/Release** and **Value (0.0 to 1.0)**. Press/release actions (such as `Key`, `Toggle`, `Type`) act on discrete press/release state. Timed Key actions operate on continuous values and cannot receive press/release events directly (substituting Key with a warning). Value outputs (0.0 to 1.0) can be mapped to actions like Text output (displaying a note when applied to press/release actions).
+### Requirement: Trigger and Gamepad Trigger value feedback bar
+Touch trigger (`kind: "trigger"`) and gamepad trigger (`kind: "game_trigger"`) widgets SHALL render a clear visual fill bar representing their current value (0.0 to 1.0) in Control mode.
 
-### Requirement: Touch Trigger widget configuration and control
-The system SHALL support a touch `trigger` widget (`kind: "trigger"`) in controller layouts allowing operators to drag along an axis (horizontal or vertical) to adjust a value from 0.0 to 1.0, with configurable label text, color, width, height, and action mappings.
+#### Scenario: Visual fill bar on trigger widgets
+- **WHEN** a touch trigger or gamepad trigger widget changes its value
+- **THEN** a fill bar renders across the widget (horizontally or vertically according to orientation) reflecting the exact value from 0.0 to 1.0
 
-#### Scenario: Continuous touch drag for Trigger widget
-- **WHEN** an operator drags a `trigger` widget in Control mode across pointer move events
-- **THEN** continuous movement updates the value smoothly from 0.0 to 1.0 without stopping or dropping touch event streams
-- **AND** the UI displays visual level feedback matching the current value
+### Requirement: Timed Key smooth pulse pattern merging
+Timed Key action pulsing SHALL update its frequency and duty cycle dynamically within an ongoing pulse loop without restarting the coroutine on every touch drag position update, preventing spurious press/release event generation during drag movement.
 
-#### Scenario: Return to min edit dialog UX
-- **WHEN** an operator views the `return_to_min` setting in the trigger property editor
-- **THEN** a value of `-1` is displayed as an empty field with placeholder text `'disabled'`
-- **AND** negative values are prohibited in the input box
-
-### Requirement: Timed Key action pulsing and state cleanup
-The system SHALL support a Timed Key action (`type: "timed_key"`), pulsing configured key(s) with duty cycle equal to the trigger value (0.0 to 1.0), configured via a single **pulses per second** setting. Timed Key pulsing coroutines SHALL guarantee key release cleanup via `try/finally` upon cancellation or re-touching to prevent state desync.
-
-#### Scenario: Timed Key robust release on re-touch or cancellation
-- **WHEN** a Timed Key pulsing effect is restarted or cancelled due to re-touching or release
-- **THEN** any active keypresses are immediately released (`machine.release(keys)`) ensuring server and keyboard states remain perfectly synchronized
+#### Scenario: Smooth pulse pattern updates during drag
+- **WHEN** an operator drags a trigger widget configured with a Timed Key action
+- **THEN** the pulse frequency and duty cycle update smoothly inside the active cycle loop, ensuring clean pulse transitions without redundant press/release events

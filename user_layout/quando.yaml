@@ -64,12 +64,6 @@ touch:
             action:
               type: key
               keys: Shift
-          - label: Trigger
-            color: '#3498db'
-            action:
-              type: timed_key
-              keys: .
-            kind: trigger
       - buttons:
           - label: "Mute"
             color: "#1c5e17"
@@ -83,6 +77,15 @@ touch:
               keys: Space
             weight: 400
         weight: 65
+      - buttons:
+          - label: Trigger
+            color: '#3498db'
+            action:
+              type: timed_key
+              keys: .
+            kind: trigger
+            return_to_min: -1
+        weight: 50
   portrait:
     rows:
       - buttons:

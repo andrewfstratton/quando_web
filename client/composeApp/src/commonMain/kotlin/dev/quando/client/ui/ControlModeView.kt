@@ -26,6 +26,7 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -408,27 +409,28 @@ private fun TriggerComponent(
     }
 
     if (actionType == "timed_key") {
-        LaunchedEffect(triggerValue, minHz, maxHz) {
+        val triggerValueState = rememberUpdatedState(triggerValue)
+        LaunchedEffect(controlId, actionType) {
             try {
-                if (triggerValue > 0f) {
-                    val f = minHz + triggerValue * (maxHz - minHz)
-                    if (f > 0) {
-                        val periodMs = (1000.0 / f).toLong()
-                        val onMs = (periodMs * triggerValue).toLong()
+                while (true) {
+                    val v = triggerValueState.value
+                    if (v > 0f) {
+                        val f = 1.0 + v * 9.0
+                        val periodMs = (1000.0 / f).toLong().coerceAtLeast(10L)
+                        val onMs = (periodMs * v).toLong()
                         val offMs = periodMs - onMs
-                        while (triggerValue > 0f) {
-                            if (onMs > 0) {
-                                machine.press(keys)
-                                delay(onMs)
-                            }
-                            if (offMs > 0) {
-                                machine.release(keys)
-                                delay(offMs)
-                            }
+                        if (onMs > 0) {
+                            machine.press(keys)
+                            delay(onMs)
                         }
+                        if (offMs > 0) {
+                            machine.release(keys)
+                            delay(offMs)
+                        }
+                    } else {
+                        machine.release(keys)
+                        delay(50L)
                     }
-                } else {
-                    machine.release(keys)
                 }
             } finally {
                 machine.release(keys)
@@ -460,9 +462,17 @@ private fun TriggerComponent(
                         val w = size.width.toFloat().coerceAtLeast(1f)
                         val h = size.height.toFloat().coerceAtLeast(1f)
                         val rawDown = if (orientation == "vertical") {
-                            1f - (down.position.y / h).coerceIn(0f, 1f)
+                            when {
+                                down.position.y < 0f -> 1f
+                                down.position.y > h -> 0f
+                                else -> 1f - (down.position.y / h).coerceIn(0f, 1f)
+                            }
                         } else {
-                            (down.position.x / w).coerceIn(0f, 1f)
+                            when {
+                                down.position.x < 0f -> 0f
+                                down.position.x > w -> 1f
+                                else -> (down.position.x / w).coerceIn(0f, 1f)
+                            }
                         }
                         triggerValue = if (inverted) 1f - rawDown else rawDown
 
@@ -474,12 +484,32 @@ private fun TriggerComponent(
                                     break
                                 }
                                 change.consume()
-                                val raw = if (orientation == "vertical") {
-                                    1f - (change.position.y / h).coerceIn(0f, 1f)
+                                val x = change.position.x
+                                val y = change.position.y
+
+                                if (orientation == "vertical") {
+                                    if (x < -w * 0.5f || x > w * 1.5f) {
+                                        // Dragged to the side -> release behavior
+                                        break
+                                    }
+                                    val raw = when {
+                                        y < 0f -> 1f // Dragged off max top
+                                        y > h -> 0f // Dragged off min bottom
+                                        else -> 1f - (y / h).coerceIn(0f, 1f)
+                                    }
+                                    triggerValue = if (inverted) 1f - raw else raw
                                 } else {
-                                    (change.position.x / w).coerceIn(0f, 1f)
+                                    if (y < -h * 0.5f || y > h * 1.5f) {
+                                        // Dragged to the side -> release behavior
+                                        break
+                                    }
+                                    val raw = when {
+                                        x < 0f -> 0f // Dragged off min left
+                                        x > w -> 1f // Dragged off max right
+                                        else -> (x / w).coerceIn(0f, 1f)
+                                    }
+                                    triggerValue = if (inverted) 1f - raw else raw
                                 }
-                                triggerValue = if (inverted) 1f - raw else raw
                             }
                         } finally {
                             decayJob = handleTriggerRelease(scope, triggerValue, returnToMin) { newVal -> triggerValue = newVal }
