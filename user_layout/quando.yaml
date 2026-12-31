@@ -68,6 +68,7 @@ touch:
             color: '#3498db'
             action:
               type: timed_key
+              keys: .
             kind: trigger
       - buttons:
           - label: "Mute"

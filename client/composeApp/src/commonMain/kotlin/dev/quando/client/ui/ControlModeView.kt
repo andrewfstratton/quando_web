@@ -2,6 +2,7 @@ package dev.quando.client.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -47,6 +48,9 @@ import dev.quando.client.QuandoBackground
 import dev.quando.client.connection.ConnectionStatus
 import dev.quando.client.control.ButtonBehaviorMachine
 import dev.quando.client.control.ControlDescriptor
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import dev.quando.client.control.ControlId
 import dev.quando.client.editor.DropPosition
 import dev.quando.client.editor.computeDropPosition
@@ -362,6 +366,7 @@ private fun TriggerComponent(
 
     var triggerValue by remember(controlId) { mutableStateOf(0f) }
     val scope = rememberCoroutineScope()
+    var decayJob by remember(controlId) { mutableStateOf<Job?>(null) }
 
     val orientation = button.orientation ?: "horizontal"
     val inverted = button.inverted == true
@@ -429,6 +434,7 @@ private fun TriggerComponent(
 
     DisposableEffect(controlId) {
         onDispose {
+            decayJob?.cancel()
             if (keyActive || toggleOn) {
                 machine.release(keys)
             }
@@ -440,54 +446,42 @@ private fun TriggerComponent(
             .shadow(elevation = 2.dp, shape = shape)
             .background(baseColor.copy(alpha = 0.3f), shape)
             .pointerInput(controlId) {
-                detectDragGestures(
-                    onDragStart = { offset ->
+                awaitPointerEventScope {
+                    while (true) {
+                        val down = awaitFirstDown()
+                        down.consume()
+                        decayJob?.cancel()
+                        decayJob = null
+
                         val w = size.width.toFloat().coerceAtLeast(1f)
                         val h = size.height.toFloat().coerceAtLeast(1f)
-                        val raw = if (orientation == "vertical") {
-                            1f - (offset.y / h).coerceIn(0f, 1f)
+                        val rawDown = if (orientation == "vertical") {
+                            1f - (down.position.y / h).coerceIn(0f, 1f)
                         } else {
-                            (offset.x / w).coerceIn(0f, 1f)
+                            (down.position.x / w).coerceIn(0f, 1f)
                         }
-                        triggerValue = if (inverted) 1f - raw else raw
-                    },
-                    onDrag = { change, _ ->
-                        change.consume()
-                        val w = size.width.toFloat().coerceAtLeast(1f)
-                        val h = size.height.toFloat().coerceAtLeast(1f)
-                        val raw = if (orientation == "vertical") {
-                            1f - (change.position.y / h).coerceIn(0f, 1f)
-                        } else {
-                            (change.position.x / w).coerceIn(0f, 1f)
-                        }
-                        triggerValue = if (inverted) 1f - raw else raw
-                    },
-                    onDragEnd = {
-                        handleTriggerRelease(scope, triggerValue, returnToMin) { newVal -> triggerValue = newVal }
-                    },
-                    onDragCancel = {
-                        handleTriggerRelease(scope, triggerValue, returnToMin) { newVal -> triggerValue = newVal }
-                    }
-                )
-            }
-            .pointerInput(controlId to "tap") {
-                detectTapGestures(
-                    onPress = { offset ->
-                        val w = size.width.toFloat().coerceAtLeast(1f)
-                        val h = size.height.toFloat().coerceAtLeast(1f)
-                        val raw = if (orientation == "vertical") {
-                            1f - (offset.y / h).coerceIn(0f, 1f)
-                        } else {
-                            (offset.x / w).coerceIn(0f, 1f)
-                        }
-                        triggerValue = if (inverted) 1f - raw else raw
+                        triggerValue = if (inverted) 1f - rawDown else rawDown
+
                         try {
-                            awaitRelease()
+                            while (true) {
+                                val event = awaitPointerEvent()
+                                val change = event.changes.firstOrNull { it.id == down.id }
+                                if (change == null || !change.pressed) {
+                                    break
+                                }
+                                change.consume()
+                                val raw = if (orientation == "vertical") {
+                                    1f - (change.position.y / h).coerceIn(0f, 1f)
+                                } else {
+                                    (change.position.x / w).coerceIn(0f, 1f)
+                                }
+                                triggerValue = if (inverted) 1f - raw else raw
+                            }
                         } finally {
-                            handleTriggerRelease(scope, triggerValue, returnToMin) { newVal -> triggerValue = newVal }
+                            decayJob = handleTriggerRelease(scope, triggerValue, returnToMin) { newVal -> triggerValue = newVal }
                         }
                     }
-                )
+                }
             },
         contentAlignment = Alignment.Center
     ) {
@@ -513,13 +507,14 @@ private fun handleTriggerRelease(
     currentValue: Float,
     returnToMin: Int,
     onUpdateValue: (Float) -> Unit
-) {
+): Job? {
     if (returnToMin == 0) {
         onUpdateValue(0f)
+        return null
     } else if (returnToMin > 0) {
         val decaySeconds = currentValue * returnToMin
         if (decaySeconds > 0f) {
-            scope.launch {
+            return scope.launch {
                 val startVal = currentValue
                 val durationMs = (decaySeconds * 1000f).toLong().coerceAtLeast(50L)
                 val steps = 20
@@ -531,8 +526,10 @@ private fun handleTriggerRelease(
             }
         } else {
             onUpdateValue(0f)
+            return null
         }
     }
+    return null
 }
 
 /**

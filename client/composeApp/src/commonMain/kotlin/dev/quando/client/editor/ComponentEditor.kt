@@ -112,9 +112,9 @@ internal data class ComponentDraft(
             rowWeight = (row.weight.takeIf { it > 0 } ?: 100.0).toString(),
             orientation = button.orientation.takeIf { it == "vertical" } ?: "horizontal",
             inverted = button.inverted == true,
-            returnToMin = (button.returnToMin ?: -1).toString(),
-            minHz = (button.action.minHz ?: 3.0).toString(),
-            maxHz = (button.action.maxHz ?: 10.0).toString(),
+            returnToMin = if ((button.returnToMin ?: -1) == -1) "" else (button.returnToMin ?: -1).toString(),
+            minHz = (button.action.minHz ?: button.action.maxHz ?: 3.0).toString(),
+            maxHz = (button.action.maxHz ?: button.action.minHz ?: 3.0).toString(),
         )
     }
 
@@ -123,17 +123,17 @@ internal data class ComponentDraft(
         val height = rowWeight.toDoubleOrNull()
         require(width != null && width.isFinite() && width > 0) { "Width must be a positive number." }
         require(height != null && height.isFinite() && height > 0) { "Height must be a positive number." }
-        val rToMin = returnToMin.toIntOrNull()
-        require(rToMin != null && (rToMin == -1 || rToMin in 0..99)) { "return_to_min must be -1 or between 0 and 99." }
+        val trimmedRToMin = returnToMin.trim()
+        val rToMin = if (trimmedRToMin.isEmpty()) -1 else trimmedRToMin.toIntOrNull()
+        require(rToMin != null && rToMin >= -1 && (rToMin == -1 || rToMin in 0..99)) {
+            if (rToMin != null && rToMin < -1) "return_to_min cannot be negative."
+            else "return_to_min must be empty (disabled) or between 0 and 99."
+        }
 
-        var minHzVal: Double? = null
-        var maxHzVal: Double? = null
+        var hzVal: Double? = null
         if (actionType == "timed_key") {
-            minHzVal = minHz.toDoubleOrNull()
-            maxHzVal = maxHz.toDoubleOrNull()
-            require(minHzVal != null && minHzVal.isFinite() && minHzVal >= 0) { "min_hz must be a positive number." }
-            require(maxHzVal != null && maxHzVal.isFinite() && maxHzVal >= 0) { "max_hz must be a positive number." }
-            require(minHzVal <= maxHzVal) { "min_hz cannot exceed max_hz." }
+            hzVal = minHz.toDoubleOrNull()
+            require(hzVal != null && hzVal.isFinite() && hzVal >= 0) { "Pulses per second must be a positive number." }
         }
 
         val keysList = keys.split(Regex("\\s+")).filter { it.isNotEmpty() }
@@ -142,8 +142,8 @@ internal data class ComponentDraft(
             type = actionType.takeIf { it != original.actionType || original.kind == "label" },
             keys = keysList.takeIf { actionType != "type" && (it != oldKeys || original.kind == "label") },
             text = text.takeIf { actionType == "type" && (it != original.text || original.kind == "label") },
-            minHz = minHzVal.takeIf { actionType == "timed_key" && (it != original.minHz.toDoubleOrNull() || original.kind == "label") },
-            maxHz = maxHzVal.takeIf { actionType == "timed_key" && (it != original.maxHz.toDoubleOrNull() || original.kind == "label") },
+            minHz = hzVal.takeIf { actionType == "timed_key" && (hzVal != original.minHz.toDoubleOrNull() || original.kind == "label") },
+            maxHz = hzVal.takeIf { actionType == "timed_key" && (hzVal != original.minHz.toDoubleOrNull() || original.kind == "label") },
         ).takeIf { it.type != null || it.keys != null || it.text != null || it.minHz != null || it.maxHz != null }
 
         return PatchConfigChanges(
@@ -310,7 +310,9 @@ internal fun ComponentEditor(
                             OutlinedTextField(
                                 value = draft.returnToMin,
                                 onValueChange = { draft = draft.copy(returnToMin = it) },
-                                label = { Text("Return to Min (-1 for hold, 0 for immediate, or seconds 1–99)") },
+                                label = { Text("Return to Min") },
+                                placeholder = { Text("disabled") },
+                                supportingText = { Text("Leave empty for disabled, 0 for immediate, or seconds 1–99") },
                                 modifier = Modifier.fillMaxWidth(),
                                 enabled = !saving
                             )
@@ -348,7 +350,9 @@ internal fun ComponentEditor(
                             OutlinedTextField(
                                 value = draft.returnToMin,
                                 onValueChange = { draft = draft.copy(returnToMin = it) },
-                                label = { Text("Return to Min (-1 for hold, 0 for immediate, or seconds 1–99)") },
+                                label = { Text("Return to Min") },
+                                placeholder = { Text("disabled") },
+                                supportingText = { Text("Leave empty for disabled, 0 for immediate, or seconds 1–99") },
                                 modifier = Modifier.fillMaxWidth(),
                                 enabled = !saving
                             )
@@ -497,25 +501,13 @@ internal fun ComponentEditor(
                             )
                         } else {
                             if (draft.actionType == "timed_key") {
-                                Row(
+                                OutlinedTextField(
+                                    value = draft.minHz,
+                                    onValueChange = { draft = draft.copy(minHz = it) },
+                                    label = { Text("Pulses per second") },
                                     modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    OutlinedTextField(
-                                        value = draft.minHz,
-                                        onValueChange = { draft = draft.copy(minHz = it) },
-                                        label = { Text("Min Hz") },
-                                        modifier = Modifier.weight(1f),
-                                        enabled = !saving
-                                    )
-                                    OutlinedTextField(
-                                        value = draft.maxHz,
-                                        onValueChange = { draft = draft.copy(maxHz = it) },
-                                        label = { Text("Max Hz") },
-                                        modifier = Modifier.weight(1f),
-                                        enabled = !saving
-                                    )
-                                }
+                                    enabled = !saving
+                                )
                             }
 
                             val currentKeys = draft.keys.split(Regex("\\s+")).filter { it.isNotEmpty() }

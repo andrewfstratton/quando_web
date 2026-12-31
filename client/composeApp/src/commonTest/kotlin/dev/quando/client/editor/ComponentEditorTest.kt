@@ -78,4 +78,32 @@ class ComponentEditorTest {
         assertEquals("Function", quickAddGroups[4].name)
         assertEquals(listOf("F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F12"), quickAddGroups[4].keys)
     }
+
+    @Test
+    fun returnToMinMinusOneDisplaysEmptyAndRejectsNegativeValues() {
+        val button = Button(returnToMin = -1)
+        val original = ComponentDraft.from(button, Row())
+        assertEquals("", original.returnToMin)
+
+        val changes = original.copy(returnToMin = "5").changes(original)
+        assertEquals(5, changes.returnToMin)
+
+        val disabledChanges = original.copy(returnToMin = "").changes(original)
+        assertEquals(-1, disabledChanges.returnToMin)
+
+        assertFailsWith<IllegalArgumentException> { original.copy(returnToMin = "-2").changes(original) }
+        assertFailsWith<IllegalArgumentException> { original.copy(returnToMin = "100").changes(original) }
+    }
+
+    @Test
+    fun timedKeyUsesSinglePulsesPerSecondSetting() {
+        val button = Button(action = Action(type = "timed_key", minHz = 4.0, maxHz = 4.0))
+        val original = ComponentDraft.from(button, Row())
+        assertEquals("4.0", original.minHz)
+
+        val changes = original.copy(actionType = "timed_key", minHz = "6.5").changes(original)
+        assertEquals(6.5, changes.action?.minHz)
+        assertEquals(6.5, changes.action?.maxHz)
+    }
 }
+
