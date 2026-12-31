@@ -439,8 +439,9 @@ func editButtonYAML(data []byte, edit buttonEdit) ([]byte, error) {
 	changes := edit.Changes
 	hasChanges := !(changes.Kind == nil && changes.Label == nil && changes.Color == nil &&
 		changes.GamepadInput == nil && changes.Weight == nil && changes.RowWeight == nil &&
+		changes.Orientation == nil && changes.Inverted == nil && changes.ReturnToMin == nil &&
 		(changes.Action == nil || (changes.Action.Type == nil && changes.Action.Keys == nil &&
-			changes.Action.Text == nil)))
+			changes.Action.Text == nil && changes.Action.MinHz == nil && changes.Action.MaxHz == nil)))
 	if changes.Weight != nil && *changes.Weight <= 0 {
 		return nil, fmt.Errorf("weight must be positive")
 	}
