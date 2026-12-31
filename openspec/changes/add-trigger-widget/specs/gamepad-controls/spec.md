@@ -41,8 +41,8 @@ The system SHALL support an optional `return_to_min` configuration for trigger w
 - **AND IF** `return_to_min` is `0`, the value resets immediately to 0.0
 - **AND IF** `return_to_min` is `T` seconds (`1` to `99`), the value decays to 0.0 over a duration of `V * T` seconds
 
-### Requirement: Timed Key action pulsing
-The system SHALL support a Timed Key action (`type: "timed_key"`), where a trigger value (0.0 to 1.0) pulses the configured key(s) with duty cycle equal to the value, operating at a pulse frequency bounded between 3 Hz and 10 Hz.
+### Requirement: Timed Key action pulsing and frequency settings
+The system SHALL support a Timed Key action (`type: "timed_key"`), where a trigger value (0.0 to 1.0) pulses the configured key(s) with duty cycle equal to the value. The Timed Key action SHALL provide optional settings for minimum pulses per second (`min_hz`, default 3 Hz) and maximum pulses per second (`max_hz`, default 10 Hz).
 
 #### Scenario: Timed Key pulse duty cycle
 - **WHEN** a trigger widget configured with a Timed Key action has value `V`
@@ -50,6 +50,6 @@ The system SHALL support a Timed Key action (`type: "timed_key"`), where a trigg
 - **AND** a value of `1.0` keeps the key continuously pressed (100% duty cycle)
 - **AND** a value of `0.5` presses the key 50% of each cycle and releases it 50% of each cycle
 
-#### Scenario: Timed Key pulse frequency bounds
-- **WHEN** a Timed Key action actively pulses keypresses
-- **THEN** the pulse rate is bounded between a minimum of 3 press/release cycles per second (3 Hz) and a maximum of 10 cycles per second (10 Hz), reducing cycle frequency where possible to limit event overhead
+#### Scenario: Timed Key custom frequency bounds
+- **WHEN** an operator configures custom `min_hz` and `max_hz` settings for a Timed Key action
+- **THEN** the active pulse frequency scales between the specified minimum and maximum pulses per second instead of the defaults (3 Hz to 10 Hz)
