@@ -33,6 +33,9 @@ type buttonChanges struct {
 	GamepadInput *string        `json:"gamepad_input"`
 	Weight       *float64       `json:"weight"`
 	RowWeight    *float64       `json:"row_weight"`
+	Orientation  *string        `json:"orientation"`
+	Inverted     *bool          `json:"inverted"`
+	ReturnToMin  *int           `json:"return_to_min"`
 	Action       *actionChanges `json:"action"`
 }
 
@@ -51,9 +54,11 @@ func (c *buttonChanges) UnmarshalJSON(data []byte) error {
 }
 
 type actionChanges struct {
-	Type *string   `json:"type"`
-	Keys *[]string `json:"keys"`
-	Text *string   `json:"text"`
+	Type  *string   `json:"type"`
+	Keys  *[]string `json:"keys"`
+	Text  *string   `json:"text"`
+	MinHz *float64  `json:"min_hz"`
+	MaxHz *float64  `json:"max_hz"`
 }
 
 func parseEditableYAML(data []byte) (*yaml.Node, error) {
@@ -670,6 +675,23 @@ func editButtonYAML(data []byte, edit buttonEdit) ([]byte, error) {
 			if err := setYAMLValue(button, "kind", "game_button"); err != nil {
 				return nil, err
 			}
+		case "trigger":
+			if changes.GamepadInput != nil && *changes.GamepadInput != "" {
+				return nil, fmt.Errorf("gamepad_input is not valid for trigger")
+			}
+			if err := setYAMLValue(button, "kind", "trigger"); err != nil {
+				return nil, err
+			}
+			if err := removeYAMLField(button, "gamepad_input"); err != nil {
+				return nil, err
+			}
+		case "game_trigger":
+			if changes.GamepadInput != nil && (*changes.GamepadInput != "L2" && *changes.GamepadInput != "R2") {
+				return nil, fmt.Errorf("game_trigger requires gamepad_input to be L2 or R2")
+			}
+			if err := setYAMLValue(button, "kind", "game_trigger"); err != nil {
+				return nil, err
+			}
 		default:
 			return nil, fmt.Errorf("invalid item kind %q", *changes.Kind)
 		}
@@ -683,6 +705,32 @@ func editButtonYAML(data []byte, edit buttonEdit) ([]byte, error) {
 	}
 	if (kind == nil || kind.Value == "" || kind.Value == "button") && changes.GamepadInput != nil && *changes.GamepadInput != "" {
 		return nil, fmt.Errorf("gamepad_input is only valid for game_button")
+	}
+	if kind != nil && kind.Value == "trigger" {
+		if changes.GamepadInput != nil && *changes.GamepadInput != "" {
+			return nil, fmt.Errorf("gamepad_input is not valid for trigger")
+		}
+		if changes.Orientation != nil && *changes.Orientation != "horizontal" && *changes.Orientation != "vertical" {
+			return nil, fmt.Errorf("invalid orientation %q: must be horizontal or vertical", *changes.Orientation)
+		}
+		if changes.ReturnToMin != nil && *changes.ReturnToMin != -1 && (*changes.ReturnToMin < 0 || *changes.ReturnToMin > 99) {
+			return nil, fmt.Errorf("return_to_min must be -1 or between 0 and 99")
+		}
+	}
+	if kind != nil && kind.Value == "game_trigger" {
+		if changes.GamepadInput != nil {
+			if *changes.GamepadInput != "L2" && *changes.GamepadInput != "R2" {
+				return nil, fmt.Errorf("game_trigger requires gamepad_input to be L2 or R2")
+			}
+		} else {
+			gInput, _ := mappingValue(button, "gamepad_input")
+			if gInput == nil || (gInput.Value != "L2" && gInput.Value != "R2") {
+				return nil, fmt.Errorf("game_trigger requires gamepad_input to be L2 or R2")
+			}
+		}
+		if changes.ReturnToMin != nil && *changes.ReturnToMin != -1 && (*changes.ReturnToMin < 0 || *changes.ReturnToMin > 99) {
+			return nil, fmt.Errorf("return_to_min must be -1 or between 0 and 99")
+		}
 	}
 	if kind != nil && kind.Value == "game_button" {
 		if edit.Changes.Label == nil || *edit.Changes.Label == "" {
@@ -714,6 +762,9 @@ func editButtonYAML(data []byte, edit buttonEdit) ([]byte, error) {
 		{"label", edit.Changes.Label != nil && !(kind != nil && kind.Value == "game_button" && *edit.Changes.Label == ""), edit.Changes.Label},
 		{"color", edit.Changes.Color != nil, edit.Changes.Color},
 		{"weight", edit.Changes.Weight != nil, edit.Changes.Weight},
+		{"orientation", edit.Changes.Orientation != nil, edit.Changes.Orientation},
+		{"inverted", edit.Changes.Inverted != nil, edit.Changes.Inverted},
+		{"return_to_min", edit.Changes.ReturnToMin != nil, edit.Changes.ReturnToMin},
 	} {
 		if field.set {
 			if err := setYAMLValue(button, field.name, field.value); err != nil {
@@ -732,6 +783,15 @@ func editButtonYAML(data []byte, edit buttonEdit) ([]byte, error) {
 				return nil, err
 			}
 		}
+		if a.MinHz != nil && *a.MinHz < 0 {
+			return nil, fmt.Errorf("min_hz must be positive")
+		}
+		if a.MaxHz != nil && *a.MaxHz < 0 {
+			return nil, fmt.Errorf("max_hz must be positive")
+		}
+		if a.MinHz != nil && a.MaxHz != nil && *a.MinHz > *a.MaxHz {
+			return nil, fmt.Errorf("min_hz cannot exceed max_hz")
+		}
 		for _, field := range []struct {
 			name  string
 			set   bool
@@ -739,6 +799,8 @@ func editButtonYAML(data []byte, edit buttonEdit) ([]byte, error) {
 		}{
 			{"type", a.Type != nil, a.Type},
 			{"text", a.Text != nil, a.Text},
+			{"min_hz", a.MinHz != nil, a.MinHz},
+			{"max_hz", a.MaxHz != nil, a.MaxHz},
 		} {
 			if field.set {
 				if err := setYAMLValue(action, field.name, field.value); err != nil {

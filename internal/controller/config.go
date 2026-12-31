@@ -57,12 +57,15 @@ type Row struct {
 
 // Button describes a controller button, a game button, or a non-interactive label.
 type Button struct {
-	Kind         string  `yaml:"kind,omitempty" json:"kind,omitempty"` // empty or button; label for spacers; game_button for gamepad-mapped buttons
+	Kind         string  `yaml:"kind,omitempty" json:"kind,omitempty"` // empty or button; label for spacers; game_button for gamepad-mapped buttons; trigger for touch triggers; game_trigger for gamepad triggers
 	Label        string  `yaml:"label" json:"label"`
 	Color        string  `yaml:"color" json:"color"`
 	GamepadInput string  `yaml:"gamepad_input,omitempty" json:"gamepad_input,omitempty"`
 	Action       Action  `yaml:"action" json:"action"`
 	Weight       float64 `yaml:"weight,omitempty" json:"weight,omitempty"`
+	Orientation  string  `yaml:"orientation,omitempty" json:"orientation,omitempty"`
+	Inverted     *bool   `yaml:"inverted,omitempty" json:"inverted,omitempty"`
+	ReturnToMin  *int    `yaml:"return_to_min,omitempty" json:"return_to_min,omitempty"`
 }
 
 func (b *Button) UnmarshalYAML(node *yaml.Node) error {
@@ -105,10 +108,13 @@ func (keys *KeyList) UnmarshalYAML(node *yaml.Node) error {
 //	key    - hold-to-hold: press on touch-down, release on touch-up/drag-off
 //	type   - tap-to-fire: send a single "type" message
 //	toggle - toggle: toggles the key on a component press
+//	timed_key - timed key pulse action
 type Action struct {
-	Type string   `yaml:"type" json:"type"` // key | type | toggle
-	Keys KeyList  `yaml:"keys" json:"keys"`
-	Text string   `yaml:"text" json:"text"`
+	Type  string   `yaml:"type" json:"type"` // key | type | toggle | timed_key
+	Keys  KeyList  `yaml:"keys" json:"keys"`
+	Text  string   `yaml:"text" json:"text"`
+	MinHz *float64 `yaml:"min_hz,omitempty" json:"min_hz,omitempty"`
+	MaxHz *float64 `yaml:"max_hz,omitempty" json:"max_hz,omitempty"`
 }
 
 func (a *Action) UnmarshalYAML(node *yaml.Node) error {
@@ -271,7 +277,7 @@ func (c *Config) AllLayouts() map[string][]Row {
 func (c *Config) Validate() error {
 	checkButtons := func(btns []Button, context string) error {
 		for i, b := range btns {
-			if b.Kind != "" && b.Kind != "button" && b.Kind != "game_button" && b.Kind != "label" {
+			if b.Kind != "" && b.Kind != "button" && b.Kind != "game_button" && b.Kind != "label" && b.Kind != "trigger" && b.Kind != "game_trigger" {
 				return fmt.Errorf("%s item %d: unknown kind %q", context, i+1, b.Kind)
 			}
 			if b.Weight < 0 {
@@ -279,22 +285,52 @@ func (c *Config) Validate() error {
 			}
 			if b.Kind == "label" {
 				if b.Action.Type != "" || len(b.Action.Keys) != 0 ||
-					b.Action.Text != "" || b.GamepadInput != "" {
-					return fmt.Errorf("%s label %d must not have an action or gamepad_input", context, i+1)
+					b.Action.Text != "" || b.GamepadInput != "" || b.Orientation != "" || b.Inverted != nil || b.ReturnToMin != nil {
+					return fmt.Errorf("%s label %d must not have an action, gamepad_input, or trigger properties", context, i+1)
 				}
 				continue
 			}
-			if b.Kind != "game_button" && b.GamepadInput != "" {
-				return fmt.Errorf("%s item %d (%q): gamepad_input is only valid for game_button", context, i+1, b.Label)
+			if b.Kind == "trigger" {
+				if b.GamepadInput != "" {
+					return fmt.Errorf("%s item %d (%q): gamepad_input is not valid for trigger", context, i+1, b.Label)
+				}
+				if b.Orientation != "" && b.Orientation != "horizontal" && b.Orientation != "vertical" {
+					return fmt.Errorf("%s item %d (%q): invalid orientation %q: must be horizontal or vertical", context, i+1, b.Label, b.Orientation)
+				}
+				if b.ReturnToMin != nil && *b.ReturnToMin != -1 && (*b.ReturnToMin < 0 || *b.ReturnToMin > 99) {
+					return fmt.Errorf("%s item %d (%q): return_to_min must be -1 or between 0 and 99", context, i+1, b.Label)
+				}
+			}
+			if b.Kind == "game_trigger" {
+				if b.GamepadInput != "L2" && b.GamepadInput != "R2" {
+					return fmt.Errorf("%s item %d (%q): invalid gamepad_input %q for game_trigger: must be L2 or R2", context, i+1, b.Label, b.GamepadInput)
+				}
+				if b.ReturnToMin != nil && *b.ReturnToMin != -1 && (*b.ReturnToMin < 0 || *b.ReturnToMin > 99) {
+					return fmt.Errorf("%s item %d (%q): return_to_min must be -1 or between 0 and 99", context, i+1, b.Label)
+				}
+			}
+			if b.Kind != "game_button" && b.Kind != "game_trigger" && b.GamepadInput != "" {
+				return fmt.Errorf("%s item %d (%q): gamepad_input is only valid for game_button or game_trigger", context, i+1, b.Label)
 			}
 			if b.Kind == "game_button" {
 				if b.GamepadInput == "" || !IsValidGamepadButtonID(b.GamepadInput) {
 					return fmt.Errorf("%s item %d (%q): invalid gamepad_input %q: must be one of %s", context, i+1, b.Label, b.GamepadInput, strings.Join(ValidGamepadButtonIDs, ", "))
 				}
 			}
-			if b.Action.Type == "key" || b.Action.Type == "toggle" {
+			if b.Action.Type == "key" || b.Action.Type == "toggle" || b.Action.Type == "timed_key" {
 				if err := validateKeys(b.Action.Keys); err != nil {
 					return fmt.Errorf("%s button %d (%q): %w", context, i+1, b.Label, err)
+				}
+			}
+			if b.Action.Type == "timed_key" {
+				if b.Action.MinHz != nil && *b.Action.MinHz < 0 {
+					return fmt.Errorf("%s button %d (%q): min_hz must be positive", context, i+1, b.Label)
+				}
+				if b.Action.MaxHz != nil && *b.Action.MaxHz < 0 {
+					return fmt.Errorf("%s button %d (%q): max_hz must be positive", context, i+1, b.Label)
+				}
+				if b.Action.MinHz != nil && b.Action.MaxHz != nil && *b.Action.MinHz > *b.Action.MaxHz {
+					return fmt.Errorf("%s button %d (%q): min_hz cannot exceed max_hz", context, i+1, b.Label)
 				}
 			}
 		}

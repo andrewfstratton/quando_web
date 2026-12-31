@@ -34,12 +34,20 @@ data class Button(
     @SerialName("gamepad_input")
     val gamepadInput: String? = null,
     val action: Action = Action(),
-    val weight: Double = 0.0
+    val weight: Double = 0.0,
+    val orientation: String? = null,
+    val inverted: Boolean? = null,
+    @SerialName("return_to_min")
+    val returnToMin: Int? = null,
 )
 
 @Serializable
 data class Action(
     val type: String = "key",
     val keys: List<String> = emptyList(),
-    val text: String = ""
+    val text: String = "",
+    @SerialName("min_hz")
+    val minHz: Double? = null,
+    @SerialName("max_hz")
+    val maxHz: Double? = null,
 )

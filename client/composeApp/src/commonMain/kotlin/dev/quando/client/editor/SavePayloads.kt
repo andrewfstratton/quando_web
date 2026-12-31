@@ -26,6 +26,10 @@ data class PatchConfigChanges(
     val weight: Double? = null,
     @SerialName("row_weight")
     val rowWeight: Double? = null,
+    val orientation: String? = null,
+    val inverted: Boolean? = null,
+    @SerialName("return_to_min")
+    val returnToMin: Int? = null,
     val action: PatchActionChanges? = null
 )
 
@@ -34,6 +38,10 @@ data class PatchActionChanges(
     val type: String? = null,
     val keys: List<String>? = null,
     val text: String? = null,
+    @SerialName("min_hz")
+    val minHz: Double? = null,
+    @SerialName("max_hz")
+    val maxHz: Double? = null,
 )
 
 @Serializable

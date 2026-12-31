@@ -193,4 +193,16 @@ class ButtonBehaviorMachine(private val sink: ActionSink) {
         if (modifiers.isEmpty()) return action
         return action.copy(keys = action.keys + modifiers.values)
     }
+
+    fun press(keys: List<String>) {
+        sink.press(keys)
+    }
+
+    fun release(keys: List<String>) {
+        sink.release(keys)
+    }
+
+    fun type(text: String) {
+        sink.type(text)
+    }
 }

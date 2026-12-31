@@ -18,11 +18,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -52,6 +54,8 @@ import dev.quando.client.model.Button
 import dev.quando.client.model.Config
 import dev.quando.client.model.Layout
 import dev.quando.client.model.resolveLayout
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /** Active visual drop target indicator. */
 data class ActiveDropIndicator(
@@ -138,11 +142,6 @@ fun ControlModeView(
     val componentBounds = remember { mutableStateMapOf<ControlId, Rect>() }
     val activeDropIndicator = remember { mutableStateOf<ActiveDropIndicator?>(null) }
 
-    // Build the registry and register it with the machine — releasing every
-    // held and toggled control first, like the legacy `renderLayouts` —
-    // before any button composes. Keyed on the resolved layout: a window
-    // resize does not re-register, and leaving composition (e.g. a
-    // disconnect) drops the cache so the next entry re-registers.
     remember(config, detectedOrientation) {
         val (_, touchLayout) = resolveLayout(config, "touch", detectedOrientation)
         val (_, gamepadLayout) = resolveLayout(config, "gamepad", detectedOrientation)
@@ -151,8 +150,6 @@ fun ControlModeView(
         machine.updateControls(touchDescriptors + gamepadDescriptors)
     }
 
-    // Snapshot-visible counter: every machine mutation initiated from this
-    // view bumps it, recomposing the pressed/toggle-on visuals.
     val activationVersion = remember { mutableStateOf(0) }
 
     Box(modifier = Modifier.fillMaxSize()) {
@@ -191,26 +188,41 @@ fun ControlModeView(
                                         .weight(buttonWeight / totalButtonWeight)
 
                                     val controlId = ControlId(layoutName, rowIndex, buttonIndex)
-                                    ControlComponent(
-                                        button = button,
-                                        modifier = buttonModifier,
-                                        machine = machine,
-                                        controlId = controlId,
-                                        isSelected = (selectedId == controlId),
-                                        onSelectControl = onSelectControl,
-                                        onEditControl = onEditControl,
-                                        onMoveComponent = onMoveComponent,
-                                        componentBounds = componentBounds,
-                                        activeDropIndicator = activeDropIndicator,
-                                        isEditMode = isEditMode,
-                                        activationVersion = activationVersion,
-                                        gamepadVersion = gamepadVersion,
-                                    )
+                                    if (button.kind == "trigger" || button.kind == "game_trigger") {
+                                        TriggerComponent(
+                                            button = button,
+                                            modifier = buttonModifier,
+                                            machine = machine,
+                                            controlId = controlId,
+                                            isSelected = (selectedId == controlId),
+                                            onSelectControl = onSelectControl,
+                                            onEditControl = onEditControl,
+                                            onMoveComponent = onMoveComponent,
+                                            componentBounds = componentBounds,
+                                            activeDropIndicator = activeDropIndicator,
+                                            isEditMode = isEditMode,
+                                        )
+                                    } else {
+                                        ControlComponent(
+                                            button = button,
+                                            modifier = buttonModifier,
+                                            machine = machine,
+                                            controlId = controlId,
+                                            isSelected = (selectedId == controlId),
+                                            onSelectControl = onSelectControl,
+                                            onEditControl = onEditControl,
+                                            onMoveComponent = onMoveComponent,
+                                            componentBounds = componentBounds,
+                                            activeDropIndicator = activeDropIndicator,
+                                            isEditMode = isEditMode,
+                                            activationVersion = activationVersion,
+                                            gamepadVersion = gamepadVersion,
+                                        )
+                                    }
                                 }
                             }
                         }
 
-                        // Full-width horizontal row insertion point indicators
                         if (rowDropPos == DropPosition.Top) {
                             Box(
                                 modifier = Modifier
@@ -232,6 +244,293 @@ fun ControlModeView(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun TriggerComponent(
+    button: Button,
+    modifier: Modifier,
+    machine: ButtonBehaviorMachine,
+    controlId: ControlId,
+    isSelected: Boolean = false,
+    onSelectControl: ((ControlId) -> Unit)? = null,
+    onEditControl: ((ControlId) -> Unit)? = null,
+    onMoveComponent: ((sourceRow: Int, sourceButton: Int, targetRow: Int, targetButton: Int, dropPosition: DropPosition) -> Unit)? = null,
+    componentBounds: MutableMap<ControlId, Rect> = remember { mutableStateMapOf() },
+    activeDropIndicator: MutableState<ActiveDropIndicator?>,
+    isEditMode: Boolean,
+) {
+    val isGameTrigger = button.kind == "game_trigger"
+    val displayText = if (isGameTrigger) {
+        if (button.gamepadInput.equals("R2", ignoreCase = true)) "Right Trigger" else "Left Trigger"
+    } else {
+        button.label
+    }
+
+    val baseColor = parseColor(button.color, DEFAULT_BUTTON_COLOR)
+    val shape = RoundedCornerShape(8.dp)
+    val baseModifier = if (isSelected) modifier.border(2.dp, Color(0xFFF1C40F), shape) else modifier
+
+    if (isEditMode) {
+        DisposableEffect(controlId) {
+            onDispose { componentBounds.remove(controlId) }
+        }
+        var coordinates: LayoutCoordinates? by remember { mutableStateOf(null) }
+        Box(
+            modifier = baseModifier
+                .onGloballyPositioned {
+                    coordinates = it
+                    componentBounds[controlId] = it.boundsInRoot()
+                }
+                .pointerInput(controlId) {
+                    detectTapGestures(
+                        onTap = { onSelectControl?.invoke(controlId) },
+                        onDoubleTap = {
+                            onSelectControl?.invoke(controlId)
+                            onEditControl?.invoke(controlId)
+                        },
+                        onLongPress = {
+                            onSelectControl?.invoke(controlId)
+                            onEditControl?.invoke(controlId)
+                        }
+                    )
+                }
+                .pointerInput(controlId, "drag") {
+                    var currentPosition = Offset.Zero
+                    var totalDrag = 0f
+                    detectDragGestures(
+                        onDragStart = { offset ->
+                            onSelectControl?.invoke(controlId)
+                            totalDrag = 0f
+                            currentPosition = offset
+                        },
+                        onDrag = { change, dragAmount ->
+                            change.consume()
+                            totalDrag += dragAmount.getDistance()
+                            currentPosition = change.position
+
+                            if (totalDrag >= 5f) {
+                                val coords = coordinates ?: return@detectDragGestures
+                                val releaseRoot = coords.positionInRoot() + currentPosition
+                                var matchedTarget: ControlId? = null
+                                var matchedRelX = 0.5f
+                                var matchedRelY = 0.5f
+                                for ((targetId, rect) in componentBounds) {
+                                    if (rect.contains(releaseRoot) && targetId != controlId) {
+                                        matchedTarget = targetId
+                                        matchedRelX = (releaseRoot.x - rect.left) / rect.width
+                                        matchedRelY = (releaseRoot.y - rect.top) / rect.height
+                                        break
+                                    }
+                                }
+                                if (matchedTarget != null) {
+                                    val dropPos = computeDropPosition(matchedRelX.coerceIn(0f, 1f), matchedRelY.coerceIn(0f, 1f))
+                                    activeDropIndicator.value = ActiveDropIndicator(matchedTarget, dropPos)
+                                } else {
+                                    activeDropIndicator.value = null
+                                }
+                            }
+                        },
+                        onDragEnd = {
+                            val indicator = activeDropIndicator.value
+                            activeDropIndicator.value = null
+                            if (totalDrag >= 5f && indicator != null) {
+                                onMoveComponent?.invoke(
+                                    controlId.row,
+                                    controlId.button,
+                                    indicator.targetControlId.row,
+                                    indicator.targetControlId.button,
+                                    indicator.position
+                                )
+                            }
+                        },
+                        onDragCancel = {
+                            activeDropIndicator.value = null
+                        }
+                    )
+                }
+                .shadow(elevation = 2.dp, shape = shape)
+                .background(baseColor, shape),
+            contentAlignment = Alignment.Center
+        ) {
+            ControlLabel(displayText, Color.White)
+        }
+        return
+    }
+
+    var triggerValue by remember(controlId) { mutableStateOf(0f) }
+    val scope = rememberCoroutineScope()
+
+    val orientation = button.orientation ?: "horizontal"
+    val inverted = button.inverted == true
+    val returnToMin = button.returnToMin ?: -1
+    val action = button.action
+    val actionType = action.type
+    val keys = action.keys
+    val text = action.text
+    val minHz = action.minHz ?: 3.0
+    val maxHz = action.maxHz ?: 10.0
+
+    var keyActive by remember(controlId) { mutableStateOf(false) }
+    var toggleOn by remember(controlId) { mutableStateOf(false) }
+
+    LaunchedEffect(triggerValue, actionType) {
+        val active = triggerValue >= 0.5f
+        if (actionType == "key") {
+            if (active && !keyActive) {
+                machine.press(keys)
+                keyActive = true
+            } else if (!active && keyActive) {
+                machine.release(keys)
+                keyActive = false
+            }
+        } else if (actionType == "toggle") {
+            if (active && !keyActive) {
+                toggleOn = !toggleOn
+                if (toggleOn) machine.press(keys) else machine.release(keys)
+                keyActive = true
+            } else if (!active && keyActive) {
+                keyActive = false
+            }
+        } else if (actionType == "type" && active && !keyActive) {
+            machine.type(text)
+            keyActive = true
+        } else if (actionType == "type" && !active) {
+            keyActive = false
+        }
+    }
+
+    if (actionType == "timed_key") {
+        LaunchedEffect(triggerValue, minHz, maxHz) {
+            if (triggerValue > 0f) {
+                val f = minHz + triggerValue * (maxHz - minHz)
+                if (f > 0) {
+                    val periodMs = (1000.0 / f).toLong()
+                    val onMs = (periodMs * triggerValue).toLong()
+                    val offMs = periodMs - onMs
+                    while (triggerValue > 0f) {
+                        if (onMs > 0) {
+                            machine.press(keys)
+                            delay(onMs)
+                        }
+                        if (offMs > 0) {
+                            machine.release(keys)
+                            delay(offMs)
+                        }
+                    }
+                }
+            } else {
+                machine.release(keys)
+            }
+        }
+    }
+
+    DisposableEffect(controlId) {
+        onDispose {
+            if (keyActive || toggleOn) {
+                machine.release(keys)
+            }
+        }
+    }
+
+    Box(
+        modifier = baseModifier
+            .shadow(elevation = 2.dp, shape = shape)
+            .background(baseColor.copy(alpha = 0.3f), shape)
+            .pointerInput(controlId) {
+                detectDragGestures(
+                    onDragStart = { offset ->
+                        val w = size.width.toFloat().coerceAtLeast(1f)
+                        val h = size.height.toFloat().coerceAtLeast(1f)
+                        val raw = if (orientation == "vertical") {
+                            1f - (offset.y / h).coerceIn(0f, 1f)
+                        } else {
+                            (offset.x / w).coerceIn(0f, 1f)
+                        }
+                        triggerValue = if (inverted) 1f - raw else raw
+                    },
+                    onDrag = { change, _ ->
+                        change.consume()
+                        val w = size.width.toFloat().coerceAtLeast(1f)
+                        val h = size.height.toFloat().coerceAtLeast(1f)
+                        val raw = if (orientation == "vertical") {
+                            1f - (change.position.y / h).coerceIn(0f, 1f)
+                        } else {
+                            (change.position.x / w).coerceIn(0f, 1f)
+                        }
+                        triggerValue = if (inverted) 1f - raw else raw
+                    },
+                    onDragEnd = {
+                        handleTriggerRelease(scope, triggerValue, returnToMin) { newVal -> triggerValue = newVal }
+                    },
+                    onDragCancel = {
+                        handleTriggerRelease(scope, triggerValue, returnToMin) { newVal -> triggerValue = newVal }
+                    }
+                )
+            }
+            .pointerInput(controlId to "tap") {
+                detectTapGestures(
+                    onPress = { offset ->
+                        val w = size.width.toFloat().coerceAtLeast(1f)
+                        val h = size.height.toFloat().coerceAtLeast(1f)
+                        val raw = if (orientation == "vertical") {
+                            1f - (offset.y / h).coerceIn(0f, 1f)
+                        } else {
+                            (offset.x / w).coerceIn(0f, 1f)
+                        }
+                        triggerValue = if (inverted) 1f - raw else raw
+                        try {
+                            awaitRelease()
+                        } finally {
+                            handleTriggerRelease(scope, triggerValue, returnToMin) { newVal -> triggerValue = newVal }
+                        }
+                    }
+                )
+            },
+        contentAlignment = Alignment.Center
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .then(
+                    if (orientation == "vertical") {
+                        Modifier.fillMaxHeight(triggerValue.coerceIn(0f, 1f)).align(Alignment.BottomCenter)
+                    } else {
+                        Modifier.fillMaxWidth(triggerValue.coerceIn(0f, 1f)).align(Alignment.CenterStart)
+                    }
+                )
+                .background(baseColor, shape)
+        )
+
+        ControlLabel(displayText, Color.White)
+    }
+}
+
+private fun handleTriggerRelease(
+    scope: kotlinx.coroutines.CoroutineScope,
+    currentValue: Float,
+    returnToMin: Int,
+    onUpdateValue: (Float) -> Unit
+) {
+    if (returnToMin == 0) {
+        onUpdateValue(0f)
+    } else if (returnToMin > 0) {
+        val decaySeconds = currentValue * returnToMin
+        if (decaySeconds > 0f) {
+            scope.launch {
+                val startVal = currentValue
+                val durationMs = (decaySeconds * 1000f).toLong().coerceAtLeast(50L)
+                val steps = 20
+                val stepTime = durationMs / steps
+                for (i in steps downTo 0) {
+                    delay(stepTime)
+                    onUpdateValue(startVal * (i.toFloat() / steps))
+                }
+            }
+        } else {
+            onUpdateValue(0f)
         }
     }
 }

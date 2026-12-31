@@ -22,6 +22,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
@@ -92,18 +93,28 @@ internal data class ComponentDraft(
     val text: String,
     val weight: String,
     val rowWeight: String,
+    val orientation: String,
+    val inverted: Boolean,
+    val returnToMin: String,
+    val minHz: String,
+    val maxHz: String,
 ) {
     companion object {
         fun from(button: Button, row: ConfigRow) = ComponentDraft(
             kind = button.kind.ifEmpty { "button" },
             label = button.label,
             color = button.color,
-            gamepadInput = button.gamepadInput.takeIf { it in GAMEPAD_BUTTON_IDS } ?: "A",
-            actionType = button.action.type,
+            gamepadInput = if (button.kind == "game_trigger") (button.gamepadInput.takeIf { it in listOf("L2", "R2") } ?: "L2") else (button.gamepadInput.takeIf { it in GAMEPAD_BUTTON_IDS } ?: "A"),
+            actionType = button.action.type.ifEmpty { "key" },
             keys = button.action.keys.joinToString(" "),
             text = button.action.text,
             weight = (button.weight.takeIf { it > 0 } ?: 100.0).toString(),
             rowWeight = (row.weight.takeIf { it > 0 } ?: 100.0).toString(),
+            orientation = button.orientation.takeIf { it == "vertical" } ?: "horizontal",
+            inverted = button.inverted == true,
+            returnToMin = (button.returnToMin ?: -1).toString(),
+            minHz = (button.action.minHz ?: 3.0).toString(),
+            maxHz = (button.action.maxHz ?: 10.0).toString(),
         )
     }
 
@@ -112,18 +123,37 @@ internal data class ComponentDraft(
         val height = rowWeight.toDoubleOrNull()
         require(width != null && width.isFinite() && width > 0) { "Width must be a positive number." }
         require(height != null && height.isFinite() && height > 0) { "Height must be a positive number." }
+        val rToMin = returnToMin.toIntOrNull()
+        require(rToMin != null && (rToMin == -1 || rToMin in 0..99)) { "return_to_min must be -1 or between 0 and 99." }
+
+        var minHzVal: Double? = null
+        var maxHzVal: Double? = null
+        if (actionType == "timed_key") {
+            minHzVal = minHz.toDoubleOrNull()
+            maxHzVal = maxHz.toDoubleOrNull()
+            require(minHzVal != null && minHzVal.isFinite() && minHzVal >= 0) { "min_hz must be a positive number." }
+            require(maxHzVal != null && maxHzVal.isFinite() && maxHzVal >= 0) { "max_hz must be a positive number." }
+            require(minHzVal <= maxHzVal) { "min_hz cannot exceed max_hz." }
+        }
+
         val keysList = keys.split(Regex("\\s+")).filter { it.isNotEmpty() }
         val oldKeys = original.keys.split(Regex("\\s+")).filter { it.isNotEmpty() }
         val action = if (kind == "label") null else PatchActionChanges(
             type = actionType.takeIf { it != original.actionType || original.kind == "label" },
             keys = keysList.takeIf { actionType != "type" && (it != oldKeys || original.kind == "label") },
             text = text.takeIf { actionType == "type" && (it != original.text || original.kind == "label") },
-        ).takeIf { it.type != null || it.keys != null || it.text != null }
+            minHz = minHzVal.takeIf { actionType == "timed_key" && (it != original.minHz.toDoubleOrNull() || original.kind == "label") },
+            maxHz = maxHzVal.takeIf { actionType == "timed_key" && (it != original.maxHz.toDoubleOrNull() || original.kind == "label") },
+        ).takeIf { it.type != null || it.keys != null || it.text != null || it.minHz != null || it.maxHz != null }
+
         return PatchConfigChanges(
             kind = kind.takeIf { it != original.kind },
-            label = label.takeIf { kind != "game_button" && it != original.label },
+            label = label.takeIf { kind != "game_button" && kind != "game_trigger" && it != original.label },
             color = color.takeIf { it != original.color },
-            gamepadInput = gamepadInput.takeIf { kind == "game_button" && it != original.gamepadInput },
+            gamepadInput = gamepadInput.takeIf { (kind == "game_button" || kind == "game_trigger") && it != original.gamepadInput },
+            orientation = orientation.takeIf { kind == "trigger" && it != original.orientation },
+            inverted = inverted.takeIf { kind == "trigger" && it != original.inverted },
+            returnToMin = rToMin.takeIf { (kind == "trigger" || kind == "game_trigger") && it != original.returnToMin.toIntOrNull() },
             weight = width.takeIf { it != original.weight.toDouble() },
             rowWeight = height.takeIf { it != original.rowWeight.toDouble() },
             action = action,
@@ -155,7 +185,6 @@ internal fun ComponentEditor(
         onDismissRequest = { if (!saving) onDismiss() },
         title = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                // Requirement 1: Component type dropdown choice at top on right of Component label
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -165,6 +194,8 @@ internal fun ComponentEditor(
                     var kindDropdownExpanded by remember { mutableStateOf(false) }
                     val kindDisplay = when (draft.kind) {
                         "game_button" -> "Game button"
+                        "trigger" -> "Trigger"
+                        "game_trigger" -> "Gamepad Trigger"
                         "label" -> "Label"
                         else -> "Button"
                     }
@@ -176,11 +207,20 @@ internal fun ComponentEditor(
                             expanded = kindDropdownExpanded,
                             onDismissRequest = { kindDropdownExpanded = false }
                         ) {
-                            listOf("button" to "Button", "game_button" to "Game button", "label" to "Label").forEach { (value, label) ->
+                            listOf(
+                                "button" to "Button",
+                                "game_button" to "Game button",
+                                "trigger" to "Trigger",
+                                "game_trigger" to "Gamepad Trigger",
+                                "label" to "Label"
+                            ).forEach { (value, label) ->
                                 DropdownMenuItem(
                                     text = { Text(label) },
                                     onClick = {
-                                        draft = draft.copy(kind = value)
+                                        draft = draft.copy(
+                                            kind = value,
+                                            gamepadInput = if (value == "game_trigger" && draft.gamepadInput !in listOf("L2", "R2")) "L2" else draft.gamepadInput
+                                        )
                                         kindDropdownExpanded = false
                                     }
                                 )
@@ -189,7 +229,6 @@ internal fun ComponentEditor(
                     }
                 }
 
-                // Requirement 2: Tabs for 'Component', 'Style', 'Action'
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -220,9 +259,8 @@ internal fun ComponentEditor(
             ) {
                 when (selectedTab) {
                     "Component" -> {
-                        // Requirement 3: Component tab shows component settings (label or gamepad button id)
                         Text("Component Settings", style = MaterialTheme.typography.labelMedium)
-                        if (draft.kind != "game_button") {
+                        if (draft.kind == "button" || draft.kind == "label") {
                             OutlinedTextField(
                                 value = draft.label,
                                 onValueChange = { draft = draft.copy(label = it) },
@@ -230,7 +268,91 @@ internal fun ComponentEditor(
                                 modifier = Modifier.fillMaxWidth(),
                                 enabled = !saving
                             )
-                        } else {
+                        } else if (draft.kind == "trigger") {
+                            OutlinedTextField(
+                                value = draft.label,
+                                onValueChange = { draft = draft.copy(label = it) },
+                                label = { Text("Label") },
+                                modifier = Modifier.fillMaxWidth(),
+                                enabled = !saving
+                            )
+                            Text("Orientation", style = MaterialTheme.typography.labelSmall)
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                listOf("horizontal" to "Horizontal", "vertical" to "Vertical").forEach { (valStr, lbl) ->
+                                    val isSel = draft.orientation == valStr
+                                    TextButton(
+                                        onClick = { draft = draft.copy(orientation = valStr) },
+                                        modifier = Modifier.weight(1f),
+                                        colors = ButtonDefaults.textButtonColors(
+                                            containerColor = if (isSel) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant
+                                        ),
+                                        enabled = !saving
+                                    ) {
+                                        Text(lbl)
+                                    }
+                                }
+                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Checkbox(
+                                    checked = draft.inverted,
+                                    onCheckedChange = { draft = draft.copy(inverted = it) },
+                                    enabled = !saving
+                                )
+                                Text("Inverted axis")
+                            }
+                            OutlinedTextField(
+                                value = draft.returnToMin,
+                                onValueChange = { draft = draft.copy(returnToMin = it) },
+                                label = { Text("Return to Min (-1 for hold, 0 for immediate, or seconds 1–99)") },
+                                modifier = Modifier.fillMaxWidth(),
+                                enabled = !saving
+                            )
+                        } else if (draft.kind == "game_trigger") {
+                            var trigDropdownExpanded by remember { mutableStateOf(false) }
+                            Box(modifier = Modifier.fillMaxWidth()) {
+                                OutlinedTextField(
+                                    value = draft.gamepadInput,
+                                    onValueChange = {},
+                                    readOnly = true,
+                                    label = { Text("Gamepad trigger (L2 or R2)") },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    enabled = !saving
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .matchParentSize()
+                                        .clickable(enabled = !saving) { trigDropdownExpanded = true }
+                                )
+                                DropdownMenu(
+                                    expanded = trigDropdownExpanded,
+                                    onDismissRequest = { trigDropdownExpanded = false }
+                                ) {
+                                    listOf("L2", "R2").forEach { id ->
+                                        DropdownMenuItem(
+                                            text = { Text(id) },
+                                            onClick = {
+                                                draft = draft.copy(gamepadInput = id)
+                                                trigDropdownExpanded = false
+                                            }
+                                        )
+                                    }
+                                }
+                            }
+                            OutlinedTextField(
+                                value = draft.returnToMin,
+                                onValueChange = { draft = draft.copy(returnToMin = it) },
+                                label = { Text("Return to Min (-1 for hold, 0 for immediate, or seconds 1–99)") },
+                                modifier = Modifier.fillMaxWidth(),
+                                enabled = !saving
+                            )
+                        } else if (draft.kind == "game_button") {
                             var gamepadDropdownExpanded by remember { mutableStateOf(false) }
                             Box(modifier = Modifier.fillMaxWidth()) {
                                 OutlinedTextField(
@@ -264,7 +386,6 @@ internal fun ComponentEditor(
                         }
                     }
                     "Style" -> {
-                        // Requirement 4: Style tab shows, in order, colour choice, width and height
                         Text("Style Settings", style = MaterialTheme.typography.labelMedium)
 
                         val currentColor = parseColor(
@@ -299,7 +420,6 @@ internal fun ComponentEditor(
                                 )
                             }
 
-                            // Palette Swatches
                             Row(
                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                                 verticalAlignment = Alignment.CenterVertically,
@@ -351,19 +471,18 @@ internal fun ComponentEditor(
                         )
                     }
                     "Action" -> {
-                        // Requirement 5 & 6: Action tab (Key, Toggle, Type) + Key chips & Quick-add chips
                         Text("Action Settings", style = MaterialTheme.typography.labelMedium)
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
-                            listOf("key" to "Key", "toggle" to "Toggle", "type" to "Type").forEach { (value, label) ->
+                            listOf("key" to "Key", "toggle" to "Toggle", "timed_key" to "Timed Key", "type" to "Type").forEach { (value, label) ->
                                 TextButton(
                                     onClick = { draft = draft.copy(actionType = value) },
                                     enabled = !saving && draft.actionType != value,
                                     modifier = Modifier.weight(1f)
                                 ) {
-                                    Text(label)
+                                    Text(label, fontSize = 12.sp)
                                 }
                             }
                         }
@@ -377,6 +496,28 @@ internal fun ComponentEditor(
                                 enabled = !saving
                             )
                         } else {
+                            if (draft.actionType == "timed_key") {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    OutlinedTextField(
+                                        value = draft.minHz,
+                                        onValueChange = { draft = draft.copy(minHz = it) },
+                                        label = { Text("Min Hz") },
+                                        modifier = Modifier.weight(1f),
+                                        enabled = !saving
+                                    )
+                                    OutlinedTextField(
+                                        value = draft.maxHz,
+                                        onValueChange = { draft = draft.copy(maxHz = it) },
+                                        label = { Text("Max Hz") },
+                                        modifier = Modifier.weight(1f),
+                                        enabled = !saving
+                                    )
+                                }
+                            }
+
                             val currentKeys = draft.keys.split(Regex("\\s+")).filter { it.isNotEmpty() }
                             Text("Selected Keys", style = MaterialTheme.typography.labelSmall)
                             FlowRow(
