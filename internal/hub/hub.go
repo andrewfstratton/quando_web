@@ -2,6 +2,11 @@ package hub
 
 import (
 	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+
 	"quando_web/internal/logger"
 
 	"github.com/zserge/lorca"
@@ -15,10 +20,14 @@ func Run(port string, hub Hub, onQuit func()) {
 	url := fmt.Sprintf("http://127.0.0.1:%s/?hub=true", port)
 	logger.Info("Opening Lorca Hub window at " + url)
 
-	ui, err := lorca.New(url, "", 1280, 800)
+	chromeBin := locateBrowser()
+	ui, err := lorca.New(url, chromeBin, 1280, 800, "--start-maximized")
 	if err != nil {
-		logger.Error("Failed to open lorca window: " + err.Error())
-		return
+		logger.Warn("Failed to open lorca window (" + err.Error() + "); falling back to app-mode browser")
+		if err := openAppBrowser(url, chromeBin); err != nil {
+			logger.Error("Fallback openAppBrowser failed: " + err.Error())
+		}
+		select {}
 	}
 	defer ui.Close()
 
@@ -50,4 +59,59 @@ func Run(port string, hub Hub, onQuit func()) {
 
 	// Wait for window to be closed
 	<-ui.Done()
+}
+
+func locateBrowser() string {
+	if bin := lorca.LocateChrome(); bin != "" {
+		return bin
+	}
+
+	switch runtime.GOOS {
+	case "windows":
+		paths := []string{
+			filepath.Join(os.Getenv("ProgramFiles"), "Google", "Chrome", "Application", "chrome.exe"),
+			filepath.Join(os.Getenv("ProgramFiles(x86)"), "Google", "Chrome", "Application", "chrome.exe"),
+			filepath.Join(os.Getenv("LocalAppData"), "Google", "Chrome", "Application", "chrome.exe"),
+			filepath.Join(os.Getenv("ProgramFiles"), "Microsoft", "Edge", "Application", "msedge.exe"),
+			filepath.Join(os.Getenv("ProgramFiles(x86)"), "Microsoft", "Edge", "Application", "msedge.exe"),
+		}
+		for _, p := range paths {
+			if _, err := os.Stat(p); err == nil {
+				return p
+			}
+		}
+	case "darwin":
+		paths := []string{
+			"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+			"/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
+		}
+		for _, p := range paths {
+			if _, err := os.Stat(p); err == nil {
+				return p
+			}
+		}
+	default:
+		paths := []string{"google-chrome", "chromium", "microsoft-edge", "google-chrome-stable"}
+		for _, p := range paths {
+			if path, err := exec.LookPath(p); err == nil {
+				return path
+			}
+		}
+	}
+	return ""
+}
+
+func openAppBrowser(url string, chromeBin string) error {
+	bin := chromeBin
+	if bin == "" {
+		switch runtime.GOOS {
+		case "windows":
+			bin = "chrome"
+		case "darwin":
+			bin = "google chrome"
+		default:
+			bin = "google-chrome"
+		}
+	}
+	return exec.Command(bin, "--app="+url, "--start-maximized").Start()
 }

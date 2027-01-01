@@ -111,8 +111,16 @@ func run() error {
 		}
 	}()
 
-	go hubpkg.Run(port, hubInst, requestStop)
-	return serveUntilStopped(httpServer, listener, stopped, hubInst.CloseAll)
+	go func() {
+		if err := serveUntilStopped(httpServer, listener, stopped, hubInst.CloseAll); err != nil && err != http.ErrServerClosed {
+			logger.Error("HTTP server error: " + err.Error())
+		}
+	}()
+
+	hubpkg.Run(port, hubInst, requestStop)
+	requestStop()
+	<-stopped
+	return nil
 }
 
 func monitorConfig(mgr *ConfigFileManager, stopped <-chan struct{}) {
