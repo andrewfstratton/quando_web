@@ -15,10 +15,10 @@ import (
 
 	"github.com/gorilla/websocket"
 	"quando_web/internal/controller"
+	hubpkg "quando_web/internal/hub"
 	"quando_web/internal/input"
 	"quando_web/internal/logger"
 	"quando_web/internal/server"
-	"quando_web/internal/tray"
 	"quando_web/internal/webui"
 )
 
@@ -34,6 +34,12 @@ func main() {
 }
 
 func run() error {
+	stopped := make(chan struct{})
+	var stopOnce sync.Once
+	requestStop := func() {
+		stopOnce.Do(func() { close(stopped) })
+	}
+
 	cfg, err := controller.Load("user_layout/quando.yaml")
 	if err != nil {
 		logger.Warn("config load failed; using built-in defaults: " + err.Error())
@@ -49,22 +55,21 @@ func run() error {
 	}
 	defer listener.Close()
 
-
 	mux := http.NewServeMux()
-	hub := server.NewHub(nil, func(conn *websocket.Conn) {
+	hubInst := server.NewHub(nil, func(conn *websocket.Conn) {
 		if err := input.CleanupDevice(fmt.Sprintf("%p", conn)); err != nil {
 			logger.Error("disconnect cleanup failed: " + err.Error())
 		}
 	})
 	defer func() {
-		if err := hub.CloseAll(); err != nil {
+		if err := hubInst.CloseAll(); err != nil {
 			logger.Error("WebSocket shutdown failed: " + err.Error())
 		}
 	}()
-	hub.SetDispatch(hub.Dispatch)
+	hubInst.SetDispatch(hubInst.Dispatch)
 
 	configJSON, _ := json.Marshal(cfg)
-	configMgr := NewConfigFileManager("quando.yaml", configJSON, "user_layout", hub)
+	configMgr := NewConfigFileManager("quando.yaml", configJSON, "user_layout", hubInst)
 
 	webui.RegisterPageHandlers(mux, "web", func(r *http.Request) []server.InterfaceAddress {
 		ias, err := server.LANInterfaceAddresses()
@@ -80,25 +85,19 @@ func run() error {
 			return nil
 		}
 		return ias
-	}, port)
+	}, port, hubInst, requestStop)
 	webui.RegisterClientBundleHandlers(mux, "web")
 
 	registerConfigEditor(mux, configMgr.ActiveFilePath, "web")
 	registerConfigFileManager(mux, configMgr)
 
-	stopped := make(chan struct{})
 	go monitorConfig(configMgr, stopped)
 
 	registerLogHandlers(mux, "web")
 
-	mux.HandleFunc("/ws", hub.ServeWS)
+	mux.HandleFunc("/ws", hubInst.ServeWS)
 	httpServer := &http.Server{Handler: mux}
 	logger.Info("HTTP server listening on port " + port)
-
-	var stopOnce sync.Once
-	requestStop := func() {
-		stopOnce.Do(func() { close(stopped) })
-	}
 
 	signals := make(chan os.Signal, 1)
 	signal.Notify(signals, os.Interrupt, syscall.SIGTERM)
@@ -112,8 +111,8 @@ func run() error {
 		}
 	}()
 
-	go tray.Run(port, hub, requestStop)
-	return serveUntilStopped(httpServer, listener, stopped, hub.CloseAll)
+	go hubpkg.Run(port, hubInst, requestStop)
+	return serveUntilStopped(httpServer, listener, stopped, hubInst.CloseAll)
 }
 
 func monitorConfig(mgr *ConfigFileManager, stopped <-chan struct{}) {

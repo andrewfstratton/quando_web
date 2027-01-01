@@ -30,11 +30,37 @@ type AccessData struct {
 	HotspotRunning bool            `json:"hotspot_running"`
 }
 
-func RegisterPageHandlers(mux *http.ServeMux, webDir string, iasForRequest func(*http.Request) []server.InterfaceAddress, port string) {
+type Hub interface {
+	Connected() int
+}
+
+func RegisterPageHandlers(mux *http.ServeMux, webDir string, iasForRequest func(*http.Request) []server.InterfaceAddress, port string, hub Hub, onQuit func()) {
 	getAccess := func(r *http.Request) AccessData {
 		ias := iasForRequest(r)
 		return buildAccessData(ias, port, hotspot.IsRunning())
 	}
+
+	mux.HandleFunc("/api/hub/status", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Cache-Control", "no-store")
+		count := 0
+		if hub != nil {
+			count = hub.Connected()
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{"connected": count})
+	})
+
+	mux.HandleFunc("/api/hub/quit", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		if r.Method != http.MethodPost {
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{"status": "stopping"})
+		if onQuit != nil {
+			go onQuit()
+		}
+	})
 
 	mux.HandleFunc("/api/access", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
@@ -107,6 +133,48 @@ func RegisterPageHandlers(mux *http.ServeMux, webDir string, iasForRequest func(
 		accessScript := `<script>window.serverAccess=` + string(accessJSON) + `;</script>`
 		page := strings.ReplaceAll(string(content), "{{SERVER_URL}}", html.EscapeString(serverURL))
 		page = strings.ReplaceAll(page, "{{ACCESS_JSON}}", accessScript)
+
+		if r.URL.Query().Get("hub") == "true" {
+			hubHtml := `
+<div style="position: relative; display: inline-block; margin-left: 12px;" id="hub-menu-container">
+  <button id="hub-menu-btn" style="background: #21262d; color: #c9d1d9; border: 1px solid #30363d; padding: 6px 12px; border-radius: 6px; cursor: pointer; font-size: 0.9rem;">Hub ▼</button>
+  <div id="hub-dropdown" style="display: none; position: absolute; right: 0; top: 100%; margin-top: 4px; background: #161b22; border: 1px solid #30363d; border-radius: 6px; box-shadow: 0 8px 24px rgba(0,0,0,0.5); z-index: 1000; min-width: 180px; padding: 6px 0;">
+    <div id="hub-connected-status" style="padding: 6px 14px; font-size: 0.85rem; color: #8b949e; border-bottom: 1px solid #30363d; margin-bottom: 4px;">Connected: 0</div>
+    <a href="#" onclick="hubShowLog(); return false;" style="display: block; padding: 6px 14px; color: #58a6ff; text-decoration: none; font-size: 0.85rem;">Show Log</a>
+    <a href="#" onclick="hubOpenClient(); return false;" style="display: block; padding: 6px 14px; color: #58a6ff; text-decoration: none; font-size: 0.85rem;">Open Client Controller</a>
+    <div style="border-top: 1px solid #30363d; margin: 4px 0;"></div>
+    <a href="#" onclick="hubQuit(); return false;" style="display: block; padding: 6px 14px; color: #f85149; text-decoration: none; font-size: 0.85rem;">Quit</a>
+  </div>
+</div>
+<script>
+  const hubBtn = document.getElementById("hub-menu-btn");
+  const hubDropdown = document.getElementById("hub-dropdown");
+  const hubStatus = document.getElementById("hub-connected-status");
+
+  hubBtn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    hubDropdown.style.display = hubDropdown.style.display === "block" ? "none" : "block";
+  });
+
+  window.addEventListener("click", () => {
+    hubDropdown.style.display = "none";
+  });
+
+  async function updateHubStatus() {
+    if (window.hubGetConnected) {
+      try {
+        const count = await window.hubGetConnected();
+        hubStatus.textContent = "Connected: " + count;
+      } catch (e) {}
+    }
+  }
+  setInterval(updateHubStatus, 1000);
+  updateHubStatus();
+</script>
+`
+			page = strings.Replace(page, "</nav>", hubHtml+"</nav>", 1)
+		}
+
 		serveHTML(w, page)
 	})
 }

@@ -49,7 +49,7 @@ func TestLegacyStaticAssetRoutesAreGoneWhilePagesStillServe(t *testing.T) {
 	mux := http.NewServeMux()
 	webui.RegisterPageHandlers(mux, webDir, func(*http.Request) []server.InterfaceAddress {
 		return []server.InterfaceAddress{{Name: "Wired (Ethernet 5)", IP: "192.0.2.1"}}
-	}, "8080")
+	}, "8080", nil, nil)
 	registerConfigEditor(mux, func() string { return filepath.Join(webDir, "config.yaml") }, webDir)
 	registerLogHandlers(mux, webDir)
 

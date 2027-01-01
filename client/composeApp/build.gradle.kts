@@ -20,7 +20,7 @@ kotlin {
         withHostTest {}
     }
 
-    jvm("desktop")
+
 
     wasmJs {
         browser {
@@ -62,19 +62,7 @@ kotlin {
         val androidMain = getByName("androidMain") {
             dependsOn(jvmMain)
         }
-        val desktopMain = getByName("desktopMain") {
-            dependsOn(jvmMain)
-            dependencies {
-                // Provides the Dispatchers.Main implementation (AWT event
-                // thread) used by ConnectionController on desktop.
-                implementation(libs.kotlinx.coroutines.swing)
-                implementation("org.jetbrains.compose.ui:ui:1.13.0")
-                implementation("org.jetbrains.compose.foundation:foundation:1.13.0")
-                implementation("org.jetbrains.compose.material:material:1.13.0")
-                implementation("org.jetbrains.compose.runtime:runtime:1.13.0")
-                implementation("net.java.dev.jna:jna:5.14.0")
-            }
-        }
+
         val wasmJsMain = getByName("wasmJsMain") {
             dependsOn(commonMain)
             dependencies {
@@ -89,18 +77,7 @@ kotlin {
     }
 }
 
-compose.desktop {
-    application {
-        mainClass = "dev.quando.client.MainKt"
-        jvmArgs("--enable-native-access=ALL-UNNAMED")
 
-        nativeDistributions {
-            targetFormats(org.jetbrains.compose.desktop.application.dsl.TargetFormat.Msi)
-            packageName = "quando-client"
-            packageVersion = "1.0.0"
-        }
-    }
-}
 
 // Stages the production browser bundle into the Go server's web root so the
 // server can serve it at /client. The destination is gitignored (see the

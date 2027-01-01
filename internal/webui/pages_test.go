@@ -20,7 +20,7 @@ func TestPageHandlersServeDashboardWithoutRedirect(t *testing.T) {
 	mux := http.NewServeMux()
 	RegisterPageHandlers(mux, webDir, func(*http.Request) []server.InterfaceAddress {
 		return []server.InterfaceAddress{{Name: "Wired (Ethernet 5)", IP: "192.0.2.1"}}
-	}, "8080")
+	}, "8080", nil, nil)
 
 	tests := []struct {
 		path string
@@ -65,7 +65,7 @@ func TestDashboardPageShowsNetworksAndQRWithoutController(t *testing.T) {
 			{Name: "Wired (Ethernet 5)", IP: "192.0.2.1"},
 			{Name: "Wi-Fi", IP: "172.18.208.117"},
 		}
-	}, "8080")
+	}, "8080", nil, nil)
 
 	recorder := httptest.NewRecorder()
 	mux.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "http://192.0.2.1:8080/", nil))
@@ -96,7 +96,7 @@ func TestAccessAPIEndpointReturnsNetworks(t *testing.T) {
 	webDir := filepath.Join("..", "..", "web")
 	RegisterPageHandlers(mux, webDir, func(*http.Request) []server.InterfaceAddress {
 		return []server.InterfaceAddress{{Name: "Wired (Ethernet 5)", IP: "192.0.2.1"}}
-	}, "8080")
+	}, "8080", nil, nil)
 
 	recorder := httptest.NewRecorder()
 	mux.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "/api/access", nil))
@@ -114,7 +114,7 @@ func TestHotspotAPIEndpoint(t *testing.T) {
 	webDir := filepath.Join("..", "..", "web")
 	RegisterPageHandlers(mux, webDir, func(*http.Request) []server.InterfaceAddress {
 		return []server.InterfaceAddress{{Name: "Wired (Ethernet 5)", IP: "192.0.2.1"}}
-	}, "8080")
+	}, "8080", nil, nil)
 
 	recorder := httptest.NewRecorder()
 	request := httptest.NewRequest(http.MethodPost, "/api/hotspot", strings.NewReader(`{"action":"stop"}`))
@@ -138,7 +138,7 @@ func TestClientRouteServesComposeBundleInsteadOfLegacyTemplate(t *testing.T) {
 	mux := http.NewServeMux()
 	RegisterPageHandlers(mux, webDir, func(*http.Request) []server.InterfaceAddress {
 		return []server.InterfaceAddress{{Name: "Wired (Ethernet 5)", IP: "192.0.2.1"}}
-	}, "8080")
+	}, "8080", nil, nil)
 	RegisterClientBundleHandlers(mux, webDir)
 
 	recorder := httptest.NewRecorder()
