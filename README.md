@@ -36,10 +36,10 @@ To build and run the Go server along with the web client bundle:
 
 2. **Build and run the server**:
    ```powershell
-   go build -tags=win ./cmd/server/
-   .\server.exe
+   go build -o quando.exe -tags=win ./cmd/server/
+   .\quando.exe
    ```
-   Run `server.exe` from the repository root so it can locate `config.yaml` and the static assets in `web/`. The server then runs in the system tray; see [Runtime Behavior](#runtime-behavior) for details.
+   Run `quando.exe` from the repository root so it can locate `config.yaml` and the static assets in `web/`. The server then opens the dashboard Hub window automatically.
 
 ### Client (Compose Multiplatform)
 Requires:
