@@ -162,8 +162,14 @@ func RegisterPageHandlers(mux *http.ServeMux, webDir string, iasForRequest func(
       try {
         const count = await window.hubGetConnected();
         hubStatus.textContent = "Connected: " + count;
+        return;
       } catch (e) {}
     }
+    try {
+      const res = await fetch('/api/hub/status');
+      const data = await res.json();
+      hubStatus.textContent = "Connected: " + (data.connected || 0);
+    } catch (e) {}
   }
   setInterval(updateHubStatus, 1000);
   updateHubStatus();
@@ -171,6 +177,8 @@ func RegisterPageHandlers(mux *http.ServeMux, webDir string, iasForRequest func(
   function onHubOpenClient() {
     if (typeof window.hubOpenClient === "function") {
       window.hubOpenClient();
+    } else {
+      window.open('/client/', '_blank');
     }
   }
 </script>

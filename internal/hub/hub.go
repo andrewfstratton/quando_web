@@ -18,47 +18,9 @@ type Hub interface {
 
 func Run(port string, hub Hub, stopped <-chan struct{}, onQuit func()) {
 	url := fmt.Sprintf("http://127.0.0.1:%s/?hub=true", port)
-	logger.Info("Opening Lorca Hub window at " + url)
+	logger.Info("Opening Hub window at " + url)
 
-	ui, err := lorca.New(url, "", 1280, 800,
-		"--remote-allow-origins=*",
-		"--start-maximized",
-		"--disable-blink-features=AutomationControlled",
-		"--excludeSwitches=enable-automation",
-	)
-	if err != nil {
-		logger.Warn("Failed to open lorca window (" + err.Error() + "); falling back to app-mode browser")
-		cmd := openAppBrowser(url)
-		select {
-		case <-stopped:
-			if cmd != nil && cmd.Process != nil {
-				_ = cmd.Process.Kill()
-			}
-		}
-		return
-	}
-	defer ui.Close()
-
-	// Bind Go functions callable from JS in the embedded browser
-	ui.Bind("hubGetConnected", func() int {
-		if hub != nil {
-			return hub.Connected()
-		}
-		return 0
-	})
-
-	ui.Bind("hubOpenClient", func() {
-		clientURL := fmt.Sprintf("http://127.0.0.1:%s/client/", port)
-		logger.Info("Opening Client in new standalone window at " + clientURL)
-		_ = openAppBrowser(clientURL)
-	})
-
-	ui.Bind("hubQuit", func() {
-		logger.Info("Quit server requested from Hub")
-		if onQuit != nil {
-			go onQuit()
-		}
-	})
+	cmd, isAppMode := openAppBrowser(url)
 
 	var once sync.Once
 	triggerQuit := func() {
@@ -69,42 +31,56 @@ func Run(port string, hub Hub, stopped <-chan struct{}, onQuit func()) {
 		})
 	}
 
-	select {
-	case <-ui.Done():
-		logger.Info("Lorca window closed by user")
-		triggerQuit()
-	case <-stopped:
-		logger.Info("Server stopped, closing Lorca window")
-		_ = ui.Close()
+	if isAppMode && cmd != nil && cmd.Process != nil {
+		done := make(chan error, 1)
+		go func() {
+			done <- cmd.Wait()
+		}()
+
+		select {
+		case <-done:
+			logger.Info("Hub browser window closed by user")
+			triggerQuit()
+		case <-stopped:
+			logger.Info("Server stopped, closing Hub window")
+			if cmd.Process != nil {
+				_ = cmd.Process.Kill()
+			}
+		}
+	} else {
+		select {
+		case <-stopped:
+			logger.Info("Server stopped")
+		}
 	}
 }
 
-func openAppBrowser(url string) *exec.Cmd {
+func openAppBrowser(url string) (*exec.Cmd, bool) {
 	chromeBin := lorca.LocateChrome()
 	if chromeBin == "" {
 		switch runtime.GOOS {
 		case "windows":
 			cmd := exec.Command("cmd", "/c", "start", url)
 			_ = cmd.Start()
-			return cmd
+			return cmd, false
 		case "darwin":
 			cmd := exec.Command("open", url)
 			_ = cmd.Start()
-			return cmd
+			return cmd, false
 		default:
 			cmd := exec.Command("xdg-open", url)
 			_ = cmd.Start()
-			return cmd
+			return cmd, false
 		}
 	}
 
-	userDataDir, _ := os.MkdirTemp("", "quando-client-profile-*")
+	userDataDir, _ := os.MkdirTemp("", "quando-hub-profile-*")
 	args := []string{
 		"--app=" + url,
 		"--start-maximized",
 		"--remote-allow-origins=*",
-		"--disable-blink-features=AutomationControlled",
 		"--excludeSwitches=enable-automation",
+		"--disable-infobars",
 	}
 	if userDataDir != "" {
 		args = append(args, "--user-data-dir="+userDataDir)
@@ -112,7 +88,8 @@ func openAppBrowser(url string) *exec.Cmd {
 	cmd := exec.Command(chromeBin, args...)
 	if err := cmd.Start(); err != nil {
 		logger.Error("openAppBrowser failed: " + err.Error())
-		return nil
+		return nil, false
 	}
-	return cmd
+	return cmd, true
 }
+
