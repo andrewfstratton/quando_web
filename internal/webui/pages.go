@@ -141,6 +141,7 @@ func RegisterPageHandlers(mux *http.ServeMux, webDir string, iasForRequest func(
   <div id="hub-dropdown" style="display: none; position: absolute; right: 0; top: 100%; margin-top: 4px; background: #161b22; border: 1px solid #30363d; border-radius: 6px; box-shadow: 0 8px 24px rgba(0,0,0,0.5); z-index: 1000; min-width: 180px; padding: 6px 0;">
     <div id="hub-connected-status" style="padding: 6px 14px; font-size: 0.85rem; color: #8b949e; border-bottom: 1px solid #30363d;">Connected: 0</div>
     <a href="#" onclick="onHubOpenClient(); return false;" style="display: block; padding: 6px 14px; color: #58a6ff; text-decoration: none; font-size: 0.85rem;">Client...</a>
+    <a href="#" onclick="onHubQuit(); return false;" style="display: block; padding: 6px 14px; color: #f85149; text-decoration: none; font-size: 0.85rem; border-top: 1px solid #30363d;">Quit Server</a>
   </div>
 </div>
 <script>
@@ -180,6 +181,17 @@ func RegisterPageHandlers(mux *http.ServeMux, webDir string, iasForRequest func(
     } else {
       window.open('/client/', '_blank');
     }
+  }
+
+  async function onHubQuit() {
+    if (typeof window.hubQuit === "function") {
+      window.hubQuit();
+    } else {
+      try {
+        await fetch('/api/hub/quit', { method: 'POST' });
+      } catch (e) {}
+    }
+    window.close();
   }
 </script>
 `
