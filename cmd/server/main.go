@@ -31,13 +31,19 @@ func main() {
 	if err != nil {
 		os.Exit(1)
 	}
+	os.Exit(0)
 }
 
 func run() error {
 	stopped := make(chan struct{})
 	var stopOnce sync.Once
 	requestStop := func() {
-		stopOnce.Do(func() { close(stopped) })
+		stopOnce.Do(func() {
+			close(stopped)
+			logger.Info("Quit requested; terminating server process")
+			logger.Close()
+			os.Exit(0)
+		})
 	}
 
 	cfg, err := controller.Load("user_layout/quando.yaml")
@@ -117,7 +123,7 @@ func run() error {
 		}
 	}()
 
-	hubpkg.Run(port, hubInst, requestStop)
+	hubpkg.Run(port, hubInst, stopped, requestStop)
 	requestStop()
 	<-stopped
 	return nil

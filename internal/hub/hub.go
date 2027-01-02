@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
-	"path/filepath"
 	"runtime"
+	"sync"
 
 	"quando_web/internal/logger"
 
@@ -16,18 +16,26 @@ type Hub interface {
 	Connected() int
 }
 
-func Run(port string, hub Hub, onQuit func()) {
+func Run(port string, hub Hub, stopped <-chan struct{}, onQuit func()) {
 	url := fmt.Sprintf("http://127.0.0.1:%s/?hub=true", port)
 	logger.Info("Opening Lorca Hub window at " + url)
 
-	chromeBin := locateBrowser()
-	ui, err := lorca.New(url, chromeBin, 1280, 800, "--start-maximized")
+	ui, err := lorca.New(url, "", 1280, 800,
+		"--remote-allow-origins=*",
+		"--start-maximized",
+		"--disable-blink-features=AutomationControlled",
+		"--excludeSwitches=enable-automation",
+	)
 	if err != nil {
 		logger.Warn("Failed to open lorca window (" + err.Error() + "); falling back to app-mode browser")
-		if err := openAppBrowser(url, chromeBin); err != nil {
-			logger.Error("Fallback openAppBrowser failed: " + err.Error())
+		cmd := openAppBrowser(url)
+		select {
+		case <-stopped:
+			if cmd != nil && cmd.Process != nil {
+				_ = cmd.Process.Kill()
+			}
 		}
-		select {}
+		return
 	}
 	defer ui.Close()
 
@@ -42,76 +50,51 @@ func Run(port string, hub Hub, onQuit func()) {
 	ui.Bind("hubOpenClient", func() {
 		clientURL := fmt.Sprintf("http://127.0.0.1:%s/client/", port)
 		logger.Info("Opening Client in new standalone window at " + clientURL)
-		if err := openAppBrowser(clientURL, chromeBin); err != nil {
-			logger.Error("hubOpenClient failed: " + err.Error())
-		}
+		_ = openAppBrowser(clientURL)
 	})
 
 	ui.Bind("hubQuit", func() {
 		logger.Info("Quit server requested from Hub")
 		if onQuit != nil {
-			onQuit()
+			go onQuit()
 		}
-		ui.Close()
 	})
 
-	// Wait for window to be closed
-	<-ui.Done()
+	var once sync.Once
+	triggerQuit := func() {
+		once.Do(func() {
+			if onQuit != nil {
+				onQuit()
+			}
+		})
+	}
+
+	select {
+	case <-ui.Done():
+		logger.Info("Lorca window closed by user")
+		triggerQuit()
+	case <-stopped:
+		logger.Info("Server stopped, closing Lorca window")
+		_ = ui.Close()
+	}
 }
 
-func locateBrowser() string {
-	if bin := lorca.LocateChrome(); bin != "" {
-		return bin
-	}
-
-	switch runtime.GOOS {
-	case "windows":
-		paths := []string{
-			filepath.Join(os.Getenv("ProgramFiles"), "Google", "Chrome", "Application", "chrome.exe"),
-			filepath.Join(os.Getenv("ProgramFiles(x86)"), "Google", "Chrome", "Application", "chrome.exe"),
-			filepath.Join(os.Getenv("LocalAppData"), "Google", "Chrome", "Application", "chrome.exe"),
-			filepath.Join(os.Getenv("ProgramFiles"), "Microsoft", "Edge", "Application", "msedge.exe"),
-			filepath.Join(os.Getenv("ProgramFiles(x86)"), "Microsoft", "Edge", "Application", "msedge.exe"),
-		}
-		for _, p := range paths {
-			if _, err := os.Stat(p); err == nil {
-				return p
-			}
-		}
-	case "darwin":
-		paths := []string{
-			"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
-			"/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
-		}
-		for _, p := range paths {
-			if _, err := os.Stat(p); err == nil {
-				return p
-			}
-		}
-	default:
-		paths := []string{"google-chrome", "chromium", "microsoft-edge", "google-chrome-stable"}
-		for _, p := range paths {
-			if path, err := exec.LookPath(p); err == nil {
-				return path
-			}
-		}
-	}
-	return ""
-}
-
-func openAppBrowser(url string, chromeBin string) error {
-	bin := chromeBin
-	if bin == "" {
-		bin = locateBrowser()
-	}
-	if bin == "" {
+func openAppBrowser(url string) *exec.Cmd {
+	chromeBin := lorca.LocateChrome()
+	if chromeBin == "" {
 		switch runtime.GOOS {
 		case "windows":
-			return exec.Command("cmd", "/c", "start", url).Start()
+			cmd := exec.Command("cmd", "/c", "start", url)
+			_ = cmd.Start()
+			return cmd
 		case "darwin":
-			return exec.Command("open", url).Start()
+			cmd := exec.Command("open", url)
+			_ = cmd.Start()
+			return cmd
 		default:
-			return exec.Command("xdg-open", url).Start()
+			cmd := exec.Command("xdg-open", url)
+			_ = cmd.Start()
+			return cmd
 		}
 	}
 
@@ -119,10 +102,17 @@ func openAppBrowser(url string, chromeBin string) error {
 	args := []string{
 		"--app=" + url,
 		"--start-maximized",
+		"--remote-allow-origins=*",
+		"--disable-blink-features=AutomationControlled",
+		"--excludeSwitches=enable-automation",
 	}
 	if userDataDir != "" {
 		args = append(args, "--user-data-dir="+userDataDir)
 	}
-	cmd := exec.Command(bin, args...)
-	return cmd.Start()
+	cmd := exec.Command(chromeBin, args...)
+	if err := cmd.Start(); err != nil {
+		logger.Error("openAppBrowser failed: " + err.Error())
+		return nil
+	}
+	return cmd
 }
