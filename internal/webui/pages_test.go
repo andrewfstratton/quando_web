@@ -79,8 +79,6 @@ func TestDashboardPageShowsNetworksAndQRWithoutController(t *testing.T) {
 		`"Wi-Fi"`,
 		`"172.18.208.117"`,
 		`<iframe id="log-viewer" src="/log"`,
-		`href="/edit"`,
-		`href="/client/"`,
 		`network-select`,
 		`network-qrcode`,
 		`hotspot-toggle`,

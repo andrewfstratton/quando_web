@@ -39,14 +39,12 @@ func Run(port string, hub Hub, onQuit func()) {
 		return 0
 	})
 
-	ui.Bind("hubShowLog", func() {
-		logger.Info("Show Log requested from Hub")
-	})
-
 	ui.Bind("hubOpenClient", func() {
 		clientURL := fmt.Sprintf("http://127.0.0.1:%s/client/", port)
-		logger.Info("Opening Client Controller at " + clientURL)
-		_ = ui.Load(clientURL)
+		logger.Info("Opening Client in new standalone window at " + clientURL)
+		if err := openAppBrowser(clientURL, chromeBin); err != nil {
+			logger.Error("hubOpenClient failed: " + err.Error())
+		}
 	})
 
 	ui.Bind("hubQuit", func() {
@@ -104,14 +102,27 @@ func locateBrowser() string {
 func openAppBrowser(url string, chromeBin string) error {
 	bin := chromeBin
 	if bin == "" {
+		bin = locateBrowser()
+	}
+	if bin == "" {
 		switch runtime.GOOS {
 		case "windows":
-			bin = "chrome"
+			return exec.Command("cmd", "/c", "start", url).Start()
 		case "darwin":
-			bin = "google chrome"
+			return exec.Command("open", url).Start()
 		default:
-			bin = "google-chrome"
+			return exec.Command("xdg-open", url).Start()
 		}
 	}
-	return exec.Command(bin, "--app="+url, "--start-maximized").Start()
+
+	userDataDir, _ := os.MkdirTemp("", "quando-client-profile-*")
+	args := []string{
+		"--app=" + url,
+		"--start-maximized",
+	}
+	if userDataDir != "" {
+		args = append(args, "--user-data-dir="+userDataDir)
+	}
+	cmd := exec.Command(bin, args...)
+	return cmd.Start()
 }

@@ -85,7 +85,7 @@
       transform: translateX(22px);
       background-color: #ffffff !important;
     }
-    #log-panel { display: flex; flex-direction: column; padding: 12px; }
+    #log-panel { display: flex; flex-direction: column; padding: 12px; overflow-y: auto; }
     #log-heading { flex: 0 0 auto; }
     #log-viewer { width: 100%; flex: 1; min-height: 0; border: 0; background: #0d1117; }
     @media (max-width: 700px) {
@@ -96,7 +96,7 @@
 <body>
   <header>
     <h1>Quando Server</h1>
-    <nav><a href="/edit">Edit configuration</a> &nbsp; <a href="/client/">Open client controller</a></nav>
+    <nav></nav>
   </header>
   <main>
     <section id="server-info" aria-labelledby="server-heading">

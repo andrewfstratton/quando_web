@@ -13,9 +13,5 @@ The Go server application SHALL open as a windowed application using `github.com
 - **WHEN** the Go server starts and runs successfully
 - **THEN** a windowed application opens using `lorca`, embedding a browser displaying the server's local web pages
 
-### Requirement: Server-Specific Commands Menu
-The Hub window SHALL feature a separate menu or UI panel dedicated to server-specific commands, including stopping the server.
-
-#### Scenario: Server stop command via Hub menu
-- **WHEN** the operator triggers the stop server command from the Hub menu
-- **THEN** the server and Lorca window shut down cleanly
+### Requirement: Server-Specific Commands Menu and Hub Options
+The Hub window dashboard SHALL exclude the whole-file YAML "Edit configuration" link (editing is client-side only), include a scrollable server log panel, feature a Hub dropdown menu with "Client..." (opening a new standalone app window), and "Quit Server".
