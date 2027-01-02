@@ -15,3 +15,7 @@ The Go server application SHALL open a windowed browser application spawning Chr
 
 ### Requirement: Server-Specific Commands Menu and Hub Options
 The Hub window dashboard SHALL exclude the whole-file YAML "Edit configuration" link (editing is client-side only), include a scrollable server log panel, feature a Hub dropdown menu with "Client..." (opening a new standalone app window), and "Quit Server".
+
+#### Scenario: Hub menu provides Client and Quit Server options
+- **WHEN** the user opens the Hub dropdown menu
+- **THEN** they see connection status, "Client..." option, and "Quit Server" option
